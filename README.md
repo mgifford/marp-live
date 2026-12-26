@@ -7,7 +7,7 @@ A lightweight MVP for creating presentations with Markdown, built with Svelte, V
 - **Live Editor**: Edit Markdown in a split-screen editor
 - **Real-time Preview**: See slide changes instantly in an iframe
 - **Mermaid Support**: Render diagrams directly from code blocks
-- **Theme Support**: Light and dark themes
+- **Theme Support**: System, light and dark editor themes (slide themes stay independent)
 - **Export**: Download presentations as HTML
 - **Responsive**: Adapts to different screen sizes
 
@@ -59,6 +59,10 @@ pnpm lint             # Lint code
 pnpm type-check       # Check types
 pnpm test             # Run tests
 pnpm test:ui          # Test UI dashboard
+pnpm exec vitest run  # Run unit tests once
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:browser     # Browser and axe tests against production build
 ```
 
 ### Writing Slides
@@ -98,10 +102,12 @@ graph LR
 
 ## Notes
 
-- Slides render in a sandboxed iframe for security
-- Mermaid diagrams are processed before Marp rendering
-- Theme applies globally via `data-theme` attribute
-- All styles are scoped to prevent conflicts
+- Marp Core handles slide syntax, frontmatter, and themes. Raw HTML in author Markdown is disabled; standard Markdown links/images and Marp directives remain supported.
+- Mermaid code fences are enhanced after Marp rendering. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
+- Preview runs in an opaque-origin sandbox. Preview and HTML export use a content security policy that allows only the application's presentation script, inline styles, HTTPS image/font resources and data images. External images and fonts may still contact third-party servers.
+- The editor theme follows the system by default; changing it does not invert slide colors.
+- Forks do not deploy automatically to the original production site. Configure a separate GitHub Pages deployment and hostname for a fork.
+- The checks workflow validates lint, Svelte and TypeScript types, unit tests, production build, and Chromium browser/axe tests. Manual assistive-technology testing is still needed.
 
 ## License
 

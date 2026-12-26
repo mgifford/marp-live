@@ -1,107 +1,103 @@
 <script lang="ts">
   import type { Writable } from 'svelte/store';
   import { onMount } from 'svelte';
-  import { get } from 'svelte/store';
 
   export let markdown: Writable<string>;
   export let theme: 'light' | 'dark';
 
-  let iframeContent: string = '';
+  let iframeContent = '';
   let iframeElement: HTMLIFrameElement;
+  let presentButton: HTMLButtonElement;
   let updateTimeout: ReturnType<typeof setTimeout>;
-  let isLoading = false;
+  let renderVersion = 0;
+  let isLoading = true;
+  let wasFullscreen = false;
+  let errorMessage = '';
 
-  async function updatePreview(content: string): Promise<void> {
-    isLoading = true;
+  async function updatePreview(content: string, renderTheme: 'light' | 'dark', version: number): Promise<void> {
     try {
       const { renderMarp } = await import('$lib/marp');
-      const html = await renderMarp(content, theme);
+      const html = await renderMarp(content, renderTheme);
+      if (version !== renderVersion) return;
       iframeContent = html;
-      if (iframeElement) {
-        iframeElement.srcdoc = html;
-      }
     } catch (error) {
+      if (version !== renderVersion) return;
       console.error('Error rendering slides:', error);
-      iframeContent = `<html><body><p>Error rendering slides: ${error}</p></body></html>`;
-      if (iframeElement) {
-        iframeElement.srcdoc = iframeContent;
-      }
+      errorMessage = 'Unable to render slides. The last successful preview is retained.';
     } finally {
-      isLoading = false;
+      if (version === renderVersion) isLoading = false;
     }
   }
 
-  function scheduleUpdate(content: string, delay: number = 300): void {
+  function scheduleUpdate(content: string, renderTheme: 'light' | 'dark'): void {
     clearTimeout(updateTimeout);
+    const version = ++renderVersion;
+    isLoading = true;
+    errorMessage = '';
     updateTimeout = setTimeout(() => {
-      updatePreview(content);
-    }, delay);
+      void updatePreview(content, renderTheme, version);
+    }, 300);
   }
 
-  function enterFullscreen(): void {
-    if (iframeElement && iframeElement.requestFullscreen) {
-      iframeElement.requestFullscreen();
+  async function enterFullscreen(): Promise<void> {
+    try {
+      await iframeElement.requestFullscreen();
+    } catch (error) {
+      console.warn('Fullscreen unavailable:', error);
+      errorMessage = 'Fullscreen is unavailable in this browser.';
     }
   }
 
-  function handleFullscreenChange(): void {
-    if (document.fullscreenElement === iframeElement) {
-      if (iframeElement.contentWindow) {
-        iframeElement.contentWindow.postMessage({ type: 'enter-fullscreen' }, '*');
-      }
-    } else {
-      if (iframeElement.contentWindow) {
-        iframeElement.contentWindow.postMessage({ type: 'exit-fullscreen' }, '*');
-      }
-    }
+  function synchronizeFullscreen(): void {
+    const isFullscreen = document.fullscreenElement === iframeElement;
+    // The sandboxed srcdoc frame has an opaque origin, so '*' is required here.
+    iframeElement.contentWindow?.postMessage({ type: isFullscreen ? 'enter-fullscreen' : 'exit-fullscreen' }, '*');
+    if (isFullscreen) iframeElement.focus();
+    if (wasFullscreen && !isFullscreen) presentButton.focus();
+    wasFullscreen = isFullscreen;
   }
 
   function handleMessage(event: MessageEvent): void {
-    if (event.data && event.data.type === 'exit-fullscreen-request') {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      }
+    if (event.source !== iframeElement.contentWindow || event.origin !== 'null') return;
+    if (event.data?.type === 'exit-fullscreen-request' && document.fullscreenElement === iframeElement) {
+      void document.exitFullscreen().catch(error => console.warn('Fullscreen exit failed:', error));
     }
   }
 
   onMount(() => {
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('fullscreenchange', synchronizeFullscreen);
     window.addEventListener('message', handleMessage);
-
-    const unsubscribe = markdown.subscribe((content) => {
-      scheduleUpdate(content);
-    });
-
     return () => {
-      unsubscribe();
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('fullscreenchange', synchronizeFullscreen);
       window.removeEventListener('message', handleMessage);
       clearTimeout(updateTimeout);
+      renderVersion++;
     };
   });
 
-  // Reactive statement for theme changes
-  $: if (theme) {
-    // Re-render with a small delay to avoid race conditions
-    scheduleUpdate(get(markdown), 50);
-  }
+  $: scheduleUpdate($markdown, theme);
 </script>
 
-<div class="preview-panel">
+<section class="preview-panel" aria-labelledby="preview-title">
   <div class="preview-header">
-    <span class="label">Preview {isLoading ? '(updating...)' : ''}</span>
-    <button class="btn-present" on:click={enterFullscreen} title="Present Fullscreen">
-      🖥️
+    <h2 id="preview-title" class="label">Preview <span aria-hidden="true">{isLoading ? '(updating...)' : ''}</span></h2>
+    <button class="btn-present" bind:this={presentButton} on:click={enterFullscreen} disabled={!iframeContent || isLoading}>
+      Present fullscreen
     </button>
   </div>
+  {#if errorMessage}
+    <p class="error" role="alert">{errorMessage}</p>
+  {/if}
   <iframe
     bind:this={iframeElement}
-    title="Slide Preview"
+    srcdoc={iframeContent}
+    on:load={synchronizeFullscreen}
+    title="Slide preview"
     class="preview-iframe"
-    sandbox="allow-scripts allow-same-origin"
+    sandbox="allow-scripts"
     allowfullscreen
   />
-</div>
+</section>
 
 <style lang="css">
   .preview-panel {
@@ -109,7 +105,8 @@
     flex-direction: column;
     flex: 1;
     background-color: #fff;
-    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
   }
 
   :global([data-theme='dark']) .preview-panel {
@@ -136,30 +133,46 @@
   }
 
   .label {
-    display: inline-block;
+    margin: 0;
+    font-size: 1rem;
   }
 
   .btn-present {
-    padding: 0.35rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.2rem;
-    background-color: transparent;
-    border: none;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    background-color: var(--control-background);
+    color: var(--control-text);
+    border: 1px solid var(--control-border);
+    border-radius: 4px;
     cursor: pointer;
-    transition: transform 0.2s, opacity 0.2s;
-    opacity: 0.8;
   }
 
-  .btn-present:hover {
-    opacity: 1;
-    transform: scale(1.1);
+  .btn-present:disabled {
+    cursor: default;
+    opacity: 0.65;
+  }
+
+  .error {
+    padding: 0.5rem 0.75rem;
+    margin: 0;
+    border-bottom: 1px solid currentColor;
+    color: inherit;
   }
 
   .preview-iframe {
     flex: 1;
+    width: 100%;
+    min-height: 16rem;
     border: none;
     background-color: transparent;
+  }
+
+  @media (max-width: 48rem) {
+    .preview-iframe { min-height: 26rem; }
+  }
+
+  @media (forced-colors: active) {
+    .preview-header { border-bottom-color: CanvasText; }
+    .btn-present:disabled { color: GrayText; opacity: 1; }
   }
 </style>

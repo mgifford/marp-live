@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   deploy:
+    if: github.repository == 'marcjazz/marp-live'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

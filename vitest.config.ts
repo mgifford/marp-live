@@ -5,6 +5,7 @@ import path from 'path';
 export default defineConfig({
   plugins: [svelte({ hot: !process.env.VITEST })],
   test: {
+    include: ['src/**/*.test.ts'],
     globals: true,
     environment: 'jsdom',
     coverage: {

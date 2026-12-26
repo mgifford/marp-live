@@ -1,14 +1,13 @@
 <script lang="ts">
   import type { Writable } from 'svelte/store';
+  import { tick } from 'svelte';
 
   export let markdown: Writable<string>;
 
   let content: string = '';
   let editorElement: HTMLTextAreaElement;
 
-  markdown.subscribe((value) => {
-    content = value;
-  });
+  $: content = $markdown;
 
   function handleInput(event: Event): void {
     const target = event.target as HTMLTextAreaElement;
@@ -16,7 +15,7 @@
     markdown.set(content);
   }
 
-  function insertSlideBreak(): void {
+  async function insertSlideBreak(): Promise<void> {
     const textarea = editorElement;
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
@@ -25,20 +24,21 @@
     content = newContent;
     markdown.set(content);
     // Restore cursor position
-    setTimeout(() => {
-      textarea.selectionStart = textarea.selectionEnd = start + 5;
-      textarea.focus();
-    }, 0);
+    await tick();
+    textarea.selectionStart = textarea.selectionEnd = start + 5;
+    textarea.focus();
   }
 </script>
 
-<div class="editor-panel">
+<section class="editor-panel" aria-labelledby="markdown-label">
   <div class="editor-toolbar">
-    <button class="btn-small" on:click={insertSlideBreak} title="Insert slide break">
-      ➕ Slide
+    <label id="markdown-label" for="markdown-editor">Markdown</label>
+    <button class="btn-small" on:click={insertSlideBreak}>
+      Insert slide break
     </button>
   </div>
   <textarea
+    id="markdown-editor"
     bind:this={editorElement}
     bind:value={content}
     on:input={handleInput}
@@ -46,7 +46,7 @@
     placeholder="Enter Markdown here..."
     spellcheck="false"
   />
-</div>
+</section>
 
 <style lang="css">
   .editor-panel {
@@ -55,7 +55,8 @@
     flex: 1;
     background-color: #fff;
     border-right: 1px solid #ddd;
-    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
   }
 
   :global([data-theme='dark']) .editor-panel {
@@ -66,6 +67,8 @@
   .editor-toolbar {
     display: flex;
     gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
     padding: 0.75rem;
     background-color: #f9f9f9;
     border-bottom: 1px solid #eee;
@@ -80,7 +83,7 @@
   .btn-small {
     padding: 0.4rem 0.8rem;
     font-size: 0.85rem;
-    border: 1px solid #ddd;
+    border: 1px solid var(--control-border);
     border-radius: 3px;
     cursor: pointer;
     background-color: #fff;
@@ -95,7 +98,7 @@
   :global([data-theme='dark']) .btn-small {
     background-color: #333;
     color: #e0e0e0;
-    border-color: #555;
+    border-color: var(--control-border);
   }
 
   :global([data-theme='dark']) .btn-small:hover {
@@ -105,14 +108,14 @@
   .editor {
     flex: 1;
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    font-size: 13px;
+    font-size: 1rem;
     line-height: 1.6;
     padding: 1rem;
     border: none;
     resize: none;
     background-color: #fff;
     color: #333;
-    outline: none;
+    min-height: 16rem;
   }
 
   :global([data-theme='dark']) .editor {
@@ -122,10 +125,18 @@
   }
 
   .editor::placeholder {
-    color: #999;
+    color: #666;
   }
 
   :global([data-theme='dark']) .editor::placeholder {
-    color: #666;
+    color: #aaa;
+  }
+
+  @media (max-width: 48rem) {
+    .editor { min-height: 22rem; }
+  }
+
+  @media (forced-colors: active) {
+    .editor-panel, .editor-toolbar { border-color: CanvasText; }
   }
 </style>
