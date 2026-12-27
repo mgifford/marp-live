@@ -106,8 +106,26 @@ graph LR
 - Mermaid code fences are enhanced after Marp rendering. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
 - Preview runs in an opaque-origin sandbox. Preview and HTML export use a content security policy that allows only the application's presentation script, inline styles, HTTPS image/font resources and data images. External images and fonts may still contact third-party servers.
 - The editor theme follows the system by default; changing it does not invert slide colors.
-- Forks do not deploy automatically to the original production site. Configure a separate GitHub Pages deployment and hostname for a fork.
+- This fork publishes only to [mgifford.github.io/marp-live/](https://mgifford.github.io/marp-live/). The separate upstream production hostname is not used.
 - The checks workflow validates lint, Svelte and TypeScript types, unit tests, production build, and Chromium browser/axe tests. Manual assistive-technology testing is still needed.
+
+## GitHub Pages deployment (this fork)
+
+In repository Settings > Pages, choose GitHub Actions as the publishing source.
+The Checks workflow builds with the project's `/marp-live/` base path, runs
+the security, lint, type, unit and browser checks, then publishes that exact
+`dist/` build on successful runs on `main`. Pull requests do not deploy.
+The workflow also validates the destination URL to avoid deploying to the
+upstream custom domain. No `gh-pages` branch or custom domain is needed.
+
+For a local test of the deployed path:
+
+```bash
+BASE_URL=/marp-live/ pnpm build
+BASE_URL=/marp-live/ pnpm exec playwright test
+```
+
+Local development still defaults to the root (`/`) path.
 
 ## License
 

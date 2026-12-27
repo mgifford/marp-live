@@ -5,7 +5,20 @@ import { readFile } from 'node:fs/promises';
 test.beforeEach(async ({ page }) => {
   // Avoid depending on the starter deck's remote image servers.
   await page.route('https://**/*', route => route.abort());
-  await page.goto('/');
+  await page.goto('./');
+});
+
+test('loads application assets from the configured deployment path', async ({ page, baseURL }) => {
+  const expectedPath = new URL('./assets/', baseURL).pathname;
+  const scripts = await page.locator('script[type="module"][src]').evaluateAll(elements =>
+    elements.map(element => new URL((element as HTMLScriptElement).src).pathname),
+  );
+  expect(scripts.length).toBeGreaterThan(0);
+  for (const script of scripts) {
+    expect(script.startsWith(expectedPath)).toBe(true);
+  }
+  await expect(page.getByRole('textbox', { name: 'Markdown' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Present fullscreen' })).toBeEnabled();
 });
 
 test('editor has names, keyboard focus and no detected axe violations', async ({ page }) => {
