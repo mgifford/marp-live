@@ -7,11 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src --ext .ts,.svelte",
+    "lint": "eslint src",
     "type-check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit",
     "test": "vitest",
     "test:ui": "vitest --ui",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "measure": "node scripts/measure-load.mjs",
+    "sbom": "node scripts/generate-sbom.mjs"
   },
   "keywords": [
     "marp",
@@ -22,6 +24,9 @@
   ],
   "author": "",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "packageManager": "pnpm@10.28.0",
   "dependencies": {
     "@marp-team/marp-core": "^4.4.0",
@@ -29,22 +34,26 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
-    "@sveltejs/vite-plugin-svelte": "^3.0.3",
-    "@typescript-eslint/eslint-plugin": "^6.17.0",
-    "@typescript-eslint/parser": "^6.17.0",
-    "@vitest/ui": "^1.1.0",
-    "eslint": "^8.56.0",
-    "eslint-plugin-svelte": "^2.35.1",
-    "jsdom": "^23.0.0",
-    "svelte": "^4.2.8",
-    "svelte-check": "3.8.6",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "@vitest/ui": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.1",
+    "jsdom": "^31.3.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "4.8.2",
     "typescript": "^5.3.3",
-    "util": "^0.12.5",
-    "vite": "^5.0.8",
-    "vite-plugin-lib-inject-css": "^2.2.2",
-    "vite-plugin-node-polyfills": "^0.25.0",
-    "vite-plugin-string": "^1.2.3",
-    "vitest": "^1.1.0"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "katex": "0.18.2",
+      "@xmldom/xmldom": "0.9.12"
+    }
   }
 }

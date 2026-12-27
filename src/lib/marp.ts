@@ -15,7 +15,7 @@ async function getMarpClass(): Promise<MarpCore> {
     return marpClass;
   } catch (error) {
     console.error('Failed to load Marp Core:', error);
-    throw new Error('Failed to load Marp Core');
+    throw new Error('Failed to load Marp Core', { cause: error });
   }
 }
 
@@ -286,7 +286,13 @@ export function renderMarp(
     const render = async (): Promise<void> => {
       try {
         const Marp = await getMarpClass();
-        const marp = new Marp({ html: false, script: false });
+        // Keep emoji as text: Marp's default Twemoji mode fetches SVGs from a CDN.
+        // The editor must not require third-party requests to render a deck.
+        const marp = new Marp({
+          html: false,
+          script: false,
+          emoji: { shortcode: true, unicode: true },
+        });
         const result = marp.render(markdown);
         const template = document.createElement('template');
         template.innerHTML = result.html;

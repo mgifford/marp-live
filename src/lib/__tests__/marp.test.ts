@@ -90,6 +90,13 @@ it('renders inline math with the upgraded Marp renderer', async () => {
   expect(doc.querySelector('section')?.innerHTML).toContain('class="MathJax"');
 });
 
+it('keeps emoji as text instead of requesting Twemoji from a CDN', async () => {
+  const html = await renderMarp('# 🚀 Ready :tada:');
+  expect(html).toContain('🚀');
+  expect(html).not.toContain('cdn.jsdelivr.net');
+  expect(html).not.toContain('class="emoji"');
+});
+
 it('includes presentation controls outside Marp slide markup', async () => {
   const html = await renderMarp('# One\n\n---\n\n# Two');
   const doc = new DOMParser().parseFromString(html, 'text/html');

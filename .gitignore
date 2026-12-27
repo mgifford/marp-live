@@ -31,3 +31,6 @@ coverage/
 # Browser tests
 playwright-report/
 test-results/
+
+# Generated security and measurement artifacts
+artifacts/

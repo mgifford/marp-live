@@ -2,27 +2,25 @@
   import type { Writable } from 'svelte/store';
   import { tick } from 'svelte';
 
-  export let markdown: Writable<string>;
+  let { markdown }: { markdown: Writable<string> } = $props();
 
-  let content: string = '';
-  let editorElement: HTMLTextAreaElement;
+  let editorElement: HTMLTextAreaElement | undefined = $state();
 
-  $: content = $markdown;
+  const content = $derived($markdown);
 
   function handleInput(event: Event): void {
     const target = event.target as HTMLTextAreaElement;
-    content = target.value;
-    markdown.set(content);
+    markdown.set(target.value);
   }
 
   async function insertSlideBreak(): Promise<void> {
     const textarea = editorElement;
+    if (!textarea) return;
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const newContent =
-      content.substring(0, start) + '\n---\n' + content.substring(end);
-    content = newContent;
-    markdown.set(content);
+      $markdown.substring(0, start) + '\n---\n' + $markdown.substring(end);
+    markdown.set(newContent);
     // Restore cursor position
     await tick();
     textarea.selectionStart = textarea.selectionEnd = start + 5;
@@ -33,19 +31,19 @@
 <section class="editor-panel" aria-labelledby="markdown-label">
   <div class="editor-toolbar">
     <label id="markdown-label" for="markdown-editor">Markdown</label>
-    <button class="btn-small" on:click={insertSlideBreak}>
+    <button class="btn-small" onclick={insertSlideBreak}>
       Insert slide break
     </button>
   </div>
   <textarea
     id="markdown-editor"
     bind:this={editorElement}
-    bind:value={content}
-    on:input={handleInput}
+    value={content}
+    oninput={handleInput}
     class="editor"
     placeholder="Enter Markdown here..."
     spellcheck="false"
-  />
+  ></textarea>
 </section>
 
 <style lang="css">
