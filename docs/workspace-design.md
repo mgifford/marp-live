@@ -1,6 +1,8 @@
-# Workspace design and accessibility record (Phase 2A)
+# Workspace design and accessibility record (Phases 2A–2B)
 
-This page records the authoring workspace delivered for issue #6. It follows
+This page records the authoring workspace delivered for issue #6 and refreshed for
+Phase 2B (#4). The draft-storage, import/export, undo and conflict details added
+in Phase 2B are in [local drafts, files and recovery](local-drafts.md). It follows
 the interaction model of the [Markdown Slides Editor](https://github.com/mgifford/markdown-slides-editor)
 while keeping Marp Core as the only Markdown/slide renderer. The Svelte
 components are original implementations; no AGPL source or assets were copied.
@@ -25,12 +27,14 @@ Capture state: default deck, second slide active from the outline, outline and
 presenter support rail open. The numbered badges are the annotation:
 
 
-1. **Header** — product name, deck title and truthful status (`Working copy,
-   not saved`), editor-theme picker, Export HTML, Present fullscreen, Help and
-   Advanced. Every control is implemented; there are no placeholder actions.
-2. **Markdown source** — visible heading, short syntax hint, one toolbar action
-   (Insert slide break) and the native textarea. The source is never replaced
-   by an editor abstraction.
+1. **Header** — product name, deck title and truthful save status (the capture
+   shows `Starter deck — edits save on this device`), **File** menu (New,
+   Open Markdown/JSON and all exports), editor-theme picker, Present
+   fullscreen, Help and Advanced. Every control is implemented; there are no
+   placeholder actions.
+2. **Markdown source** — visible heading, short syntax hint, Undo/Redo,
+   Insert slide break and the native textarea. The source is never replaced by
+   an editor abstraction.
 3. **Preview** — one Marp-rendered slide at a time, Previous/Next, an
    `aria-live="polite"` position (`Slide 2 of 6`) and the outline toggle. The
    outline selection has moved the source caret to the second slide.
@@ -75,8 +79,8 @@ colors mode, so the test asserts that it matches the normal Help button.
 
 | Original pattern | Phase 2A decision | Reason / follow-up |
 | --- | --- | --- |
-| Large insertion toolbar for bold, lists, notes, layouts, Mermaid, SVG, … | One **Insert slide break** action | Source insertion, templates and legacy layout conversion are Phase 2C (#8). Avoid dead toolbar buttons now. |
-| Open/import, named local decks, autosave, clear/reset | Not present | Phase 2B (#4). The header says "Working copy, not saved" rather than claiming a saved draft. Only layout preferences use `localStorage`. |
+| Large insertion toolbar for bold, lists, notes, layouts, Mermaid, SVG, … | Undo/Redo and **Insert slide break** | Source insertion, templates and legacy layout conversion are Phase 2C (#8). Avoid dead toolbar buttons now. |
+| Open/import, local draft, autosave, clear/reset | One local draft with a File menu, validated Markdown/JSON import, autosave and reload recovery, confirmed new/reset/clear actions | Phase 2B (#4) MVP. Named multi-deck library, history browsing and cross-device handoff are still future work; see [local drafts](local-drafts.md). |
 | Slide outline built from the legacy parser | Marp-derived outline and source map | Uses Marp's own slide tokens, `map` line indexes and rendered heading text. It also lists real subheadings and ignores fenced `---`/headings. |
 | Full-deck/compact preview and separate audience output | One active slide in the workspace preview | Keeps the current slide legible while editing. Export and presentation still use the complete Marp deck; audience view is Phase 4A (#12). |
 | Presenter notes/resources/script prompts | Current slide, next slide and non-directive HTML-comment speaker notes | Matching Marp-native notes now; resources/script and the presenter window are later phases (#8/#9). |
@@ -120,8 +124,10 @@ adds neither a second slide dialect nor a second Markdown parser.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 25 unit tests and 20
-Chromium tests at this commit.
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 39 unit tests and 31
+Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
+recovery, quota/fallback, undo and multi-tab coverage; its detail is in
+[local drafts](local-drafts.md#coverage).
 
 Workspace browser coverage includes:
 
@@ -158,6 +164,7 @@ presentation checks in `docs/presentation-accessibility.md`.
 | Windows High Contrast / platform forced-colors device pass | Outstanding (emulation only) |
 | Touch target and gesture pass on a physical phone/tablet | Outstanding |
 | Complete keyboard-only authoring, presentation and export pass | Automated interactions pass; manual pass outstanding |
+| Screen-reader pass on File menu, confirm dialogs, save-status announcements and recovery/conflict banners | Outstanding |
 
 Screenshots and automated axe results are evidence, not a WCAG conformance
 claim. Authored slide content, external images/fonts and exported documents

@@ -11,7 +11,9 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Mermaid Support**: Render diagrams directly from code blocks
 - **Theme Support**: System, light and dark editor themes (slide themes stay independent)
 - **Presentation**: Fullscreen slide navigation with named controls, keyboard shortcuts and slide position
-- **Export**: Download standalone HTML with the same presentation controls
+- **Local drafts**: Autosave, reload recovery, file import, and confirmed new/reset/clear flows
+- **Export**: Exact Markdown, versioned JSON or standalone HTML from the File menu
+- **Undo/recovery**: In-tab undo/redo plus a previous-draft recovery copy across reloads
 - **Responsive**: Adapts to different screen sizes
 - **Private by default**: the default deck and rendering path make no third-party requests
 
@@ -46,6 +48,8 @@ src/
 ├── lib/
 │   ├── marp.ts          # Marp rendering engine and rendered deck result
 │   ├── deck.ts          # Slide/heading source map from Marp tokens
+│   ├── draft.ts         # UTF-8, JSON envelope and import validation
+│   ├── draft-storage.ts # IndexedDB-first draft store with localStorage fallback
 │   └── layout.ts        # Namespaced, validated layout preferences
 ├── main.ts              # Entry point
 └── styles.css           # Design tokens and shared controls
@@ -113,12 +117,20 @@ speaker notes written as non-directive HTML comments.
 
 At narrow widths the Edit, Preview and Support panes become an accessible tab
 set, keeping source and focus intact when switching. Outline/support state,
-theme and split width are saved on this device under the namespaced
-`marp-live:layout:v1` key; the deck itself is still an in-memory working copy.
-Help documents the keyboard model, and Advanced offers an editor-width range
-and layout reset. See [workspace design and accessibility](docs/workspace-design.md)
-for screenshots, deliberate differences from the reference editor and the
-manual checks that remain.
+theme and split width are saved on this device under `marp-live:layout:v1`.
+Help documents the keyboard model, and Advanced offers an editor-width range,
+layout reset, starter-deck reset and Clear all local data.
+
+Edits autosave as one local draft in IndexedDB (localStorage fallback) under
+deployment/version namespaced keys, with a visible "Saved on this device"
+status. The File menu provides New deck, Open Markdown or JSON, and exact
+Markdown / versioned JSON / HTML exports. New/reset/import keep a recovery copy
+of the previous draft; Undo/Redo covers typing and structure actions. A newer
+draft from another tab pauses autosave and asks which copy to keep. See
+[local drafts, files and recovery](docs/local-drafts.md) for the formats,
+limits, failure handling and conflict policy, and
+[workspace design and accessibility](docs/workspace-design.md) for screenshots
+and the manual checks that remain.
 
 ### Presenting
 
@@ -151,14 +163,16 @@ for the scope of the automated and manual checks.
 - Mermaid code fences are enhanced after Marp rendering and loaded only when a deck contains a diagram. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
 - Preview runs in an opaque-origin sandbox. Preview and HTML export use a content security policy that allows only the application's presentation script, inline styles, HTTPS image/font resources and data images. External images and fonts may still contact third-party servers.
 - The editor theme follows the system by default; changing it does not invert slide colors.
-- Layout preferences are stored separately from Markdown. Deck persistence, import/export and undo are Phase 2B (#4); do not treat this in-memory working copy as a saved draft.
+- The draft is stored only in this browser on this device (IndexedDB, or localStorage fallback), separately from layout preferences. It is not a cloud backup; clearing site data removes it. Export Markdown or JSON to keep a copy elsewhere. Undo history is in-tab only; the previous-draft recovery copy survives reload until dismissed or replaced.
 - This fork publishes only to [mgifford.github.io/marp-live/](https://mgifford.github.io/marp-live/). The separate upstream production hostname is not used.
 - The checks workflow validates a full (production and development) dependency audit, lint, Svelte and TypeScript types, unit tests, production build, Chromium browser/axe tests, an SBOM and load budgets. Manual assistive-technology testing is still needed; the [workspace design record](docs/workspace-design.md#manual-checks-still-outstanding) tracks its own gaps.
 
 ## Design, dependency and load evidence
 
 See [workspace design and accessibility](docs/workspace-design.md) for the
-Phase 2A screenshots, interaction changes and manual-check gaps. See
+Phase 2A screenshots, interaction changes and manual-check gaps, and
+[local drafts, files and recovery](docs/local-drafts.md) for the Phase 2B
+storage model, formats, limits and multi-tab policy. See
 [dependency security](docs/dependency-security.md) for the before/after
 audit, the tightly scoped overrides and their removal conditions, and the
 weekly/Dependabot follow-up. See [load budget](docs/load-budget.md) for the

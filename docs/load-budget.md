@@ -22,8 +22,8 @@ pnpm measure --check --json artifacts/load-measurements.json
   bundling and workspace changes, that worktree used the same plain starter
   deck as the after build (the default deck's Mermaid/Twemoji content was
   temporarily replaced). No other source changes were made in the before
-  worktree. After numbers include the Phase 1D toolchain upgrade and the
-  Phase 2A workspace.
+  worktree. After numbers include the Phase 1D toolchain upgrade, Phase 2A
+  workspace and Phase 2B draft UI.
 - Values below are the median of three consecutive local runs on the same
   machine (macOS arm64, Node 22.23.5). This is a regression signal, not a
   cross-device performance claim. CI enforces bytes/requests, not timings,
@@ -37,27 +37,27 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 8 | 1,351,186 → 1,210,428 | 1,081 → 1,080 |
-| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 941 |
-| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,916 | 931 → 897 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 381 |
-| 60-slide update | 0 → 0 | 0 → 0 | 954 → 491 |
+| Plain deck, cold load | 8 → 8 | 1,351,186 → 1,217,512 | 1,081 → 1,123 |
+| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 919 |
+| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,923 | 931 → 881 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 382 |
+| 60-slide update | 0 → 0 | 0 → 0 | 954 → 503 |
 
-The cold plain load saves **140,758 encoded bytes** with the same request count.
+The cold plain load saves **133,674 encoded bytes** with the same request count.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
-Phase 2A workspace adds its shared runtime chunk and component code (8
-requests, 1,210,428 bytes), still below baseline and within budget. The
-baseline's `manualChunks` configuration emitted a `modulepreload` for the
+workspace plus Phase 2B draft UI adds its shared runtime chunk, component code
+and file-controls (8 requests, 1,217,512 bytes), still below baseline and within
+budget. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
 upgrade, Mermaid is split into on-demand chunks: the diagram column therefore
 looks larger by itself, while the total diagram page is still lower
-(1,418,742 → 1,350,344 encoded bytes) and the plain page no longer pays for
+(1,418,742 → 1,357,435 encoded bytes) and the plain page no longer pays for
 Mermaid. The long-deck timing median was lower after the change, but it is
 noticeably noisy (one later local run was close to the baseline value), which
 is why timings are recorded rather than gated.
 
-What the cold plain load consists of: the application entry is about 27.6 KB
-(encoded body), a 0.8 KB shared runtime chunk and about 4.1 KB of CSS. The
+What the cold plain load consists of: the application entry is about 34.5 KB
+(encoded body), a 0.8 KB shared runtime chunk and about 4.4 KB of CSS. The
 1.17 MB Marp chunk (the dominant cost) and the small Preview chunks are loaded
 only after the editor shell mounts. Math adds no new requests after Marp has loaded; the Mermaid chunks are
 the only heavy code loaded on demand by an authoring feature.
@@ -74,7 +74,7 @@ the only heavy code loaded on demand by an authoring feature.
 | Inline math, after load | 0 requests, 0 encoded body bytes |
 | 60-slide update | 0 requests, 0 encoded body bytes |
 
-The cold-load budget allows about 3% headroom over the current 1,210,428
+The cold-load budget allows about 3% headroom over the current 1,217,512
 encoded bytes and still fails against the pre-change 1,351,186 bytes.
 Request counts are deterministic for a fixed build. Timings are printed
 for inspection but not gated. When a deliberate feature changes these numbers,

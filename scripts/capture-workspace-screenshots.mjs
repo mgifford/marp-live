@@ -90,7 +90,7 @@ try {
   await desktopPage.getByRole('button', { name: 'Show outline', exact: true }).click();
   await desktopPage.locator('.outline-slide-button').nth(1).click();
   await desktopPage.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
-  await addCallouts(desktopPage, [[1, 410, 16], [2, 520, 74], [3, 759, 76], [4, 1404, 76], [5, 551, 360]]);
+  await addCallouts(desktopPage, [[1, 790, 18], [2, 520, 74], [3, 759, 76], [4, 1404, 76], [5, 551, 360]]);
   await desktopPage.screenshot({ path: path.join(outputDir, 'workspace-desktop.png') });
   await desktop.close();
 

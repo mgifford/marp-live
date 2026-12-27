@@ -6,15 +6,29 @@
     line: number;
     nonce: number;
     focus: boolean;
+    selectionStart?: number;
+    selectionEnd?: number;
   }
 
   let {
     markdown,
     onCaretLine,
+    onSelectionChange,
+    onBeforeEdit,
+    onUndo,
+    onRedo,
+    canUndo,
+    canRedo,
     caretRequest,
   }: {
     markdown: Writable<string>;
     onCaretLine: (line: number) => void;
+    onSelectionChange: (start: number, end: number) => void;
+    onBeforeEdit: (kind: 'typing' | 'structural') => void;
+    onUndo: () => void;
+    onRedo: () => void;
+    canUndo: boolean;
+    canRedo: boolean;
     caretRequest: CaretRequest;
   } = $props();
 
@@ -30,12 +44,36 @@
   function reportCaret(): void {
     if (!editorElement) return;
     onCaretLine(lineAtCaret(editorElement));
+    onSelectionChange(editorElement.selectionStart, editorElement.selectionEnd);
   }
 
   function handleInput(event: Event): void {
     const target = event.target as HTMLTextAreaElement;
+    onBeforeEdit('typing');
     markdown.set(target.value);
     reportCaret();
+  }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.altKey) return;
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      onUndo();
+    } else if ((key === 'z' && event.shiftKey) || (key === 'y' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      onRedo();
+    }
+  }
+
+  function handleBeforeInput(event: Event): void {
+    const inputType = (event as InputEvent).inputType;
+    if (inputType === 'historyUndo' || inputType === 'historyRedo') {
+      event.preventDefault();
+      if (inputType === 'historyUndo') onUndo();
+      else onRedo();
+    }
   }
 
   async function insertSlideBreak(): Promise<void> {
@@ -45,6 +83,7 @@
     const end = textarea.selectionEnd;
     const newContent =
       $markdown.substring(0, start) + '\n---\n' + $markdown.substring(end);
+    onBeforeEdit('structural');
     markdown.set(newContent);
     await tick();
     textarea.selectionStart = textarea.selectionEnd = start + 5;
@@ -63,12 +102,15 @@
     const targetLine = Math.max(0, Math.min(request.line, lines.length - 1));
     let offset = 0;
     for (let line = 0; line < targetLine; line++) offset += lines[line].length + 1;
+    const selectionStart = Math.max(0, Math.min(request.selectionStart ?? offset, textarea.value.length));
+    const selectionEnd = Math.max(selectionStart, Math.min(request.selectionEnd ?? selectionStart, textarea.value.length));
 
-    textarea.setSelectionRange(offset, offset);
+    textarea.setSelectionRange(selectionStart, selectionEnd);
     if (request.focus) textarea.focus({ preventScroll: true });
     const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 24;
     textarea.scrollTop = Math.max(0, targetLine * lineHeight - textarea.clientHeight * 0.3);
     onCaretLine(targetLine);
+    onSelectionChange(selectionStart, selectionEnd);
   });
 </script>
 
@@ -78,6 +120,20 @@
     <p id="source-hint" class="editor-hint">Marp Markdown with optional Mermaid fences and math.</p>
   </header>
   <div class="editor-toolbar" role="toolbar" aria-label="Markdown editing tools">
+    <button
+      class="tool-button"
+      type="button"
+      onclick={onUndo}
+      disabled={!canUndo}
+      aria-keyshortcuts="Control+Z Meta+Z"
+    >Undo</button>
+    <button
+      class="tool-button"
+      type="button"
+      onclick={onRedo}
+      disabled={!canRedo}
+      aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+    >Redo</button>
     <button class="tool-button" type="button" onclick={insertSlideBreak}>
       Insert slide break
     </button>
@@ -87,6 +143,8 @@
     bind:this={editorElement}
     value={content}
     oninput={handleInput}
+    onkeydown={handleKeydown}
+    onbeforeinput={handleBeforeInput}
     onkeyup={reportCaret}
     onclick={reportCaret}
     onfocus={reportCaret}
@@ -149,8 +207,15 @@
     cursor: pointer;
   }
 
-  .tool-button:hover {
+  .tool-button:hover:not(:disabled) {
     background-color: var(--surface-hover);
+  }
+
+  .tool-button:disabled {
+    border-color: var(--border);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    cursor: not-allowed;
   }
 
   .editor {
