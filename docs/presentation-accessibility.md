@@ -11,8 +11,11 @@ Run `pnpm exec vitest run` and `pnpm test:browser` against a production build.
 The browser suite covers editor names, focus, axe WCAG A/AA checks on the
 authoring UI (excluding the sandboxed iframe), narrow layout, forced colors,
 Marp/Mermaid rendering, HTML export, slide navigation, theme preservation,
-keyboard behavior and focus restoration. The tests do not establish WCAG
-conformance for the authored slide content.
+keyboard behavior and focus restoration. Phase 2A workspace checks also cover
+the outline, pane tabs, resizable splitter and Help dialog; see
+[workspace design and accessibility](workspace-design.md) for its captures,
+automated evidence and outstanding manual checks. The tests do not establish
+WCAG conformance for the authored slide content.
 
 ## Manual verification
 

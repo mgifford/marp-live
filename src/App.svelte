@@ -1,13 +1,46 @@
 <script lang="ts">
   import Editor from '$components/Editor.svelte';
+  import SupportPanel from '$components/SupportPanel.svelte';
   import { get, writable } from 'svelte/store';
   import type { Writable } from 'svelte/store';
   import type { Component } from 'svelte';
-  import './styles.css';
-
-  // Lazy-load Preview component
   import { onMount } from 'svelte';
-  let PreviewComponent = $state<Component<{ markdown: Writable<string>; theme: 'light' | 'dark' }> | null>(null);
+  import './styles.css';
+  import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
+  import type { DeckOutline } from '$lib/deck';
+  import {
+    DEFAULT_LAYOUT,
+    EDITOR_WIDTH_MAX,
+    EDITOR_WIDTH_MIN,
+    loadLayoutPreferences,
+    saveLayoutPreferences,
+  } from '$lib/layout';
+  import type { ThemePreference, WorkspacePane } from '$lib/layout';
+
+  interface CaretRequest {
+    line: number;
+    nonce: number;
+    focus: boolean;
+  }
+
+  interface PreviewProps {
+    markdown: Writable<string>;
+    theme: 'light' | 'dark';
+    activeSlideIndex: number;
+    presentRequest: number;
+    supportOpen: boolean;
+    onSlideChange: (index: number) => void;
+    onDeckChange: (deck: DeckOutline) => void;
+    onToggleSupport: () => void;
+    canPresent?: boolean;
+  }
+
+  interface ResizeSession {
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    availableWidth: number;
+  }
 
   const defaultMarkdown = `---
 marp: true
@@ -86,30 +119,100 @@ Start writing your markdown on the left.
 Your audience is waiting!
 `;
 
-  // Store for reactive markdown content
   const markdown: Writable<string> = writable(defaultMarkdown);
+  const initialLayout = loadLayoutPreferences();
+  const compactMedia = typeof window !== 'undefined'
+    ? window.matchMedia('(max-width: 48rem)')
+    : null;
 
-  let themePreference = $state<'system' | 'light' | 'dark'>('system');
+  let isCompact = $state(compactMedia?.matches ?? false);
+  let editorPercent = $state(initialLayout.editorPercent);
+  let outlineOpen = $state(initialLayout.outlineOpen);
+  let mobilePane = $state<WorkspacePane>(initialLayout.mobilePane);
+  let previousPane = $state<WorkspacePane>(
+    initialLayout.mobilePane === 'support' ? 'editor' : initialLayout.mobilePane,
+  );
+  let themePreference = $state<ThemePreference>(initialLayout.themePreference);
   let systemTheme = $state<'light' | 'dark'>('light');
+  const theme = $derived(themePreference === 'system' ? systemTheme : themePreference);
+
+  let PreviewComponent = $state<Component<PreviewProps> | null>(null);
+  let deck = $state<DeckOutline | null>(null);
+  let activeSlideIndex = $state(0);
+  let lastCaretLine = $state<number | null>(null);
+  let caretRequest = $state<CaretRequest>({ line: 0, nonce: 0, focus: false });
+  let presentRequest = $state(0);
+  let canPresent = $state(false);
   let previewLoadFailed = $state(false);
   let exportError = $state('');
   let isExporting = $state(false);
-  const theme = $derived(themePreference === 'system' ? systemTheme : themePreference);
+  let helpDialog: HTMLDialogElement | undefined = $state();
+  let advancedDetails: HTMLDetailsElement | undefined = $state();
+  let helpLauncher: HTMLElement | null = null;
+  let editorPaneElement: HTMLElement | undefined = $state();
+  let previewPaneElement: HTMLElement | undefined = $state();
+  let resizeSession: ResizeSession | null = null;
+  let resizing = $state(false);
+
+  const slides = $derived(deck?.slides ?? []);
+  const slideCount = $derived(slides.length);
+  const deckTitle = $derived(deck?.title || 'Untitled deck');
+  const supportOpen = $derived(isCompact ? mobilePane === 'support' : outlineOpen);
+
+  const paneDefinitions: { id: WorkspacePane; label: string }[] = [
+    { id: 'editor', label: 'Edit' },
+    { id: 'preview', label: 'Preview' },
+    { id: 'support', label: 'Support' },
+  ];
 
   onMount(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
     const updateSystemTheme = (): void => {
-      systemTheme = media.matches ? 'dark' : 'light';
+      systemTheme = darkMode.matches ? 'dark' : 'light';
     };
     updateSystemTheme();
-    media.addEventListener('change', updateSystemTheme);
+    darkMode.addEventListener('change', updateSystemTheme);
+
+    const updateCompact = (event: MediaQueryListEvent): void => {
+      isCompact = event.matches;
+    };
+    compactMedia?.addEventListener('change', updateCompact);
+
+    const closeAdvancedOutside = (event: PointerEvent): void => {
+      if (advancedDetails?.open && !advancedDetails.contains(event.target as Node)) {
+        advancedDetails.open = false;
+      }
+    };
+    const closeAdvancedWithEscape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && advancedDetails?.open) {
+        advancedDetails.open = false;
+        advancedDetails.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', closeAdvancedOutside);
+    document.addEventListener('keydown', closeAdvancedWithEscape);
+
     void import('$components/Preview.svelte').then(module => {
       PreviewComponent = module.default;
     }).catch(error => {
       console.error('Preview failed to load:', error);
       previewLoadFailed = true;
     });
-    return () => media.removeEventListener('change', updateSystemTheme);
+
+    return () => {
+      darkMode.removeEventListener('change', updateSystemTheme);
+      compactMedia?.removeEventListener('change', updateCompact);
+      document.removeEventListener('pointerdown', closeAdvancedOutside);
+      document.removeEventListener('keydown', closeAdvancedWithEscape);
+    };
+  });
+
+  $effect(() => {
+    document.documentElement.dataset.theme = theme;
+  });
+
+  $effect(() => {
+    saveLayoutPreferences({ editorPercent, outlineOpen, mobilePane, themePreference });
   });
 
   async function downloadHTML(): Promise<void> {
@@ -121,10 +224,10 @@ Your audience is waiting!
       const html = await renderMarp(markdownContent, theme);
       const blob = new Blob([html], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'slides.html';
-      a.click();
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'slides.html';
+      anchor.click();
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Export failed:', error);
@@ -133,136 +236,850 @@ Your audience is waiting!
       isExporting = false;
     }
   }
+
+  function requestPresent(): void {
+    if (canPresent) presentRequest += 1;
+  }
+
+  function setEditorPercent(value: number): void {
+    editorPercent = Math.min(EDITOR_WIDTH_MAX, Math.max(EDITOR_WIDTH_MIN, Math.round(value)));
+  }
+
+  function setMobilePane(pane: WorkspacePane): void {
+    if (pane === mobilePane) return;
+    if (mobilePane !== 'support') previousPane = mobilePane;
+    mobilePane = pane;
+  }
+
+  function toggleSupport(): void {
+    if (!isCompact) {
+      outlineOpen = !outlineOpen;
+      return;
+    }
+    if (mobilePane === 'support') {
+      mobilePane = previousPane;
+    } else {
+      previousPane = mobilePane;
+      mobilePane = 'support';
+    }
+  }
+
+  function handleTabKeydown(event: KeyboardEvent, index: number): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % paneDefinitions.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + paneDefinitions.length) % paneDefinitions.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = paneDefinitions.length - 1;
+
+    setMobilePane(paneDefinitions[nextIndex].id);
+    const tabs = Array.from(
+      (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [],
+    );
+    tabs[nextIndex]?.focus();
+  }
+
+  function reportCaret(line: number): void {
+    lastCaretLine = line;
+    if (!deck) return;
+    activeSlideIndex = getSlideIndexForLine(deck, line);
+  }
+
+  function handleDeckChange(nextDeck: DeckOutline): void {
+    deck = nextDeck;
+    let nextIndex = activeSlideIndex;
+    if (lastCaretLine !== null) nextIndex = getSlideIndexForLine(nextDeck, lastCaretLine);
+    activeSlideIndex = Math.max(0, Math.min(nextIndex, Math.max(0, nextDeck.slides.length - 1)));
+  }
+
+  function goToSlide(index: number, focusEditor = false, line?: number): void {
+    if (!deck || deck.slides.length === 0) return;
+    const nextIndex = Math.max(0, Math.min(index, deck.slides.length - 1));
+    const slide = deck.slides[nextIndex];
+    const targetLine = line ?? getSlideJumpLine(slide);
+
+    activeSlideIndex = nextIndex;
+    lastCaretLine = targetLine;
+    caretRequest = { line: targetLine, nonce: caretRequest.nonce + 1, focus: focusEditor };
+    if (focusEditor && isCompact) setMobilePane('editor');
+  }
+
+  function selectOutlineSlide(index: number): void {
+    goToSlide(index, true);
+  }
+
+  function selectOutlineHeading(slideIndex: number, line: number): void {
+    goToSlide(slideIndex, true, line);
+  }
+
+  function changeSlide(index: number): void {
+    goToSlide(index);
+  }
+
+  function openHelp(): void {
+    helpLauncher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    helpDialog?.showModal();
+  }
+
+  function handleHelpClosed(): void {
+    helpLauncher?.focus();
+    helpLauncher = null;
+  }
+
+  function handleHelpBackdrop(event: MouseEvent): void {
+    if (event.target === helpDialog) helpDialog?.close();
+  }
+
+  function resetLayout(): void {
+    editorPercent = DEFAULT_LAYOUT.editorPercent;
+    outlineOpen = DEFAULT_LAYOUT.outlineOpen;
+    mobilePane = DEFAULT_LAYOUT.mobilePane;
+    themePreference = DEFAULT_LAYOUT.themePreference;
+    previousPane = 'editor';
+  }
+
+  function startResize(event: PointerEvent): void {
+    if (isCompact || event.button !== 0) return;
+    const editorWidth = editorPaneElement?.getBoundingClientRect().width ?? 0;
+    const previewWidth = previewPaneElement?.getBoundingClientRect().width ?? 0;
+    const availableWidth = editorWidth + previewWidth;
+    if (!availableWidth) return;
+
+    resizeSession = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: editorWidth,
+      availableWidth,
+    };
+    resizing = true;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    (event.currentTarget as HTMLElement).focus();
+    event.preventDefault();
+  }
+
+  function moveResize(event: PointerEvent): void {
+    if (!resizeSession || event.pointerId !== resizeSession.pointerId) return;
+    const delta = event.clientX - resizeSession.startX;
+    const percent = ((resizeSession.startWidth + delta) / resizeSession.availableWidth) * 100;
+    setEditorPercent(percent);
+  }
+
+  function endResize(event: PointerEvent): void {
+    if (!resizeSession || event.pointerId !== resizeSession.pointerId) return;
+    const target = event.currentTarget as HTMLElement;
+    if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+    resizeSession = null;
+    resizing = false;
+  }
+
+  function handleResizeKeydown(event: KeyboardEvent): void {
+    let next = editorPercent;
+    const step = event.shiftKey ? 5 : 2;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next -= step;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next += step;
+    else if (event.key === 'Home') next = EDITOR_WIDTH_MIN;
+    else if (event.key === 'End') next = EDITOR_WIDTH_MAX;
+    else return;
+    event.preventDefault();
+    setEditorPercent(next);
+  }
 </script>
 
-<div class="container" data-theme={theme}>
-  <header class="header">
-    <h1>Marp Live</h1>
-    <div class="controls">
-      <label for="theme">Editor theme</label>
-      <select id="theme" bind:value={themePreference}>
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-      <button onclick={downloadHTML} class="btn-download" disabled={isExporting}>
+<a class="skip-link" href="#markdown-editor">Skip to Markdown source</a>
+
+<div class="app-shell" data-theme={theme}>
+  <header class="app-header">
+    <div class="app-brand">
+      <p class="app-eyebrow">Authoring workspace</p>
+      <h1>Marp Live</h1>
+    </div>
+
+    <div class="deck-summary">
+      <p class="deck-title" title={deckTitle}>{deckTitle}</p>
+      <p class="deck-status">
+        {#if deck}
+          {slideCount} {slideCount === 1 ? 'slide' : 'slides'} · Working copy, not saved
+        {:else}
+          Preparing preview…
+        {/if}
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <div class="field-inline">
+        <label for="editor-theme">Editor theme</label>
+        <select id="editor-theme" bind:value={themePreference}>
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+
+      <button type="button" class="button" onclick={downloadHTML} disabled={isExporting}>
         {isExporting ? 'Exporting HTML…' : 'Export HTML'}
       </button>
+      <button type="button" class="button button--primary" onclick={requestPresent} disabled={!canPresent}>
+        Present fullscreen
+      </button>
+      <button type="button" class="button" onclick={openHelp} aria-haspopup="dialog">Help</button>
+
+      <details class="advanced" bind:this={advancedDetails}>
+        <summary>Advanced</summary>
+        <div class="advanced-panel">
+          <div class="advanced-field">
+            <label for="editor-width">Editor width</label>
+            <output for="editor-width">{editorPercent}%</output>
+            <input
+              id="editor-width"
+              type="range"
+              min={EDITOR_WIDTH_MIN}
+              max={EDITOR_WIDTH_MAX}
+              step="1"
+              aria-valuetext={`${editorPercent}% editor width`}
+              bind:value={editorPercent}
+            />
+          </div>
+          <p id="editor-width-help">
+            Drag the divider or use its arrow keys to resize. Layout preferences stay on this device.
+          </p>
+          <button type="button" class="button" onclick={resetLayout}>Reset layout</button>
+        </div>
+      </details>
     </div>
   </header>
 
-  {#if exportError}<p role="alert">{exportError}</p>{/if}
-  <main class="main">
-    <Editor {markdown} />
-    {#if PreviewComponent}
-      <PreviewComponent {markdown} {theme} />
-    {:else}
-      <div class="preview-loading" role="status">{previewLoadFailed ? 'Unable to load preview.' : 'Loading preview…'}</div>
-    {/if}
+  {#if isCompact}
+    <div class="pane-tabs" role="tablist" aria-label="Workspace panes">
+      {#each paneDefinitions as pane, index (pane.id)}
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${pane.id}`}
+          class="pane-tab"
+          aria-controls={`${pane.id}-pane`}
+          aria-selected={mobilePane === pane.id}
+          tabindex={mobilePane === pane.id ? 0 : -1}
+          onclick={() => setMobilePane(pane.id)}
+          onkeydown={(event) => handleTabKeydown(event, index)}
+        >
+          {pane.label}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  {#if exportError}
+    <p class="global-error" role="alert">{exportError}</p>
+  {/if}
+
+  <main
+    class={`workspace${resizing ? ' is-resizing' : ''}`}
+    style={`--editor-fr: ${editorPercent}fr; --preview-fr: ${100 - editorPercent}fr`}
+    data-support-open={outlineOpen && !isCompact}
+  >
+    <section
+      id="editor-pane"
+      class="workspace-pane workspace-pane--editor"
+      bind:this={editorPaneElement}
+      role={isCompact ? 'tabpanel' : undefined}
+      aria-labelledby={isCompact ? 'tab-editor' : 'source-heading'}
+      hidden={isCompact && mobilePane !== 'editor'}
+    >
+      <Editor {markdown} {caretRequest} onCaretLine={reportCaret} />
+    </section>
+
+    <!-- A focusable separator follows the WAI-ARIA window splitter pattern. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="workspace-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize editor and preview"
+      aria-valuemin={EDITOR_WIDTH_MIN}
+      aria-valuemax={EDITOR_WIDTH_MAX}
+      aria-valuenow={editorPercent}
+      aria-valuetext={`Editor ${editorPercent}% and preview ${100 - editorPercent}%`}
+      title="Drag, or use the arrow keys, to resize"
+      tabindex="0"
+      hidden={isCompact}
+      onpointerdown={startResize}
+      onpointermove={moveResize}
+      onpointerup={endResize}
+      onpointercancel={endResize}
+      onkeydown={handleResizeKeydown}
+      ondblclick={() => setEditorPercent(DEFAULT_LAYOUT.editorPercent)}
+    ></div>
+
+    <section
+      id="preview-pane"
+      class="workspace-pane workspace-pane--preview"
+      bind:this={previewPaneElement}
+      role={isCompact ? 'tabpanel' : undefined}
+      aria-labelledby={isCompact ? 'tab-preview' : 'preview-heading'}
+      hidden={isCompact && mobilePane !== 'preview'}
+    >
+      {#if PreviewComponent}
+        <PreviewComponent
+          bind:canPresent
+          {markdown}
+          {theme}
+          {activeSlideIndex}
+          {presentRequest}
+          {supportOpen}
+          onSlideChange={changeSlide}
+          onDeckChange={handleDeckChange}
+          onToggleSupport={toggleSupport}
+        />
+      {:else}
+        <div class="preview-placeholder">
+          <h2 id="preview-heading">Preview</h2>
+          <p role="status">{previewLoadFailed ? 'Unable to load preview.' : 'Loading preview…'}</p>
+        </div>
+      {/if}
+    </section>
+
+    <aside
+      id="support-pane"
+      class="workspace-pane workspace-pane--support"
+      role={isCompact ? 'tabpanel' : undefined}
+      aria-labelledby={isCompact ? 'tab-support' : 'support-heading'}
+      hidden={isCompact ? mobilePane !== 'support' : !outlineOpen}
+    >
+      <SupportPanel
+        {deck}
+        {activeSlideIndex}
+        onSelectSlide={selectOutlineSlide}
+        onSelectHeading={selectOutlineHeading}
+      />
+    </aside>
   </main>
+
+  <dialog
+    bind:this={helpDialog}
+    class="help-dialog"
+    aria-labelledby="help-heading"
+    onclose={handleHelpClosed}
+    onclick={handleHelpBackdrop}
+  >
+    <form method="dialog" class="help-form">
+      <header class="help-header">
+        <h2 id="help-heading">Using this workspace</h2>
+        <button type="submit" class="button">Close</button>
+      </header>
+      <div class="help-body">
+        <p>
+          Write Marp Markdown in the editor. The preview follows your caret and shows one slide
+          at a time; use Previous and Next to move through the deck.
+        </p>
+        <h3>Keyboard</h3>
+        <ul>
+          <li><kbd>Tab</kbd> moves between controls; <kbd>Shift</kbd> + <kbd>Tab</kbd> moves back.</li>
+          <li>
+            With focus on the divider between editor and preview, use <kbd>←</kbd> and
+            <kbd>→</kbd> to resize. Hold <kbd>Shift</kbd> for larger steps;
+            <kbd>Home</kbd> and <kbd>End</kbd> reach the limits.
+          </li>
+          <li>
+            <kbd>Escape</kbd> exits fullscreen presentation and returns focus to Present
+            fullscreen. <kbd>Escape</kbd> also closes this help.
+          </li>
+          <li>
+            On narrow screens, use the Edit, Preview and Support tabs; arrow keys move between
+            the tabs.
+          </li>
+        </ul>
+        <h3>Markdown and preview</h3>
+        <p>
+          Separate slides with a line containing three hyphens (<code>---</code>) outside front
+          matter and fenced code. Marp front matter, themes, directives, math, Mermaid fences
+          and images work as Marp documents. Speaker notes are HTML comments that are not Marp
+          directives.
+        </p>
+        <h3>What this version does</h3>
+        <p>
+          Layout preferences (width, theme, outline and narrow-screen pane) stay on this
+          device. The deck itself is a working copy in memory: export HTML to keep it. Local
+          draft saving, Markdown import/export and multi-deck management arrive in Phase 2B;
+          richer source tools and reusable templates arrive in later phases.
+        </p>
+      </div>
+    </form>
+  </dialog>
 </div>
 
 <style lang="css">
-  :global(body) {
-    margin: 0;
-    padding: 0;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-      Ubuntu, Cantarell, sans-serif;
+  .skip-link {
+    position: absolute;
+    inset-inline-start: 0.5rem;
+    top: -5rem;
+    z-index: 100;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background-color: var(--surface);
+    color: var(--text);
+    font-weight: 600;
   }
 
-  .container {
+  .skip-link:focus {
+    top: 0.5rem;
+  }
+
+  .app-shell {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
-    min-height: 100dvh;
-    background-color: #fff;
-    color: #333;
-  }
-
-  .container[data-theme='dark'] {
-    background-color: #1e1e1e;
-    color: #e0e0e0;
-  }
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1rem 1.5rem;
-    background-color: #f5f5f5;
-    border-bottom: 1px solid #ddd;
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
-
-  .container[data-theme='dark'] .header {
-    background-color: #2a2a2a;
-    border-bottom-color: #444;
-  }
-
-  .header h1 {
-    margin: 0;
-    font-size: 1.5rem;
-  }
-
-  .controls {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  button, select {
-    padding: 0.5rem 1rem;
-    font-size: 0.95rem;
-    border: 1px solid var(--control-border);
-    border-radius: 4px;
-    cursor: pointer;
-    background-color: var(--control-background);
-    color: var(--control-text);
-    transition: background-color 0.2s;
-  }
-
-  button:hover {
-    background-color: #f0f0f0;
-    border-color: #999;
-  }
-
-  .container[data-theme='dark'] button:hover {
-    background-color: #444;
-    border-color: #777;
-  }
-
-  .main {
-    display: flex;
-    flex: 1;
-    gap: 1px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
     min-height: 0;
+    overflow: hidden;
+    background-color: var(--app-background);
+    color: var(--text);
   }
 
-  .preview-loading {
+  .app-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .app-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .app-eyebrow {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .app-brand h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+
+  .deck-summary {
+    flex: 1 1 11rem;
+    min-width: 0;
+    padding-inline-start: 0.9rem;
+    border-inline-start: 1px solid var(--border);
+  }
+
+  .deck-title {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .deck-status {
+    margin: 0.1rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    margin-inline-start: auto;
+  }
+
+  .field-inline {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .field-inline label {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  select {
+    min-height: 2.75rem;
+    max-width: 100%;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background-color: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
+  }
+
+  .advanced {
+    position: relative;
+  }
+
+  .advanced > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background-color: var(--surface);
+    color: var(--text);
+    font-size: 0.9rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .advanced > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .advanced > summary::after {
+    content: '▾';
+    font-size: 0.75rem;
+  }
+
+  .advanced[open] > summary::after {
+    content: '▴';
+  }
+
+  .advanced > summary:hover {
+    background-color: var(--surface-hover);
+  }
+
+  .advanced-panel {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + 0.35rem);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    width: min(20rem, calc(100vw - 2rem));
+    padding: 0.85rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.45rem;
+    background-color: var(--surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  }
+
+  .advanced-field {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 0.5rem;
+    align-items: center;
+  }
+
+  .advanced-field label {
+    font-weight: 600;
+  }
+
+  .advanced-field output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .advanced-field input[type='range'] {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 2.75rem;
+    accent-color: var(--accent);
+  }
+
+  .advanced-panel p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .pane-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+    flex-shrink: 0;
+  }
+
+  .pane-tab {
+    flex: 1 1 5rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.35rem;
+    background-color: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .pane-tab:hover {
+    background-color: var(--surface-hover);
+  }
+
+  .pane-tab[aria-selected='true'] {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+  }
+
+  .global-error {
+    margin: 0;
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid currentColor;
+    background-color: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, var(--editor-fr)) 0.9rem minmax(0, var(--preview-fr));
     flex: 1;
+    min-width: 0;
+    min-height: 0;
+    background-color: var(--app-background);
+  }
+
+  .workspace[data-support-open='true'] {
+    grid-template-columns:
+      minmax(0, var(--editor-fr))
+      0.9rem
+      minmax(0, var(--preview-fr))
+      minmax(15rem, 20rem);
+  }
+
+  .workspace.is-resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+
+  .workspace-pane {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .workspace-pane--editor,
+  .workspace-pane--preview {
+    background-color: var(--surface);
+  }
+
+  .workspace-pane--support {
+    display: flex;
+    flex-direction: column;
+    border-inline-start: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+  }
+
+  .workspace-resizer {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #666;
+    min-height: 0;
+    border: 0;
+    background-color: var(--app-background);
+    cursor: col-resize;
+    touch-action: none;
   }
 
-  :global([data-theme='dark']) .preview-loading {
-    color: #aaa;
+  .workspace-resizer::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline: -1rem;
   }
 
-  @media (min-width: 48.01rem) {
-    .container { height: 100vh; height: 100dvh; }
+  .workspace-resizer::after {
+    content: '';
+    width: 3px;
+    height: 3rem;
+    border-radius: 999px;
+    background-color: var(--border-strong);
+  }
+
+  .workspace-resizer:hover,
+  .workspace.is-resizing .workspace-resizer {
+    background-color: var(--surface-hover);
+  }
+
+  .workspace-resizer:hover::after,
+  .workspace.is-resizing .workspace-resizer::after {
+    background-color: var(--accent);
+  }
+
+  .preview-placeholder {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+
+  .preview-placeholder h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .preview-placeholder p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  .help-dialog {
+    width: min(42rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.6rem;
+    background-color: var(--surface);
+    color: var(--text);
+  }
+
+  .help-dialog::backdrop {
+    background-color: rgba(8, 16, 25, 0.58);
+  }
+
+  .help-form {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2rem);
+    margin: 0;
+  }
+
+  .help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+  }
+
+  .help-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  .help-body {
+    overflow: auto;
+    padding: 0.5rem 1rem 1rem;
+    line-height: 1.55;
+  }
+
+  .help-body h3 {
+    margin: 1rem 0 0.35rem;
+    font-size: 1rem;
+  }
+
+  .help-body p,
+  .help-body ul {
+    margin: 0.35rem 0 0;
+  }
+
+  .help-body ul {
+    padding-inline-start: 1.25rem;
+  }
+
+  kbd {
+    padding: 0.05rem 0.3rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.2rem;
+    background-color: var(--surface-subtle);
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 0.85em;
   }
 
   @media (max-width: 48rem) {
-    .main { flex-direction: column; }
-    .header { padding: 0.75rem; }
+    .app-header {
+      gap: 0.45rem 0.75rem;
+      padding: 0.6rem 0.75rem;
+    }
+
+    .app-eyebrow {
+      display: none;
+    }
+
+    .app-brand h1 {
+      font-size: 1.15rem;
+    }
+
+    .deck-summary {
+      flex-basis: 100%;
+      order: 3;
+      padding-inline-start: 0;
+      border-inline-start: 0;
+    }
+
+    .header-actions {
+      flex: 1 1 100%;
+      justify-content: flex-start;
+      margin-inline-start: 0;
+    }
+
+    .advanced-panel {
+      position: static;
+      width: 100%;
+      margin-top: 0.35rem;
+      box-shadow: none;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .workspace[data-support-open='true'] {
+      display: flex;
+    }
+
+    .workspace-pane {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .workspace-resizer {
+      display: none;
+    }
+
+    .workspace-pane--support {
+      border-inline-start: 0;
+    }
   }
 
   @media (forced-colors: active) {
-    .header { border-bottom-color: CanvasText; }
+    .advanced-panel,
+    .help-dialog {
+      border-color: CanvasText;
+    }
+
+    .app-header,
+    .pane-tabs,
+    .workspace-pane--support {
+      border-color: CanvasText;
+    }
+
+    .workspace-resizer::after {
+      background-color: CanvasText;
+    }
   }
 </style>

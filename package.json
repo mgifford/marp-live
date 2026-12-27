@@ -13,7 +13,8 @@
     "test:ui": "vitest --ui",
     "test:browser": "playwright test",
     "measure": "node scripts/measure-load.mjs",
-    "sbom": "node scripts/generate-sbom.mjs"
+    "sbom": "node scripts/generate-sbom.mjs",
+    "screenshots": "node scripts/capture-workspace-screenshots.mjs"
   },
   "keywords": [
     "marp",

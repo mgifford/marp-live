@@ -3,6 +3,9 @@
  * Uses requestIdleCallback to prevent main thread blocking
  */
 
+import { buildDeckOutline } from './deck';
+import type { DeckOutline, DeckToken } from './deck';
+
 type MarpCore = typeof import('@marp-team/marp-core').default;
 
 let marpClass: MarpCore | null = null;
@@ -113,6 +116,9 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
 /* Enhance the visual of slides in the preview window */
     .marpit { display: flex; flex-direction: column; align-items: center; gap: 2rem; }
     .marpit > svg { box-shadow: 0 10px 30px rgba(0,0,0,0.2); border-radius: 8px; width: 100%; max-width: 1000px; height: auto; background-color: #fff; }
+    body.preview-mode { padding: 1rem; }
+    body.preview-mode .marpit { gap: 0; }
+    body.preview-mode .marpit > svg:not(.active) { display: none; }
 
     /* Keep presentation controls outside the fixed-aspect slide canvas. */
     #deck-start, #deck-controls button {
@@ -165,13 +171,14 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
       let isPresentation = false;
 
       start.hidden = isEmbedded || !svgs.length;
+      document.body.classList.toggle('preview-mode', isEmbedded);
 
       function updateSlides() {
         svgs.forEach((svg, index) => {
           svg.classList.toggle('active', index === currentSlideIndex);
         });
-        previous.setAttribute('aria-disabled', String(currentSlideIndex === 0));
-        next.setAttribute('aria-disabled', String(currentSlideIndex === svgs.length - 1));
+        previous.setAttribute('aria-disabled', String(currentSlideIndex === 0 || !svgs.length));
+        next.setAttribute('aria-disabled', String(currentSlideIndex >= svgs.length - 1));
         position.textContent = 'Slide ' + (currentSlideIndex + 1) + ' of ' + svgs.length;
       }
 
@@ -188,7 +195,10 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
         if (!svgs.length || isPresentation) return;
         let minDistance = Infinity;
         svgs.forEach((svg, index) => {
-          const distance = Math.abs(svg.getBoundingClientRect().top);
+          const rect = svg.getBoundingClientRect();
+          // In embedded preview mode only the selected slide is displayed.
+          if (!rect.width || !rect.height) return;
+          const distance = Math.abs(rect.top);
           if (distance < minDistance) {
             minDistance = distance;
             currentSlideIndex = index;
@@ -206,7 +216,7 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
         if (!isPresentation) return;
         isPresentation = false;
         document.body.classList.remove('presentation-mode');
-        svgs.forEach(svg => svg.classList.remove('active'));
+        updateSlides();
         start.hidden = isEmbedded;
         controls.hidden = true;
         if (isEmbedded) svgs[currentSlideIndex]?.scrollIntoView({ behavior: 'auto', block: 'center' });
@@ -227,6 +237,14 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
         if (!isEmbedded || e.source !== window.parent) return;
         if (e.data?.type === 'enter-fullscreen') enterPresentation();
         else if (e.data?.type === 'exit-fullscreen') leavePresentation();
+        else if (e.data?.type === 'preview-select-slide') {
+          if (!svgs.length) return;
+          const requested = Number(e.data.index);
+          if (!Number.isFinite(requested)) return;
+          currentSlideIndex = Math.max(0, Math.min(svgs.length - 1, Math.trunc(requested)));
+          updateSlides();
+          if (!isPresentation) window.scrollTo(0, 0);
+        }
         else if (e.data?.type === 'preview-theme') {
           if (e.data.theme === 'dark') {
             document.body.style.setProperty('--preview-background', '#1e1e1e');
@@ -269,19 +287,26 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
         if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]')) return;
         goTo(currentSlideIndex + (e.clientX < window.innerWidth * 0.2 ? -1 : 1));
       });
+
+      updateSlides();
     })();
   </script>
 </body>
 </html>`;
 }
 
+export interface RenderedDeck {
+  html: string;
+  deck: DeckOutline;
+}
+
 /**
- * Render slides during idle time to avoid blocking the main thread
+ * Render slides and their Marp-derived outline during idle time.
  */
-export function renderMarp(
+export function renderDeck(
   markdown: string,
   theme: 'light' | 'dark' = 'light'
-): Promise<string> {
+): Promise<RenderedDeck> {
   return new Promise((resolve, reject) => {
     const render = async (): Promise<void> => {
       try {
@@ -294,11 +319,20 @@ export function renderMarp(
           emoji: { shortcode: true, unicode: true },
         });
         const result = marp.render(markdown);
+        const slideTokens = (marp as unknown as { lastSlideTokens?: DeckToken[][] }).lastSlideTokens ?? [];
+        const deck = buildDeckOutline(
+          slideTokens,
+          result.comments,
+          markdown.split(/\r\n|\r|\n/).length,
+        );
         const template = document.createElement('template');
         template.innerHTML = result.html;
         const customStyles = extractCustomStyles(template.content);
         await renderMermaidDiagrams(template.content);
-        resolve(wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme));
+        resolve({
+          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme),
+          deck,
+        });
       } catch (error) {
         reject(error);
       }
@@ -307,4 +341,12 @@ export function renderMarp(
     if (typeof requestIdleCallback === 'undefined') void render();
     else requestIdleCallback(() => void render(), { timeout: 1000 });
   });
+}
+
+/** Render slides as a standalone HTML document. */
+export async function renderMarp(
+  markdown: string,
+  theme: 'light' | 'dark' = 'light'
+): Promise<string> {
+  return (await renderDeck(markdown, theme)).html;
 }
