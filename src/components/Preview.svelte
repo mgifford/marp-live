@@ -2,18 +2,17 @@
   import type { Writable } from 'svelte/store';
   import { onMount } from 'svelte';
 
-  export let markdown: Writable<string>;
-  export let theme: 'light' | 'dark';
+  let { markdown, theme }: { markdown: Writable<string>; theme: 'light' | 'dark' } = $props();
 
-  let iframeContent = '';
-  let iframeElement: HTMLIFrameElement;
-  let presentButton: HTMLButtonElement;
-  let updateTimeout: ReturnType<typeof setTimeout>;
+  let iframeContent = $state('');
+  let iframeElement: HTMLIFrameElement | undefined = $state();
+  let presentButton: HTMLButtonElement | undefined = $state();
+  let updateTimeout: ReturnType<typeof setTimeout> | undefined;
   let renderVersion = 0;
-  let isLoading = true;
-  let isFrameReady = false;
+  let isLoading = $state(true);
+  let isFrameReady = $state(false);
   let wasFullscreen = false;
-  let errorMessage = '';
+  let errorMessage = $state('');
 
   async function updatePreview(content: string, renderTheme: 'light' | 'dark', version: number): Promise<void> {
     try {
@@ -42,6 +41,7 @@
   }
 
   async function enterFullscreen(): Promise<void> {
+    if (!iframeElement) return;
     try {
       errorMessage = '';
       await iframeElement.requestFullscreen();
@@ -53,10 +53,10 @@
 
   function synchronizeFullscreen(): void {
     const isFullscreen = document.fullscreenElement === iframeElement;
-    if (isFullscreen && !wasFullscreen) iframeElement.focus();
+    if (isFullscreen && !wasFullscreen) iframeElement?.focus();
     // The sandboxed srcdoc frame has an opaque origin, so '*' is required here.
-    iframeElement.contentWindow?.postMessage({ type: isFullscreen ? 'enter-fullscreen' : 'exit-fullscreen' }, '*');
-    if (wasFullscreen && !isFullscreen) presentButton.focus();
+    iframeElement?.contentWindow?.postMessage({ type: isFullscreen ? 'enter-fullscreen' : 'exit-fullscreen' }, '*');
+    if (wasFullscreen && !isFullscreen) presentButton?.focus();
     wasFullscreen = isFullscreen;
   }
 
@@ -72,7 +72,7 @@
   }
 
   function handleMessage(event: MessageEvent): void {
-    if (event.source !== iframeElement.contentWindow || event.origin !== 'null') return;
+    if (event.source !== iframeElement?.contentWindow || event.origin !== 'null') return;
     if (event.data?.type === 'exit-fullscreen-request' && document.fullscreenElement === iframeElement) {
       void document.exitFullscreen().catch(error => console.warn('Fullscreen exit failed:', error));
     }
@@ -84,19 +84,24 @@
     return () => {
       document.removeEventListener('fullscreenchange', synchronizeFullscreen);
       window.removeEventListener('message', handleMessage);
-      clearTimeout(updateTimeout);
+      if (updateTimeout) clearTimeout(updateTimeout);
       renderVersion++;
     };
   });
 
-  $: scheduleUpdate($markdown);
-  $: synchronizeTheme(theme);
+  $effect(() => {
+    scheduleUpdate($markdown);
+  });
+
+  $effect(() => {
+    synchronizeTheme(theme);
+  });
 </script>
 
 <section class="preview-panel" aria-labelledby="preview-title">
   <div class="preview-header">
     <h2 id="preview-title" class="label">Preview <span aria-hidden="true">{isLoading ? '(updating...)' : ''}</span></h2>
-    <button class="btn-present" bind:this={presentButton} on:click={enterFullscreen} disabled={!isFrameReady || isLoading}>
+    <button class="btn-present" bind:this={presentButton} onclick={enterFullscreen} disabled={!isFrameReady || isLoading}>
       Present fullscreen
     </button>
   </div>
@@ -106,12 +111,12 @@
   <iframe
     bind:this={iframeElement}
     srcdoc={iframeContent}
-    on:load={handleFrameLoad}
+    onload={handleFrameLoad}
     title="Slide preview"
     class="preview-iframe"
     sandbox="allow-scripts"
     allowfullscreen
-  />
+  ></iframe>
 </section>
 
 <style lang="css">

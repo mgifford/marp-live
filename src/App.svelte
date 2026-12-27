@@ -2,28 +2,12 @@
   import Editor from '$components/Editor.svelte';
   import { get, writable } from 'svelte/store';
   import type { Writable } from 'svelte/store';
-  import type { ComponentType } from 'svelte';
+  import type { Component } from 'svelte';
   import './styles.css';
 
   // Lazy-load Preview component
   import { onMount } from 'svelte';
-  let PreviewComponent: ComponentType | null = null;
-
-  onMount(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const updateSystemTheme = (): void => {
-      systemTheme = media.matches ? 'dark' : 'light';
-    };
-    updateSystemTheme();
-    media.addEventListener('change', updateSystemTheme);
-    void import('$components/Preview.svelte').then(module => {
-      PreviewComponent = module.default;
-    }).catch(error => {
-      console.error('Preview failed to load:', error);
-      previewLoadFailed = true;
-    });
-    return () => media.removeEventListener('change', updateSystemTheme);
-  });
+  let PreviewComponent = $state<Component<{ markdown: Writable<string>; theme: 'light' | 'dark' }> | null>(null);
 
   const defaultMarkdown = `---
 marp: true
@@ -31,9 +15,9 @@ theme: default
 class: lead
 paginate: true
 backgroundColor: #f0f4f8
-backgroundImage: url('https://marp.app/assets/hero-background.svg')
 style: |
   section {
+    background: linear-gradient(135deg, #f0f4f8 0%, #dbeafe 100%);
     --h1-color: #0284c7;
     --h2-color: #0369a1;
     --h3-color: #0c4a6e;
@@ -53,8 +37,6 @@ style: |
 
 Create *mind-blowing* presentations directly in your browser.
 
-![bg right:40% 80%](https://marp.app/assets/marp.svg)
-
 ---
 
 ## 🎨 **Unleash Your Creativity**
@@ -65,17 +47,11 @@ Create *mind-blowing* presentations directly in your browser.
 
 ---
 
-## 📊 **Mermaid Diagrams Built-in**
+## 🧩 **Native Marp**
 
-Visualize your architecture, workflows, and logic with ${'`'}mermaid${'`'}.
+Use Marp front matter, themes and pagination.
 
-${'```'}mermaid
-graph TD
-    A[Markdown] -->|Marp Core| B(HTML slides)
-    B --> C{Preview}
-    C -->|Happy| D[Export & Present]
-    C -->|Need tweaks| A
-${'```'}
+Add a Mermaid code fence when you need a diagram.
 
 ---
 
@@ -111,15 +87,30 @@ Your audience is waiting!
 `;
 
   // Store for reactive markdown content
-  let markdown: Writable<string> = writable(defaultMarkdown);
+  const markdown: Writable<string> = writable(defaultMarkdown);
 
-  let themePreference: 'system' | 'light' | 'dark' = 'system';
-  let systemTheme: 'light' | 'dark' = 'light';
-  let theme: 'light' | 'dark';
-  let previewLoadFailed = false;
-  let exportError = '';
-  let isExporting = false;
-  $: theme = themePreference === 'system' ? systemTheme : themePreference;
+  let themePreference = $state<'system' | 'light' | 'dark'>('system');
+  let systemTheme = $state<'light' | 'dark'>('light');
+  let previewLoadFailed = $state(false);
+  let exportError = $state('');
+  let isExporting = $state(false);
+  const theme = $derived(themePreference === 'system' ? systemTheme : themePreference);
+
+  onMount(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const updateSystemTheme = (): void => {
+      systemTheme = media.matches ? 'dark' : 'light';
+    };
+    updateSystemTheme();
+    media.addEventListener('change', updateSystemTheme);
+    void import('$components/Preview.svelte').then(module => {
+      PreviewComponent = module.default;
+    }).catch(error => {
+      console.error('Preview failed to load:', error);
+      previewLoadFailed = true;
+    });
+    return () => media.removeEventListener('change', updateSystemTheme);
+  });
 
   async function downloadHTML(): Promise<void> {
     const markdownContent = get(markdown);
@@ -154,7 +145,7 @@ Your audience is waiting!
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>
-      <button on:click={downloadHTML} class="btn-download" disabled={isExporting}>
+      <button onclick={downloadHTML} class="btn-download" disabled={isExporting}>
         {isExporting ? 'Exporting HTML…' : 'Export HTML'}
       </button>
     </div>
@@ -164,7 +155,7 @@ Your audience is waiting!
   <main class="main">
     <Editor {markdown} />
     {#if PreviewComponent}
-      <svelte:component this={PreviewComponent} {markdown} {theme} />
+      <PreviewComponent {markdown} {theme} />
     {:else}
       <div class="preview-loading" role="status">{previewLoadFailed ? 'Unable to load preview.' : 'Loading preview…'}</div>
     {/if}

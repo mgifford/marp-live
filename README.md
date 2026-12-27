@@ -11,8 +11,12 @@ A lightweight MVP for creating presentations with Markdown, built with Svelte, V
 - **Presentation**: Fullscreen slide navigation with named controls, keyboard shortcuts and slide position
 - **Export**: Download standalone HTML with the same presentation controls
 - **Responsive**: Adapts to different screen sizes
+- **Private by default**: the default deck and rendering path make no third-party requests
 
 ## Quick Start
+
+Requires Node.js 22.12 or newer and pnpm 10.28 (the version pinned by
+`packageManager`).
 
 ```bash
 # Install dependencies
@@ -40,11 +44,13 @@ src/
 │   └── marp.ts          # Marp rendering engine
 ├── main.ts              # Entry point
 └── styles.css           # Global styles
+scripts/                 # SBOM and load-measurement evidence scripts
 
 index.html               # HTML template
 vite.config.ts           # Vite config
 tsconfig.json            # TypeScript config
 package.json             # Dependencies
+docs/                    # Accessibility, dependency and load evidence
 AGENTS.md                # Coding guidelines for agents
 ```
 
@@ -59,11 +65,12 @@ pnpm dev              # Start dev server
 pnpm lint             # Lint code
 pnpm type-check       # Check types
 pnpm test             # Run tests
-pnpm test:ui          # Test UI dashboard
 pnpm exec vitest run  # Run unit tests once
 pnpm build
 pnpm exec playwright install chromium
 pnpm test:browser     # Browser and axe tests against production build
+pnpm measure --check  # Production load requests/byte budgets (after pnpm build)
+pnpm sbom             # CycloneDX SBOM in artifacts/
 ```
 
 ### Writing Slides
@@ -106,23 +113,30 @@ for the scope of the automated and manual checks.
 
 ## Tech Stack
 
-- **Svelte 4**: Lightweight UI framework
-- **Vite 5**: Lightning-fast build tool
+- **Svelte 5**: Lightweight UI framework
+- **Vite 8**: Lightning-fast build tool
 - **TypeScript**: Type-safe development
 - **Marp Core**: Markdown presentation engine
 - **Mermaid**: Diagram rendering
-- **Shiki**: Syntax highlighting
-- **Vitest**: Unit testing
-- **ESLint**: Code linting
+- **highlight.js** (through Marp Core): Syntax highlighting
+- **Vitest 5**: Unit testing
+- **ESLint 10**: Code linting
 
 ## Notes
 
-- Marp Core handles slide syntax, frontmatter, and themes. Raw HTML in author Markdown is disabled; standard Markdown links/images and Marp directives remain supported.
-- Mermaid code fences are enhanced after Marp rendering. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
+- Marp Core handles slide syntax, frontmatter, and themes. Raw HTML in author Markdown is disabled; standard Markdown links/images and Marp directives remain supported. Emoji stay as text instead of loading Twemoji from a CDN.
+- Mermaid code fences are enhanced after Marp rendering and loaded only when a deck contains a diagram. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
 - Preview runs in an opaque-origin sandbox. Preview and HTML export use a content security policy that allows only the application's presentation script, inline styles, HTTPS image/font resources and data images. External images and fonts may still contact third-party servers.
 - The editor theme follows the system by default; changing it does not invert slide colors.
 - This fork publishes only to [mgifford.github.io/marp-live/](https://mgifford.github.io/marp-live/). The separate upstream production hostname is not used.
-- The checks workflow validates lint, Svelte and TypeScript types, unit tests, production build, and Chromium browser/axe tests. Manual assistive-technology testing is still needed.
+- The checks workflow validates a full (production and development) dependency audit, lint, Svelte and TypeScript types, unit tests, production build, Chromium browser/axe tests, an SBOM and load budgets. Manual assistive-technology testing is still needed.
+
+## Dependency and load evidence
+
+See [dependency security](docs/dependency-security.md) for the before/after
+audit, the tightly scoped overrides and their removal conditions, and the
+weekly/Dependabot follow-up. See [load budget](docs/load-budget.md) for the
+repeatable Playwright method, measured transfers and enforced budgets.
 
 ## GitHub Pages deployment (this fork)
 

@@ -8,6 +8,23 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./');
 });
 
+test('default deck makes no third-party network requests', async ({ page, baseURL }) => {
+  const externalRequests: string[] = [];
+  const expectedOrigin = new URL(baseURL).origin;
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && url.origin !== expectedOrigin) {
+      externalRequests.push(request.url());
+    }
+  });
+
+  await page.reload();
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(frame.locator('section h1').first()).toBeVisible({ timeout: 30000 });
+  await page.waitForLoadState('networkidle');
+  expect(externalRequests).toEqual([]);
+});
+
 test('loads application assets from the configured deployment path', async ({ page, baseURL }) => {
   const expectedPath = new URL('./assets/', baseURL).pathname;
   const scripts = await page.locator('script[type="module"][src]').evaluateAll(elements =>
@@ -80,6 +97,23 @@ test('renders Marp and Mermaid without author scripts; exports HTML', async ({ p
   const html = await readFile(await file.path(), 'utf8');
   expect(html).toContain('Content-Security-Policy');
   expect(html).toContain('data:image/svg+xml');
+});
+
+test('renders inline math with the upgraded Marp renderer', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('# Math\n\nEuler: $e^{i\\pi}+1=0$');
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(frame.locator('section .MathJax').first()).toBeVisible({ timeout: 30000 });
+  await expect(frame.locator('section')).toContainText('Euler');
+});
+
+test('renders KaTeX inside Mermaid labels after the security override', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Markdown' }).fill(
+    '# Math diagram\n\n```mermaid\ngraph LR\n  A["$$x^2$$"] --> B\n```',
+  );
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  const diagram = frame.locator('img.mermaid-diagram').first();
+  await expect(diagram).toBeVisible({ timeout: 30000 });
+  expect(decodeURIComponent((await diagram.getAttribute('src')) ?? '')).toContain('katex');
 });
 
 test('presentation responds to parent messages and maintains keyboard navigation', async ({ page }) => {

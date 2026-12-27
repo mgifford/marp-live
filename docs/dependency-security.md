@@ -1,0 +1,100 @@
+# Dependency security and supply-chain evidence
+
+Snapshot: 2026-12-27, pnpm 10.28.0, Node.js 22.23.5, lockfile committed in this
+change. Re-run the commands below after changing dependencies; this is a
+point-in-time record, not a claim that future advisories do not exist.
+
+## Baseline (main at 9fbd5f8)
+
+`pnpm audit --json` reported **50 high-or-critical and 39 moderate-or-low
+findings** across 624 dependencies: 5 critical, 31 high, 34 moderate, 5 low.
+The critical work was development-toolchain code (Vite, Vitest, Tinypool and
+cross-spawn). The existing production-only gate was green but only covered
+high severity production dependencies; `pnpm audit --prod` still reported two
+low KaTeX advisories.
+
+The important problems were not in Marp rendering itself:
+
+- Vite 5.4.21, Vitest 1.6.1 and their worker/launcher dependencies had critical
+  development-server findings.
+- The build also pulled in unused `vite-plugin-node-polyfills`/`util` chains
+  with vulnerable crypto and URL helpers.
+- Nested build-time packages (brace-expansion, minimatch, picomatch, postcss,
+  js-yaml, qs, semver, ws, cross-spawn and others) were behind patched
+  releases.
+
+## Changes
+
+- Svelte 4.2.20 → 5.63.0 and migrated the three components to runes plus the
+  Svelte 5 `mount()` API. Legacy event directives and reactive statements were
+  removed so `svelte-check` reports zero warnings.
+- Vite 5.4.21 → 8.4.6 (Rolldown build), `@sveltejs/vite-plugin-svelte` 3.1.2 →
+  7.4.0, Vitest 1.6.1 → 5.1.2, `@vitest/ui` 1.6.1 → 5.1.2, jsdom 23.2.0 →
+  31.3.0 and svelte-check 3.8.6 → 4.8.2.
+- ESLint 8.57.1 → 10.17.0 with a flat `eslint.config.js`, `@typescript-eslint`
+  6.21.0 → 8.77.0 and `eslint-plugin-svelte` 2.46.1 → 3.24.1.
+- Removed unused dependencies: `vite-plugin-node-polyfills`,
+  `vite-plugin-lib-inject-css`, `vite-plugin-string` and `util`. The build,
+  unit suite and browser suite were verified without the polyfill plugin.
+- Kept TypeScript 5.9.3 rather than taking the TypeScript 7 release because
+  `@typescript-eslint` 8.77 declares support for TypeScript `<6.1.0`.
+- Raised the Node engine requirement to `>=22.12.0` for Vite 8.
+- Added two narrow, documented overrides because no released parent range
+  covers the patched versions yet:
+  - `katex` → 0.18.2 (used by Marp Core and Mermaid; fixes the low prototype
+    pollution advisory). Inline math and Mermaid rendering were re-tested.
+  - `@xmldom/xmldom` → 0.9.12 (used by MathJax's speech-rule-engine; the
+    parent pinned 0.9.8). XML parsing is not exposed to author input through
+    this application.
+- Browser rendering no longer calls a CDN: Marp's Twemoji image conversion is
+  disabled, so emoji stay as text; the starter deck no longer uses remote
+  images/CSS and the unresolved `/vite.svg` favicon request was removed.
+
+## After
+
+`pnpm audit --audit-level high` (production **and** development dependencies)
+exits 0. `pnpm audit --json` reports **0 critical, 0 high, 0 moderate, 0 low**
+for 368 locked dependencies at this snapshot. `pnpm audit --prod
+--audit-level high` is also clean.
+
+**Removal condition for the overrides:** delete each override when
+`@marp-team/marp-core`/`mermaid` accept a patched KaTeX range and
+`mathjax-full`/`speech-rule-engine` accept a patched xmldom range. The
+maintainers own that follow-up; Dependabot will surface new ranges.
+
+## Reproduce
+
+```bash
+pnpm install --frozen-lockfile
+pnpm audit --json
+pnpm audit --audit-level high
+pnpm sbom      # writes artifacts/marp-live.cdx.json (CycloneDX 1.5)
+```
+
+The last generated SBOM contained 367 components: 141 production and 226
+development-only. CI uploads the SBOM and load measurements as the
+`dependency-and-load-evidence` artifact.
+
+## Gates and follow-up
+
+- `checks.yml` audits all dependencies at high severity, runs
+  `pnpm install --frozen-lockfile`, and runs lint, type-check, unit, build,
+  browser tests, SBOM generation and the load budget check.
+- All GitHub Actions are pinned to commit SHAs with a version comment;
+  checkout credentials are not persisted. Workflow permissions remain
+  read-only except the existing Pages deployment job.
+- A weekly `dependency-audit.yml` workflow audits the default branch between
+  pushes; Dependabot covers npm and GitHub Actions updates weekly, grouping
+  minor and patch updates while leaving majors isolated for review.
+- Audit findings that cannot be fixed from this repository must be recorded
+  here with the advisory, affected path, owner and the condition for removal
+  rather than suppressed. Do not add `--ignore` rules to make the gate green.
+
+## Unresolved / limitations
+
+- SBOM generation uses the installed pnpm dependency graph; it is an
+  inventory, not a licence review or provenance attestation.
+- GitHub security advisory data changes continuously. A green `pnpm audit` is
+  a point-in-time signal; the scheduled audit and manual review remain needed.
+- These checks cover npm dependencies. They do not replace browser sandbox,
+  CSP, author-content and accessibility testing.
