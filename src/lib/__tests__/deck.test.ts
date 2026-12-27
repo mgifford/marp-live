@@ -104,3 +104,44 @@ describe('Marp-derived deck outline', () => {
     expect(deck.slides[0].title).toBe('Intro to Marp today');
   });
 });
+
+describe('structured support comments and metadata', () => {
+  it('separates speaker notes, resources and script while retaining unlabelled comments as notes', async () => {
+    const markdown = [
+      '---',
+      'title: Metadata title',
+      'lang: en-CA',
+      'durationMinutes: 20',
+      '---',
+      '# Slide',
+      '',
+      '<!-- notes: Start with the key message. -->',
+      '',
+      '<!-- resources:',
+      '- [Reference article](https://example.com/article)',
+      '-->',
+      '',
+      '<!-- script:',
+      'A fuller delivery script.',
+      '-->',
+      '',
+      '<!-- ordinary comment stays a note -->',
+      '',
+      '<!-- _class: invert -->',
+    ].join('\n');
+    const { deck } = await renderDeck(markdown);
+    expect(deck.metadata).toMatchObject({ title: 'Metadata title', lang: 'en-CA', durationMinutes: 20 });
+    expect(deck.title).toBe('Metadata title');
+    expect(deck.slides[0].notes).toEqual(['Start with the key message.', 'ordinary comment stays a note']);
+    expect(deck.slides[0].resources).toEqual(['- [Reference article](https://example.com/article)']);
+    expect(deck.slides[0].script).toEqual(['A fuller delivery script.']);
+    // A Marp directive comment must not become a note.
+    expect(deck.slides[0].notes.join(' ')).not.toContain('_class');
+  });
+
+  it('uses the first heading as title when metadata has no title', async () => {
+    const { deck } = await renderDeck('---\nlang: fr\n---\n# Heading title');
+    expect(deck.title).toBe('Heading title');
+    expect(deck.metadata.lang).toBe('fr');
+  });
+});

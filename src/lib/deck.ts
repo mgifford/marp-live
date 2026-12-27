@@ -1,3 +1,5 @@
+import type { DeckMetadata } from './metadata';
+
 export interface DeckToken {
   type: string;
   tag?: string;
@@ -20,11 +22,48 @@ export interface DeckSlide {
   title: string;
   headings: DeckHeading[];
   notes: string[];
+  resources: string[];
+  script: string[];
 }
 
 export interface DeckOutline {
   title: string;
   slides: DeckSlide[];
+  metadata: DeckMetadata;
+}
+
+export interface SupportSections {
+  notes: string[];
+  resources: string[];
+  script: string[];
+}
+
+/**
+ * Split Marp's non-directive HTML comments into presenter support sections.
+ * `notes:`/`resources:`/`script:` labels are optional; unlabelled comments
+ * retain the original behaviour and count as speaker notes.
+ */
+export function splitSupportComments(comments: string[]): SupportSections {
+  const sections: SupportSections = { notes: [], resources: [], script: [] };
+  for (const comment of comments) {
+    const trimmed = comment.trim();
+    if (!trimmed) continue;
+    const match = /^(notes?|speaker notes?|resources?|references?|scripts?)\s*:\s*([\s\S]*)$/i.exec(trimmed);
+    if (!match) {
+      sections.notes.push(trimmed);
+      continue;
+    }
+    const label = match[1].toLowerCase();
+    const text = match[2].trim();
+    if (!text) continue;
+    const target = label.startsWith('note') || label.startsWith('speaker')
+      ? sections.notes
+      : label.startsWith('resource') || label.startsWith('reference')
+        ? sections.resources
+        : sections.script;
+    target.push(text);
+  }
+  return sections;
 }
 
 function inlineText(token: DeckToken | undefined): string {
@@ -52,7 +91,8 @@ function inlineText(token: DeckToken | undefined): string {
 export function buildDeckOutline(
   slideTokens: DeckToken[][],
   comments: string[][] = [],
-  markdownLineCount = 1
+  markdownLineCount = 1,
+  metadata: DeckMetadata = {},
 ): DeckOutline {
   const lineCount = Math.max(1, markdownLineCount);
   const slides: DeckSlide[] = slideTokens.map((tokens, index) => {
@@ -84,6 +124,7 @@ export function buildDeckOutline(
     if (!Number.isFinite(contentLine)) contentLine = headings[0]?.line ?? startLine;
     if (!Number.isFinite(startLine)) startLine = contentLine;
 
+    const support = splitSupportComments(comments[index] ?? []);
     return {
       index,
       startLine,
@@ -91,7 +132,9 @@ export function buildDeckOutline(
       contentLine,
       title: headings[0]?.text ?? '',
       headings,
-      notes: (comments[index] ?? []).map(note => note.trim()).filter(Boolean),
+      notes: support.notes,
+      resources: support.resources,
+      script: support.script,
     };
   });
 
@@ -103,8 +146,9 @@ export function buildDeckOutline(
   });
 
   return {
-    title: slides[0]?.headings[0]?.text || 'Untitled deck',
+    title: metadata.title?.trim() || slides[0]?.headings[0]?.text || 'Untitled deck',
     slides,
+    metadata,
   };
 }
 

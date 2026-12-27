@@ -31,11 +31,13 @@ describe('layout preferences', () => {
       outlineOpen: true,
       mobilePane: 'support',
       themePreference: 'dark',
+      spellcheck: false,
     })).toEqual({
       editorPercent: 43,
       outlineOpen: true,
       mobilePane: 'support',
       themePreference: 'dark',
+      spellcheck: false,
     });
   });
 
@@ -52,6 +54,7 @@ describe('layout preferences', () => {
       outlineOpen: true,
       mobilePane: 'preview' as const,
       themePreference: 'light' as const,
+      spellcheck: false,
     };
     expect(saveLayoutPreferences(preferences)).toBe(true);
     expect(loadLayoutPreferences()).toEqual(preferences);

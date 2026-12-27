@@ -5,6 +5,7 @@
 
 import { buildDeckOutline } from './deck';
 import type { DeckOutline, DeckToken } from './deck';
+import { parseDeckMetadataFromSource } from './metadata';
 
 type MarpCore = typeof import('@marp-team/marp-core').default;
 
@@ -324,6 +325,7 @@ export function renderDeck(
           slideTokens,
           result.comments,
           markdown.split(/\r\n|\r|\n/).length,
+          parseDeckMetadataFromSource(markdown),
         );
         const template = document.createElement('template');
         template.innerHTML = result.html;

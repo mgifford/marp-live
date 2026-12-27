@@ -49,12 +49,16 @@ The important problems were not in Marp rendering itself:
 - Browser rendering no longer calls a CDN: Marp's Twemoji image conversion is
   disabled, so emoji stay as text; the starter deck no longer uses remote
   images/CSS and the unresolved `/vite.svg` favicon request was removed.
+- Phase 2C adds direct dependency `yaml` 2.9.1 for targeted Deck settings edits
+  that preserve unknown front matter. The opt-in legacy migration module is a
+  lazy chunk; its YAML use shares the dependency. `pnpm audit --audit-level
+  high` remains clean (369 locked dependencies).
 
 ## After
 
 `pnpm audit --audit-level high` (production **and** development dependencies)
 exits 0. `pnpm audit --json` reports **0 critical, 0 high, 0 moderate, 0 low**
-for 368 locked dependencies at this snapshot. `pnpm audit --prod
+for 369 locked dependencies at this snapshot. `pnpm audit --prod
 --audit-level high` is also clean.
 
 **Removal condition for the overrides:** delete each override when
@@ -71,7 +75,7 @@ pnpm audit --audit-level high
 pnpm sbom      # writes artifacts/marp-live.cdx.json (CycloneDX 1.5)
 ```
 
-The last generated SBOM contained 367 components: 141 production and 226
+The last generated SBOM contained 368 components: 142 production and 226
 development-only. CI uploads the SBOM and load measurements as the
 `dependency-and-load-evidence` artifact.
 

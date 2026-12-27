@@ -1,6 +1,26 @@
 <script lang="ts">
   import type { Writable } from 'svelte/store';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import type { DeckMetadata } from '$lib/metadata';
+  import type { InsertionResult } from '$lib/insertions';
+  import {
+    applyBulletList,
+    applyHeading,
+    insertClosingSlide,
+    insertCodeBlock,
+    insertImage,
+    insertInlineMath,
+    insertLayoutTemplate,
+    insertLink,
+    insertMermaidDiagram,
+    insertResources,
+    insertScript,
+    insertSlideBreak as insertSlideBreakText,
+    insertSpeakerNotes,
+    insertTitleSlide,
+    wrapBold,
+    wrapItalic,
+  } from '$lib/insertions';
 
   interface CaretRequest {
     line: number;
@@ -20,6 +40,10 @@
     canUndo,
     canRedo,
     caretRequest,
+    metadata,
+    deckTitle,
+    spellcheck,
+    lang,
   }: {
     markdown: Writable<string>;
     onCaretLine: (line: number) => void;
@@ -30,9 +54,14 @@
     canUndo: boolean;
     canRedo: boolean;
     caretRequest: CaretRequest;
+    metadata: DeckMetadata;
+    deckTitle: string;
+    spellcheck: boolean;
+    lang: string;
   } = $props();
 
   let editorElement: HTMLTextAreaElement | undefined = $state();
+  let editorPanelElement: HTMLDivElement | undefined = $state();
   let lastCaretNonce = 0;
   const content = $derived($markdown);
 
@@ -76,20 +105,87 @@
     }
   }
 
-  async function insertSlideBreak(): Promise<void> {
+  type InsertionTransform = (markdown: string, start: number, end: number) => InsertionResult;
+
+  function closeInsertMenus(): void {
+    editorPanelElement?.querySelectorAll<HTMLDetailsElement>('details.editor-menu').forEach(menu => {
+      menu.open = false;
+    });
+  }
+
+  async function applyInsertion(result: InsertionResult): Promise<void> {
     const textarea = editorElement;
     if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const newContent =
-      $markdown.substring(0, start) + '\n---\n' + $markdown.substring(end);
     onBeforeEdit('structural');
-    markdown.set(newContent);
+    markdown.set(result.markdown);
     await tick();
-    textarea.selectionStart = textarea.selectionEnd = start + 5;
     textarea.focus();
+    textarea.setSelectionRange(result.selectionStart, result.selectionEnd);
+    const line = result.markdown.slice(0, result.selectionStart).split('\n').length - 1;
+    const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 24;
+    textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight * 0.3);
     reportCaret();
+    closeInsertMenus();
   }
+
+  function runInsertion(transform: InsertionTransform): void {
+    const textarea = editorElement;
+    if (!textarea) return;
+    void applyInsertion(transform(textarea.value, textarea.selectionStart, textarea.selectionEnd));
+  }
+
+  function handleToolbarKeydown(event: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    const controls = Array.from(
+      editorPanelElement?.querySelectorAll<HTMLElement>(
+        '.editor-toolbar > .tool-button, .editor-toolbar > .editor-menu > summary',
+      ) ?? [],
+    ).filter(control => !(control instanceof HTMLButtonElement && control.disabled));
+    const current = controls.indexOf(event.target as HTMLElement);
+    if (current === -1) return;
+    event.preventDefault();
+    let next = current;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % controls.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + controls.length) % controls.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = controls.length - 1;
+    controls[next]?.focus();
+  }
+
+  function applyTitleSlide(): void {
+    const textarea = editorElement;
+    if (!textarea) return;
+    void applyInsertion(insertTitleSlide(textarea.value, metadata, deckTitle));
+  }
+
+  function applyClosingSlide(): void {
+    const textarea = editorElement;
+    if (!textarea) return;
+    void applyInsertion(insertClosingSlide(textarea.value, metadata));
+  }
+
+  onMount(() => {
+    const closeOutside = (event: PointerEvent): void => {
+      const target = event.target as Node | null;
+      editorPanelElement?.querySelectorAll<HTMLDetailsElement>('details.editor-menu').forEach(menu => {
+        if (menu.open && target && !menu.contains(target)) menu.open = false;
+      });
+    };
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      editorPanelElement?.querySelectorAll<HTMLDetailsElement>('details.editor-menu').forEach(menu => {
+        if (!menu.open) return;
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      });
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  });
 
   $effect(() => {
     const request = caretRequest;
@@ -114,12 +210,12 @@
   });
 </script>
 
-<div class="editor-panel">
+<div class="editor-panel" bind:this={editorPanelElement}>
   <header class="editor-header">
     <h2 id="source-heading"><label for="markdown-editor">Markdown source</label></h2>
     <p id="source-hint" class="editor-hint">Marp Markdown with optional Mermaid fences and math.</p>
   </header>
-  <div class="editor-toolbar" role="toolbar" aria-label="Markdown editing tools">
+  <div class="editor-toolbar" role="toolbar" aria-label="Markdown editing tools" tabindex="-1" onkeydown={handleToolbarKeydown}>
     <button
       class="tool-button"
       type="button"
@@ -134,9 +230,43 @@
       disabled={!canRedo}
       aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
     >Redo</button>
-    <button class="tool-button" type="button" onclick={insertSlideBreak}>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button class="tool-button" type="button" onclick={() => runInsertion(insertSlideBreakText)}>
       Insert slide break
     </button>
+
+    <details class="editor-menu">
+      <summary class="tool-button">Format</summary>
+      <div class="editor-menu-panel">
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(applyHeading)}>Heading 2</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(wrapBold)}>Bold</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(wrapItalic)}>Italic</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(applyBulletList)}>Bullet list</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertLink)}>Link</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertImage)}>Image with alt text</button>
+      </div>
+    </details>
+
+    <details class="editor-menu">
+      <summary class="tool-button">Insert</summary>
+      <div class="editor-menu-panel">
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertCodeBlock)}>Code block</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertInlineMath)}>Inline math</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertMermaidDiagram)}>Mermaid diagram</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertSpeakerNotes)}>Speaker notes</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertResources)}>Resources</button>
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertScript)}>Script</button>
+      </div>
+    </details>
+
+    <details class="editor-menu">
+      <summary class="tool-button">Templates</summary>
+      <div class="editor-menu-panel">
+        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertLayoutTemplate)}>Two-column layout</button>
+        <button type="button" class="editor-menu-item" onclick={applyTitleSlide}>Title slide</button>
+        <button type="button" class="editor-menu-item" onclick={applyClosingSlide}>Closing slide</button>
+      </div>
+    </details>
   </div>
   <textarea
     id="markdown-editor"
@@ -151,7 +281,8 @@
     aria-describedby="source-hint"
     class="editor"
     placeholder="Write your slides in Markdown…"
-    spellcheck="false"
+    spellcheck={spellcheck ? 'true' : 'false'}
+    lang={lang || undefined}
   ></textarea>
 </div>
 
@@ -218,6 +349,69 @@
     cursor: not-allowed;
   }
 
+  .toolbar-divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 0.25rem 0.15rem;
+    background-color: var(--border);
+  }
+
+  .editor-menu {
+    position: relative;
+  }
+
+  .editor-menu > summary {
+    list-style: none;
+  }
+
+  .editor-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .editor-menu > summary::after {
+    content: '▾';
+    margin-inline-start: 0.25rem;
+    font-size: 0.7rem;
+  }
+
+  .editor-menu[open] > summary::after {
+    content: '▴';
+  }
+
+  .editor-menu-panel {
+    position: absolute;
+    inset-inline-start: 0;
+    top: calc(100% + 0.3rem);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    width: min(16rem, calc(100vw - 2rem));
+    padding: 0.35rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.4rem;
+    background-color: var(--surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  }
+
+  .editor-menu-item {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    background-color: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .editor-menu-item:hover {
+    background-color: var(--surface-hover);
+  }
+
   .editor {
     flex: 1;
     width: calc(100% - 2rem);
@@ -242,6 +436,13 @@
   }
 
   @media (max-width: 48rem) {
+    .editor-menu-panel {
+      position: static;
+      width: 100%;
+      margin-top: 0.3rem;
+      box-shadow: none;
+    }
+
     .editor {
       width: calc(100% - 1.5rem);
       margin: 0 0.75rem 0.75rem;
@@ -267,6 +468,11 @@
     .editor {
       background-color: Canvas;
       color: CanvasText;
+    }
+
+    .tool-button:disabled {
+      border-color: GrayText;
+      color: GrayText;
     }
   }
 </style>

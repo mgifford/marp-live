@@ -6,6 +6,7 @@ export interface LayoutPreferences {
   outlineOpen: boolean;
   mobilePane: WorkspacePane;
   themePreference: ThemePreference;
+  spellcheck: boolean;
 }
 
 export const LAYOUT_STORAGE_KEY = 'marp-live:layout:v1';
@@ -17,6 +18,7 @@ export const DEFAULT_LAYOUT: LayoutPreferences = {
   outlineOpen: false,
   mobilePane: 'editor',
   themePreference: 'system',
+  spellcheck: true,
 };
 
 const PANES: WorkspacePane[] = ['editor', 'preview', 'support'];
@@ -39,6 +41,9 @@ export function normalizeLayoutPreferences(value: unknown): LayoutPreferences {
     themePreference: THEMES.includes(source.themePreference as ThemePreference)
       ? source.themePreference as ThemePreference
       : DEFAULT_LAYOUT.themePreference,
+    spellcheck: typeof source.spellcheck === 'boolean'
+      ? source.spellcheck
+      : DEFAULT_LAYOUT.spellcheck,
   };
 }
 

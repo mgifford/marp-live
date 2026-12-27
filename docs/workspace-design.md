@@ -1,8 +1,10 @@
-# Workspace design and accessibility record (Phases 2A–2B)
+# Workspace design and accessibility record (Phases 2A–2C)
 
 This page records the authoring workspace delivered for issue #6 and refreshed for
-Phase 2B (#4). The draft-storage, import/export, undo and conflict details added
-in Phase 2B are in [local drafts, files and recovery](local-drafts.md). It follows
+Phase 2B (#4) and Phase 2C (#8). The draft-storage, import/export, undo and
+conflict details are in [local drafts, files and recovery](local-drafts.md); the
+source-tool matrix and legacy mapping are in
+[Marp-native source tools and legacy migration](source-tools.md). It follows
 the interaction model of the [Markdown Slides Editor](https://github.com/mgifford/markdown-slides-editor)
 while keeping Marp Core as the only Markdown/slide renderer. The Svelte
 components are original implementations; no AGPL source or assets were copied.
@@ -29,12 +31,12 @@ presenter support rail open. The numbered badges are the annotation:
 
 1. **Header** — product name, deck title and truthful save status (the capture
    shows `Starter deck — edits save on this device`), **File** menu (New,
-   Open Markdown/JSON and all exports), editor-theme picker, Present
-   fullscreen, Help and Advanced. Every control is implemented; there are no
-   placeholder actions.
+   Open Markdown/JSON, legacy conversion, Deck settings and all exports),
+   editor-theme picker, Present fullscreen, Help and Advanced. Every control
+   is implemented; there are no placeholder actions.
 2. **Markdown source** — visible heading, short syntax hint, Undo/Redo,
-   Insert slide break and the native textarea. The source is never replaced by
-   an editor abstraction.
+   Insert slide break, the Format, Insert and Templates menus, and the native
+   textarea. The source is never replaced by an editor abstraction.
 3. **Preview** — one Marp-rendered slide at a time, Previous/Next, an
    `aria-live="polite"` position (`Slide 2 of 6`) and the outline toggle. The
    outline selection has moved the source caret to the second slide.
@@ -79,17 +81,19 @@ colors mode, so the test asserts that it matches the normal Help button.
 
 | Original pattern | Phase 2A decision | Reason / follow-up |
 | --- | --- | --- |
-| Large insertion toolbar for bold, lists, notes, layouts, Mermaid, SVG, … | Undo/Redo and **Insert slide break** | Source insertion, templates and legacy layout conversion are Phase 2C (#8). Avoid dead toolbar buttons now. |
+| Large insertion toolbar for bold, lists, notes, layouts, Mermaid, SVG, … | Undo/Redo, Insert slide break and grouped **Format / Insert / Templates** menus | Phase 2C (#8) supplies selection-aware native Markdown insertions, support comments and explicit title/closing templates; legacy conversion is opt-in. See [source tools](source-tools.md). |
 | Open/import, local draft, autosave, clear/reset | One local draft with a File menu, validated Markdown/JSON import, autosave and reload recovery, confirmed new/reset/clear actions | Phase 2B (#4) MVP. Named multi-deck library, history browsing and cross-device handoff are still future work; see [local drafts](local-drafts.md). |
 | Slide outline built from the legacy parser | Marp-derived outline and source map | Uses Marp's own slide tokens, `map` line indexes and rendered heading text. It also lists real subheadings and ignores fenced `---`/headings. |
 | Full-deck/compact preview and separate audience output | One active slide in the workspace preview | Keeps the current slide legible while editing. Export and presentation still use the complete Marp deck; audience view is Phase 4A (#12). |
-| Presenter notes/resources/script prompts | Current slide, next slide and non-directive HTML-comment speaker notes | Matching Marp-native notes now; resources/script and the presenter window are later phases (#8/#9). |
-| Dedicated theme menu, external stylesheet, editorial hints | Editor theme picker only | Deck themes stay in Marp front matter/directives. Design-system and review work is #10/#11. |
+| Presenter notes/resources/script prompts | Current slide, next slide and labelled HTML-comment speaker notes, resources and script | Phase 2C parses all three support kinds from Marp comments; the separate presenter window is a later phase (#9). |
+| Dedicated theme menu, external stylesheet, editorial hints | Editor theme picker only; Deck settings edits optional metadata | Deck themes stay in Marp front matter/directives. Phase 2C flags or removes legacy stylesheet/hint fields on conversion. Design-system and review work is #10/#11. |
+| Legacy `::` layouts, `Note:` labels, reveal markers and synthetic generated slides | One draft with native Marp editing; explicit opt-in **Convert legacy deck…** previews a line diff/warning list | Old syntax is inactive during normal editing. Converted title/closing slides become normal Markdown; unsupported/lossy constructs are warned. See [source tools](source-tools.md). |
 | Drag divider with pointer only | Focusable separator plus an Advanced range control | A keyboard-only user must be able to resize. The range is also the explicit value/percent fallback. |
 | Original DOM injected as strings | Svelte components and CSS custom-property tokens | Preserves the interaction model without copying AGPL implementation or styling wholesale. |
 
-The native Marp syntax and rendering pipeline are unchanged. The workspace
-adds neither a second slide dialect nor a second Markdown parser.
+The native Marp syntax and rendering pipeline remain the editing path. The only
+legacy-dialect reader is the explicitly opt-in migration preview; it does not
+add a second slide renderer or parser to normal authoring.
 
 ## Slide structure and focus behaviour
 
@@ -124,10 +128,12 @@ adds neither a second slide dialect nor a second Markdown parser.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 39 unit tests and 31
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 60 unit tests and 37
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
-[local drafts](local-drafts.md#coverage).
+[local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,
+source-tool insertions, support sections, templates, legacy conversion and
+warning/diff coverage; its detail is in [source tools](source-tools.md#fixtures-and-verification).
 
 Workspace browser coverage includes:
 
@@ -141,10 +147,15 @@ Workspace browser coverage includes:
 - all three narrow pane tabs via arrow keys, content preservation, focus
   movement, and outline selection returning to Edit;
 - Help dialog focus return on Escape and Close;
-- forced-colors primary-button regression; and
+- forced-colors primary-button regression;
+- Phase 2C: metadata settings save/undo/reload and unknown-YAML retention,
+  language/spellcheck attributes, selection-preserving insertions and support
+  panel sections, explicit template slides, legacy preview/warnings/diff and
+  opt-in apply/recovery; and
 - axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) with outline
-  open, Help dialog open and narrow tabs visible (the authored iframe is
-  excluded and tested separately).
+  open, Help dialog, File menu, confirmation dialog, Deck settings, legacy
+  migration preview, Format/Insert/Templates menus and narrow tabs visible (the
+  authored iframe is excluded and tested separately).
 
 Unit coverage for `buildDeckOutline()` includes front matter, headings,
 untitled slides, comments versus Marp directive comments, fenced separators
@@ -165,6 +176,7 @@ presentation checks in `docs/presentation-accessibility.md`.
 | Touch target and gesture pass on a physical phone/tablet | Outstanding |
 | Complete keyboard-only authoring, presentation and export pass | Automated interactions pass; manual pass outstanding |
 | Screen-reader pass on File menu, confirm dialogs, save-status announcements and recovery/conflict banners | Outstanding |
+| Keyboard/screen-reader pass on Deck settings, legacy migration preview/diff, editor toolbar menus and support sections | Automated interactions pass; manual pass outstanding |
 
 Screenshots and automated axe results are evidence, not a WCAG conformance
 claim. Authored slide content, external images/fonts and exported documents

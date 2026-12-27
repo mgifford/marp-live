@@ -202,7 +202,7 @@ try {
 
   if (checkBudgets) {
     const budgets = {
-      'plain-cold': { requests: 8, encodedBodyBytes: 1_250_000 },
+      'plain-cold': { requests: 8, encodedBodyBytes: 1_300_000 },
       diagram: { requests: 16, encodedBodyBytes: 150_000 },
       math: { requests: 0, encodedBodyBytes: 0 },
       'long-60': { requests: 0, encodedBodyBytes: 0 },

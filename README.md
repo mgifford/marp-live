@@ -14,6 +14,9 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Local drafts**: Autosave, reload recovery, file import, and confirmed new/reset/clear flows
 - **Export**: Exact Markdown, versioned JSON or standalone HTML from the File menu
 - **Undo/recovery**: In-tab undo/redo plus a previous-draft recovery copy across reloads
+- **Marp-native source tools**: Format, Insert and Templates menus for selection-aware Markdown, notes/resources/script, math, Mermaid and explicit title/closing slides
+- **Metadata and spelling**: Optional deck metadata in Deck settings, a BCP 47 language field and persisted spellcheck control
+- **Legacy migration**: Opt-in old-editor conversion with a warning list and line diff before applying
 - **Responsive**: Adapts to different screen sizes
 - **Private by default**: the default deck and rendering path make no third-party requests
 
@@ -50,6 +53,9 @@ src/
 │   ├── deck.ts          # Slide/heading source map from Marp tokens
 │   ├── draft.ts         # UTF-8, JSON envelope and import validation
 │   ├── draft-storage.ts # IndexedDB-first draft store with localStorage fallback
+│   ├── metadata.ts      # Optional YAML front matter reader and targeted editor
+│   ├── insertions.ts    # Selection-aware source-tool and template insertions
+│   ├── legacy-migration.ts # Opt-in old-editor converter, warnings and diff
 │   └── layout.ts        # Namespaced, validated layout preferences
 ├── main.ts              # Entry point
 └── styles.css           # Design tokens and shared controls
@@ -132,6 +138,18 @@ limits, failure handling and conflict policy, and
 [workspace design and accessibility](docs/workspace-design.md) for screenshots
 and the manual checks that remain.
 
+The editor's Format, Insert and Templates menus add heading, emphasis, lists,
+links, images with alt text, code, math, Mermaid, labelled notes/resources/script,
+a comparison table and explicit title/closing slides. Deck settings edits
+optional front matter — title, subtitle, date, location, speakers, language,
+timing and closing/contact details — without dropping unknown YAML. The
+`lang` field and a saved checkbox drive browser spellcheck, and Help describes
+the Marp-valid comment syntax. **File → Convert legacy deck…** previews old
+`::` layouts, `Note:` sections and reveal markers with a line diff and a
+warning list before any change; the old syntax is never active in normal
+editing. See [Marp-native source tools and legacy migration](docs/source-tools.md)
+for the code-derived parity matrix, authoring guide and fixture list.
+
 ### Presenting
 
 Select **Present fullscreen** in the editor, or **Present slides** in the exported
@@ -170,9 +188,11 @@ for the scope of the automated and manual checks.
 ## Design, dependency and load evidence
 
 See [workspace design and accessibility](docs/workspace-design.md) for the
-Phase 2A screenshots, interaction changes and manual-check gaps, and
+workspace screenshots, interaction changes and manual-check gaps,
 [local drafts, files and recovery](docs/local-drafts.md) for the Phase 2B
-storage model, formats, limits and multi-tab policy. See
+storage model, formats, limits and multi-tab policy, and
+[Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
+toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after
 audit, the tightly scoped overrides and their removal conditions, and the
 weekly/Dependabot follow-up. See [load budget](docs/load-budget.md) for the
