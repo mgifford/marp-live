@@ -1,49 +1,209 @@
 :root {
-  font-family: system-ui, sans-serif;
-  --control-background: #fff;
-  --control-text: #333;
-  --control-border: #767676;
-  --focus-color: #005fcc;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+    Ubuntu, Cantarell, sans-serif;
+
+  --app-background: #e8eef4;
+  --surface: #ffffff;
+  --surface-subtle: #f4f7fa;
+  --surface-hover: #e8eef5;
+  --text: #17212b;
+  --text-muted: #4b5b6a;
+  --border: #c4ced8;
+  --border-strong: #64748b;
+  --accent: #0b57c2;
+  --accent-hover: #09469b;
+  --accent-text: #ffffff;
+  --accent-soft: #e4effd;
+  --focus-ring: #0a4a9e;
+  --danger-text: #8a1c1c;
+  --danger-soft: #fdecec;
+  --editor-background: #ffffff;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --control-background: #333;
-  --control-text: #e0e0e0;
-  --control-border: #aaa;
-  --focus-color: #8bc7ff;
+
+  --app-background: #0e141b;
+  --surface: #18212b;
+  --surface-subtle: #1f2a36;
+  --surface-hover: #283747;
+  --text: #edf2f8;
+  --text-muted: #b4c2d1;
+  --border: #3e4e5f;
+  --border-strong: #8ea1b5;
+  --accent: #8fc7ff;
+  --accent-hover: #b4d8ff;
+  --accent-text: #0a1e32;
+  --accent-soft: #20374e;
+  --focus-ring: #9ed4ff;
+  --danger-text: #ffb0b0;
+  --danger-soft: #3a1c1f;
+  --editor-background: #111922;
 }
 
-[data-theme='light'] { color-scheme: light; }
+[data-theme='light'] {
+  color-scheme: light;
+}
 
-* { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-html, body {
+html,
+body {
   margin: 0;
-  min-height: 100%;
   width: 100%;
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--app-background);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus-color);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-textarea:focus-visible, iframe:focus-visible { outline-offset: -3px; }
+textarea:focus-visible,
+iframe:focus-visible {
+  outline-offset: -3px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.35rem;
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+}
+
+.button--primary {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.button--primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background-color: var(--accent-hover);
+}
+
+.button--small {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.button:disabled,
+.button--primary:disabled {
+  border-color: var(--border);
+  background-color: var(--surface-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
   }
 }
 
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: #394653;
+    --border: #5d6b78;
+    --border-strong: #26323d;
+  }
+
+  [data-theme='dark'] {
+    --text-muted: #d7e1ea;
+    --border: #9db0c2;
+    --border-strong: #d7e2ec;
+  }
+}
+
 @media (forced-colors: active) {
-  :root, [data-theme='dark'], [data-theme='light'] {
-    --control-background: ButtonFace;
-    --control-text: ButtonText;
-    --control-border: ButtonText;
-    --focus-color: Highlight;
+  :root,
+  [data-theme='dark'],
+  [data-theme='light'] {
+    --app-background: Canvas;
+    --surface: Canvas;
+    --surface-subtle: Canvas;
+    --surface-hover: ButtonFace;
+    --text: CanvasText;
+    --text-muted: CanvasText;
+    --border: CanvasText;
+    --border-strong: CanvasText;
+    --accent: Highlight;
+    --accent-hover: Highlight;
+    --accent-text: HighlightText;
+    --accent-soft: Canvas;
+    --focus-ring: Highlight;
+    --danger-text: CanvasText;
+    --danger-soft: Canvas;
+    --editor-background: Canvas;
+  }
+
+  .button,
+  .button--primary {
+    border-color: ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
+  .button:disabled,
+  .button--primary:disabled {
+    border-color: GrayText;
+    background-color: ButtonFace;
+    color: GrayText;
   }
 }

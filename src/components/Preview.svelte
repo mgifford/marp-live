@@ -1,26 +1,59 @@
 <script lang="ts">
   import type { Writable } from 'svelte/store';
   import { onMount } from 'svelte';
+  import type { DeckOutline } from '$lib/deck';
+  import { renderDeck } from '$lib/marp';
 
-  let { markdown, theme }: { markdown: Writable<string>; theme: 'light' | 'dark' } = $props();
+  let {
+    markdown,
+    theme,
+    activeSlideIndex,
+    presentRequest,
+    supportOpen,
+    onSlideChange,
+    onDeckChange,
+    onToggleSupport,
+    canPresent = $bindable(false),
+  }: {
+    markdown: Writable<string>;
+    theme: 'light' | 'dark';
+    activeSlideIndex: number;
+    presentRequest: number;
+    supportOpen: boolean;
+    onSlideChange: (index: number) => void;
+    onDeckChange: (deck: DeckOutline) => void;
+    onToggleSupport: () => void;
+    canPresent?: boolean;
+  } = $props();
 
   let iframeContent = $state('');
   let iframeElement: HTMLIFrameElement | undefined = $state();
-  let presentButton: HTMLButtonElement | undefined = $state();
   let updateTimeout: ReturnType<typeof setTimeout> | undefined;
   let renderVersion = 0;
   let isLoading = $state(true);
   let isFrameReady = $state(false);
   let wasFullscreen = false;
   let errorMessage = $state('');
+  let slideCount = $state(0);
+  let fullscreenLauncher: HTMLElement | null = null;
+  let lastPresentRequest = 0;
 
-  async function updatePreview(content: string, renderTheme: 'light' | 'dark', version: number): Promise<void> {
+  const safeActiveSlide = $derived(
+    slideCount > 0 ? Math.min(Math.max(activeSlideIndex, 0), slideCount - 1) : 0,
+  );
+
+  async function updatePreview(
+    content: string,
+    renderTheme: 'light' | 'dark',
+    version: number,
+  ): Promise<void> {
     try {
-      const { renderMarp } = await import('$lib/marp');
-      const html = await renderMarp(content, renderTheme);
+      const { html, deck } = await renderDeck(content, renderTheme);
       if (version !== renderVersion) return;
       isFrameReady = false;
+      slideCount = deck.slides.length;
       iframeContent = html;
+      onDeckChange(deck);
     } catch (error) {
       if (version !== renderVersion) return;
       console.error('Error rendering slides:', error);
@@ -44,6 +77,9 @@
     if (!iframeElement) return;
     try {
       errorMessage = '';
+      fullscreenLauncher = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
       await iframeElement.requestFullscreen();
     } catch (error) {
       console.warn('Fullscreen unavailable:', error);
@@ -51,12 +87,22 @@
     }
   }
 
+  function postSlideSelection(index: number): void {
+    // The sandboxed srcdoc frame has an opaque origin, so '*' is required here.
+    iframeElement?.contentWindow?.postMessage({ type: 'preview-select-slide', index }, '*');
+  }
+
   function synchronizeFullscreen(): void {
     const isFullscreen = document.fullscreenElement === iframeElement;
     if (isFullscreen && !wasFullscreen) iframeElement?.focus();
-    // The sandboxed srcdoc frame has an opaque origin, so '*' is required here.
-    iframeElement?.contentWindow?.postMessage({ type: isFullscreen ? 'enter-fullscreen' : 'exit-fullscreen' }, '*');
-    if (wasFullscreen && !isFullscreen) presentButton?.focus();
+    iframeElement?.contentWindow?.postMessage(
+      { type: isFullscreen ? 'enter-fullscreen' : 'exit-fullscreen' },
+      '*',
+    );
+    if (wasFullscreen && !isFullscreen) {
+      fullscreenLauncher?.focus();
+      fullscreenLauncher = null;
+    }
     wasFullscreen = isFullscreen;
   }
 
@@ -69,6 +115,7 @@
     isFrameReady = true;
     synchronizeTheme(theme);
     synchronizeFullscreen();
+    postSlideSelection(safeActiveSlide);
   }
 
   function handleMessage(event: MessageEvent): void {
@@ -96,18 +143,70 @@
   $effect(() => {
     synchronizeTheme(theme);
   });
+
+  $effect(() => {
+    if (isFrameReady) postSlideSelection(safeActiveSlide);
+  });
+
+  $effect(() => {
+    canPresent = isFrameReady && !isLoading;
+  });
+
+  $effect(() => {
+    const request = presentRequest;
+    if (request === lastPresentRequest || !iframeElement) return;
+    lastPresentRequest = request;
+    void enterFullscreen();
+  });
 </script>
 
-<section class="preview-panel" aria-labelledby="preview-title">
-  <div class="preview-header">
-    <h2 id="preview-title" class="label">Preview <span aria-hidden="true">{isLoading ? '(updating...)' : ''}</span></h2>
-    <button class="btn-present" bind:this={presentButton} onclick={enterFullscreen} disabled={!isFrameReady || isLoading}>
-      Present fullscreen
-    </button>
-  </div>
+<div class="preview-panel" aria-busy={isLoading}>
+  <header class="preview-header">
+    <div class="preview-heading-group">
+      <h2 id="preview-heading">Preview</h2>
+      <p id="slide-position" class="slide-position" aria-live="polite" aria-atomic="true">
+        {#if slideCount > 0}Slide {safeActiveSlide + 1} of {slideCount}{:else}Preparing slides…{/if}
+      </p>
+      {#if isLoading}
+        <span class="preview-updating" aria-hidden="true">Updating…</span>
+      {/if}
+    </div>
+
+    <div class="preview-actions">
+      <nav class="slide-navigation" aria-label="Slide navigation">
+        <button
+          type="button"
+          class="button button--small"
+          onclick={() => onSlideChange(safeActiveSlide - 1)}
+          disabled={slideCount === 0 || safeActiveSlide === 0}
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          class="button button--small"
+          onclick={() => onSlideChange(safeActiveSlide + 1)}
+          disabled={slideCount === 0 || safeActiveSlide >= slideCount - 1}
+        >
+          Next
+        </button>
+      </nav>
+      <button
+        type="button"
+        class="button button--small"
+        onclick={onToggleSupport}
+        aria-expanded={supportOpen}
+        aria-controls="support-pane"
+      >
+        {supportOpen ? 'Hide outline' : 'Show outline'}
+      </button>
+    </div>
+  </header>
+
   {#if errorMessage}
-    <p class="error" role="alert">{errorMessage}</p>
+    <p class="preview-error" role="alert">{errorMessage}</p>
   {/if}
+
   <iframe
     bind:this={iframeElement}
     srcdoc={iframeContent}
@@ -117,85 +216,94 @@
     sandbox="allow-scripts"
     allowfullscreen
   ></iframe>
-</section>
+</div>
 
 <style lang="css">
   .preview-panel {
     display: flex;
     flex-direction: column;
-    flex: 1;
-    background-color: #fff;
     min-width: 0;
     min-height: 0;
-  }
-
-  :global([data-theme='dark']) .preview-panel {
-    background-color: #1e1e1e;
+    height: 100%;
+    background-color: var(--surface);
+    color: var(--text);
   }
 
   .preview-header {
     display: flex;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    justify-content: space-between;
     align-items: center;
-    padding: 0.5rem 0.75rem;
-    background-color: #f9f9f9;
-    border-bottom: 1px solid #eee;
+    gap: 0.4rem 0.75rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--surface-subtle);
     flex-shrink: 0;
+  }
+
+  .preview-heading-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.65rem;
+    min-width: 0;
+  }
+
+  .preview-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+
+  .slide-position {
+    margin: 0;
+    color: var(--text);
     font-size: 0.9rem;
-    font-weight: 500;
-    color: #666;
+    font-variant-numeric: tabular-nums;
   }
 
-  :global([data-theme='dark']) .preview-header {
-    background-color: #252525;
-    border-bottom-color: #333;
-    color: #aaa;
+  .preview-updating {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    white-space: nowrap;
   }
 
-  .label {
+  .preview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .slide-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .preview-error {
     margin: 0;
-    font-size: 1rem;
-  }
-
-  .btn-present {
-    padding: 0.5rem 0.75rem;
-    min-height: 2.75rem;
-    font: inherit;
-    background-color: var(--control-background);
-    color: var(--control-text);
-    border: 1px solid var(--control-border);
-    border-radius: 4px;
-    cursor: pointer;
-  }
-
-  .btn-present:disabled {
-    cursor: default;
-    opacity: 0.65;
-  }
-
-  .error {
-    padding: 0.5rem 0.75rem;
-    margin: 0;
+    padding: 0.65rem 1rem;
     border-bottom: 1px solid currentColor;
-    color: inherit;
+    color: var(--danger-text);
+    background-color: var(--danger-soft);
   }
 
   .preview-iframe {
     flex: 1;
     width: 100%;
     min-height: 16rem;
-    border: none;
+    border: 0;
     background-color: transparent;
   }
 
   @media (max-width: 48rem) {
-    .preview-iframe { min-height: 26rem; }
-  }
+    .preview-header {
+      padding: 0.6rem 0.75rem;
+    }
 
-  @media (forced-colors: active) {
-    .preview-header { border-bottom-color: CanvasText; }
-    .btn-present:disabled { color: GrayText; opacity: 1; }
+    .preview-iframe {
+      min-height: 20rem;
+    }
   }
 </style>
