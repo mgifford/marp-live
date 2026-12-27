@@ -35,24 +35,24 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,250,636 | 1,081 → 1,087 |
-| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 923 |
-| First Mermaid diagram, after load | 9 → 14 | 67,556 → 148,326 | 931 → 904 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 393 |
-| 60-slide update | 0 → 0 | 0 → 0 | 954 → 484 |
+| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,198,485 | 1,081 → 1,059 |
+| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 922 |
+| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,891 | 931 → 913 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 384 |
+| 60-slide update | 0 → 0 | 0 → 0 | 954 → 476 |
 
-The cold plain load saves **100,550 encoded bytes** and one request. The
+The cold plain load saves **152,701 encoded bytes** and one request. The
 baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
 upgrade, Mermaid is split into on-demand chunks: the diagram column therefore
 looks larger by itself, while the total diagram page is still lower
-(1,418,742 → 1,398,962 encoded bytes) and the plain page no longer pays for
+(1,418,742 → 1,338,376 encoded bytes) and the plain page no longer pays for
 Mermaid. The long-deck timing median was lower after the change, but it is
 noticeably noisy (one later local run was close to the baseline value), which
 is why timings are recorded rather than gated.
 
-What the cold plain load consists of: the application entry is about 24.6 KB
-(encoded body) plus about 1.2 KB CSS. The 1.22 MB Marp chunk (the dominant
+What the cold plain load consists of: the application entry is about 18.9 KB
+(encoded body) plus about 1.2 KB CSS. The 1.17 MB Marp chunk (the dominant
 cost) and the small Preview chunk are loaded only after the editor shell
 mounts. Math adds no new requests after Marp has loaded; the Mermaid chunks are
 the only heavy code loaded on demand by an authoring feature.
@@ -63,14 +63,15 @@ the only heavy code loaded on demand by an authoring feature.
 
 | Scenario | Budget |
 | --- | --- |
-| Plain deck, cold load | ≤ 8 requests, ≤ 1,300,000 encoded body bytes |
+| Plain deck, cold load | ≤ 8 requests, ≤ 1,250,000 encoded body bytes |
 | Warm reload | ≤ 1 request, ≤ 2,000 network bytes |
-| Mermaid diagram, after load | ≤ 16 requests, ≤ 160,000 encoded body bytes |
+| Mermaid diagram, after load | ≤ 16 requests, ≤ 150,000 encoded body bytes |
 | Inline math, after load | 0 requests, 0 encoded body bytes |
 | 60-slide update | 0 requests, 0 encoded body bytes |
 
-The cold-load budget deliberately sits just below the pre-change 1,351,186
-bytes. Request counts are deterministic for a fixed build. Timings are printed
+The cold-load budget allows about 4% headroom over the current 1,198,485
+encoded bytes and still fails against the pre-change 1,351,186 bytes.
+Request counts are deterministic for a fixed build. Timings are printed
 for inspection but not gated. When a deliberate feature changes these numbers,
 update both this table and the budget in `scripts/measure-load.mjs` in the same
 PR with the reason.

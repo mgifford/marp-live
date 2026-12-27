@@ -14,7 +14,6 @@ export default defineConfig({
     },
   },
   build: {
-    minify: 'esbuild',
     chunkSizeWarningLimit: 500,
     rollupOptions: {
       output: {
