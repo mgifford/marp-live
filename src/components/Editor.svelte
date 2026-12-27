@@ -2,15 +2,40 @@
   import type { Writable } from 'svelte/store';
   import { tick } from 'svelte';
 
-  let { markdown }: { markdown: Writable<string> } = $props();
+  interface CaretRequest {
+    line: number;
+    nonce: number;
+    focus: boolean;
+  }
+
+  let {
+    markdown,
+    onCaretLine,
+    caretRequest,
+  }: {
+    markdown: Writable<string>;
+    onCaretLine: (line: number) => void;
+    caretRequest: CaretRequest;
+  } = $props();
 
   let editorElement: HTMLTextAreaElement | undefined = $state();
-
+  let lastCaretNonce = 0;
   const content = $derived($markdown);
+
+  function lineAtCaret(textarea: HTMLTextAreaElement): number {
+    const beforeCaret = textarea.value.slice(0, textarea.selectionStart);
+    return beforeCaret.split('\n').length - 1;
+  }
+
+  function reportCaret(): void {
+    if (!editorElement) return;
+    onCaretLine(lineAtCaret(editorElement));
+  }
 
   function handleInput(event: Event): void {
     const target = event.target as HTMLTextAreaElement;
     markdown.set(target.value);
+    reportCaret();
   }
 
   async function insertSlideBreak(): Promise<void> {
@@ -21,17 +46,39 @@
     const newContent =
       $markdown.substring(0, start) + '\n---\n' + $markdown.substring(end);
     markdown.set(newContent);
-    // Restore cursor position
     await tick();
     textarea.selectionStart = textarea.selectionEnd = start + 5;
     textarea.focus();
+    reportCaret();
   }
+
+  $effect(() => {
+    const request = caretRequest;
+    if (request.nonce === lastCaretNonce) return;
+    lastCaretNonce = request.nonce;
+
+    const textarea = editorElement;
+    if (!textarea) return;
+    const lines = textarea.value.split('\n');
+    const targetLine = Math.max(0, Math.min(request.line, lines.length - 1));
+    let offset = 0;
+    for (let line = 0; line < targetLine; line++) offset += lines[line].length + 1;
+
+    textarea.setSelectionRange(offset, offset);
+    if (request.focus) textarea.focus({ preventScroll: true });
+    const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 24;
+    textarea.scrollTop = Math.max(0, targetLine * lineHeight - textarea.clientHeight * 0.3);
+    onCaretLine(targetLine);
+  });
 </script>
 
-<section class="editor-panel" aria-labelledby="markdown-label">
-  <div class="editor-toolbar">
-    <label id="markdown-label" for="markdown-editor">Markdown</label>
-    <button class="btn-small" onclick={insertSlideBreak}>
+<div class="editor-panel">
+  <header class="editor-header">
+    <h2 id="source-heading"><label for="markdown-editor">Markdown source</label></h2>
+    <p id="source-hint" class="editor-hint">Marp Markdown with optional Mermaid fences and math.</p>
+  </header>
+  <div class="editor-toolbar" role="toolbar" aria-label="Markdown editing tools">
+    <button class="tool-button" type="button" onclick={insertSlideBreak}>
       Insert slide break
     </button>
   </div>
@@ -40,101 +87,121 @@
     bind:this={editorElement}
     value={content}
     oninput={handleInput}
+    onkeyup={reportCaret}
+    onclick={reportCaret}
+    onfocus={reportCaret}
+    aria-describedby="source-hint"
     class="editor"
-    placeholder="Enter Markdown here..."
+    placeholder="Write your slides in Markdown…"
     spellcheck="false"
   ></textarea>
-</section>
+</div>
 
 <style lang="css">
   .editor-panel {
     display: flex;
     flex-direction: column;
-    flex: 1;
-    background-color: #fff;
-    border-right: 1px solid #ddd;
     min-width: 0;
     min-height: 0;
+    height: 100%;
+    background-color: var(--surface);
+    color: var(--text);
   }
 
-  :global([data-theme='dark']) .editor-panel {
-    background-color: #1e1e1e;
-    border-right-color: #444;
+  .editor-header {
+    padding: 0.8rem 1rem 0.25rem;
+  }
+
+  .editor-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+
+  .editor-header h2 label {
+    cursor: default;
+  }
+
+  .editor-hint {
+    margin: 0.3rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    line-height: 1.4;
   }
 
   .editor-toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
-    flex-wrap: wrap;
-    padding: 0.75rem;
-    background-color: #f9f9f9;
-    border-bottom: 1px solid #eee;
-    flex-shrink: 0;
+    padding: 0.5rem 1rem 0.75rem;
   }
 
-  :global([data-theme='dark']) .editor-toolbar {
-    background-color: #252525;
-    border-bottom-color: #333;
-  }
-
-  .btn-small {
-    padding: 0.4rem 0.8rem;
-    font-size: 0.85rem;
-    border: 1px solid var(--control-border);
-    border-radius: 3px;
+  .tool-button {
+    min-height: 2.75rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background-color: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
     cursor: pointer;
-    background-color: #fff;
-    color: #333;
-    transition: all 0.2s;
   }
 
-  .btn-small:hover {
-    background-color: #f0f0f0;
-  }
-
-  :global([data-theme='dark']) .btn-small {
-    background-color: #333;
-    color: #e0e0e0;
-    border-color: var(--control-border);
-  }
-
-  :global([data-theme='dark']) .btn-small:hover {
-    background-color: #444;
+  .tool-button:hover {
+    background-color: var(--surface-hover);
   }
 
   .editor {
     flex: 1;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    width: calc(100% - 2rem);
+    min-height: 14rem;
+    margin: 0 1rem 1rem;
+    padding: 0.9rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.4rem;
+    resize: none;
+    background-color: var(--editor-background);
+    color: var(--text);
+    caret-color: var(--accent);
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
     font-size: 1rem;
     line-height: 1.6;
-    padding: 1rem;
-    border: none;
-    resize: none;
-    background-color: #fff;
-    color: #333;
-    min-height: 16rem;
-  }
-
-  :global([data-theme='dark']) .editor {
-    background-color: #1e1e1e;
-    color: #e0e0e0;
-    caret-color: #0ea5e9;
+    tab-size: 2;
   }
 
   .editor::placeholder {
-    color: #666;
-  }
-
-  :global([data-theme='dark']) .editor::placeholder {
-    color: #aaa;
+    color: var(--text-muted);
+    opacity: 1;
   }
 
   @media (max-width: 48rem) {
-    .editor { min-height: 22rem; }
+    .editor {
+      width: calc(100% - 1.5rem);
+      margin: 0 0.75rem 0.75rem;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .editor-header {
+      padding: 0.7rem 0.75rem 0.2rem;
+    }
+
+    .editor-toolbar {
+      padding: 0.5rem 0.75rem 0.6rem;
+    }
   }
 
   @media (forced-colors: active) {
-    .editor-panel, .editor-toolbar { border-color: CanvasText; }
+    .editor,
+    .tool-button {
+      border-color: CanvasText;
+    }
+
+    .editor {
+      background-color: Canvas;
+      color: CanvasText;
+    }
   }
 </style>

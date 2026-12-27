@@ -1,0 +1,164 @@
+# Workspace design and accessibility record (Phase 2A)
+
+This page records the authoring workspace delivered for issue #6. It follows
+the interaction model of the [Markdown Slides Editor](https://github.com/mgifford/markdown-slides-editor)
+while keeping Marp Core as the only Markdown/slide renderer. The Svelte
+components are original implementations; no AGPL source or assets were copied.
+
+The reference review used the live [editor view](https://github.com/mgifford/markdown-slides-editor/blob/main/src/modules/views/editor-view.js),
+[app styles](https://github.com/mgifford/markdown-slides-editor/blob/main/styles/app.css),
+[STYLES.md](https://github.com/mgifford/markdown-slides-editor/blob/main/STYLES.md)
+and [ACCESSIBILITY.md](https://github.com/mgifford/markdown-slides-editor/blob/main/ACCESSIBILITY.md).
+It confirmed the header actions, resizable editor/preview split, collapsible
+outline, presenter support area, pane switcher and keyboard-accessible
+divider that shape this workspace.
+
+## Captured states
+
+These captures are regenerated with `pnpm build && node scripts/capture-workspace-screenshots.mjs`.
+
+### Desktop — 1440 × 900
+
+![Desktop workspace with editable source on the left, the active slide in the centre and outline/presenter support on the right](screenshots/workspace-desktop.png)
+
+Capture state: default deck, second slide active from the outline, outline and
+presenter support rail open. The numbered badges are the annotation:
+
+
+1. **Header** — product name, deck title and truthful status (`Working copy,
+   not saved`), editor-theme picker, Export HTML, Present fullscreen, Help and
+   Advanced. Every control is implemented; there are no placeholder actions.
+2. **Markdown source** — visible heading, short syntax hint, one toolbar action
+   (Insert slide break) and the native textarea. The source is never replaced
+   by an editor abstraction.
+3. **Preview** — one Marp-rendered slide at a time, Previous/Next, an
+   `aria-live="polite"` position (`Slide 2 of 6`) and the outline toggle. The
+   outline selection has moved the source caret to the second slide.
+4. **Outline and presenter support** — a Marp-derived slide outline with
+   subheadings and the current slide marked with `aria-current="true"`, plus
+   current slide, next slide and speaker notes. This capture shows the empty
+   speaker-notes state.
+5. **Window splitter** — a focusable separator between editor and preview.
+   Arrow keys resize, Shift+Arrow moves faster, Home/End reach the limits and
+   double-click resets. Its 44 px hit area is wider than its visual thumb; the
+   **Editor width** range in Advanced is an alternative control.
+
+The rail is collapsible from the Preview header. With it closed, the preview
+gets the full width; the setting is retained on the device, separately from
+the Markdown.
+
+### Narrow — 390 × 844
+
+![Narrow workspace using the Preview tab, with pane tabs above the active slide](screenshots/workspace-narrow.png)
+
+Capture state: Preview pane selected. Badges: **1** header, **2** pane
+switcher, **3** Preview pane. The header wraps instead of scrolling
+sideways. The `Edit`, `Preview` and `Support` tabs use the WAI-ARIA tabs
+pattern: left/right arrows and Home/End move selection and focus, and each tab
+controls the matching panel. Inactive panes are hidden with `hidden`, not
+removed, so textarea content and focus targets survive every switch.
+Activating an outline slide returns to the editor and moves the caret there,
+as the original editor did.
+
+### Forced colors — 1280 × 800
+
+![Forced-colors workspace with a selected outline row and a visible primary button label](screenshots/workspace-high-contrast.png)
+
+Capture state: `forcedColors: active`, dark color preference, reduced motion,
+outline open and the second slide active. Badges: **1** header, **2** outline/support panel, **3** selected outline row. Borders, focus indicators, the
+selected outline row and disabled controls use system colors. The primary
+button deliberately uses ButtonFace/ButtonText; using Highlight/HighlightText
+for a custom filled button produced an unreadable block in Chromium's forced
+colors mode, so the test asserts that it matches the normal Help button.
+
+## Deliberate differences from the original editor
+
+| Original pattern | Phase 2A decision | Reason / follow-up |
+| --- | --- | --- |
+| Large insertion toolbar for bold, lists, notes, layouts, Mermaid, SVG, … | One **Insert slide break** action | Source insertion, templates and legacy layout conversion are Phase 2C (#8). Avoid dead toolbar buttons now. |
+| Open/import, named local decks, autosave, clear/reset | Not present | Phase 2B (#4). The header says "Working copy, not saved" rather than claiming a saved draft. Only layout preferences use `localStorage`. |
+| Slide outline built from the legacy parser | Marp-derived outline and source map | Uses Marp's own slide tokens, `map` line indexes and rendered heading text. It also lists real subheadings and ignores fenced `---`/headings. |
+| Full-deck/compact preview and separate audience output | One active slide in the workspace preview | Keeps the current slide legible while editing. Export and presentation still use the complete Marp deck; audience view is Phase 4A (#12). |
+| Presenter notes/resources/script prompts | Current slide, next slide and non-directive HTML-comment speaker notes | Matching Marp-native notes now; resources/script and the presenter window are later phases (#8/#9). |
+| Dedicated theme menu, external stylesheet, editorial hints | Editor theme picker only | Deck themes stay in Marp front matter/directives. Design-system and review work is #10/#11. |
+| Drag divider with pointer only | Focusable separator plus an Advanced range control | A keyboard-only user must be able to resize. The range is also the explicit value/percent fallback. |
+| Original DOM injected as strings | Svelte components and CSS custom-property tokens | Preserves the interaction model without copying AGPL implementation or styling wholesale. |
+
+The native Marp syntax and rendering pipeline are unchanged. The workspace
+adds neither a second slide dialect nor a second Markdown parser.
+
+## Slide structure and focus behaviour
+
+- `renderDeck()` in `src/lib/marp.ts` returns the existing standalone HTML plus
+  a `DeckOutline`. `buildDeckOutline()` in `src/lib/deck.ts` walks Marp's
+  per-slide Markdown-It tokens from the same render. Slide boundaries come
+  from `marpit_slide_open.map`, heading lines from `heading_open.map`, notes
+  from Marp's non-directive comment list, and the first heading is the slide
+  title (otherwise `Untitled slide`).
+- The editor reports its zero-based caret line on input, keyup, click and
+  focus. `getSlideIndexForLine()` uses the Marp-derived start lines. Moving
+  the caret changes the preview slide; Previous/Next, an outline slide or an
+  outline subheading sets the caret to the matching Marp source line.
+  Programmatic selection comes from a numbered request (not a mirrored text
+  value), so caret-driven preview updates and button-driven caret updates do
+  not loop.
+- Previous/Next keep focus on the button and disable at the first/last slide.
+  Activating an outline button moves focus to the editor (and to the Edit
+  pane on narrow screens), matching the reference editor. Opening/closing the
+  outline keeps focus on its toggle; `aria-expanded` and `aria-controls` stay
+  accurate.
+- Outline rows use `aria-current="true"`; the live slide position is a
+  polite, atomic status. The preview iframe is still sandboxed with only
+  `allow-scripts` and its CSP is unchanged.
+- The Help dialog is a native modal `<dialog>`; Escape and Close return focus
+  to Help. Focus stayed on the outline toggle in the browser suite, and the
+  splitter, outline, help and pane tabs were exercised by keyboard.
+- Theme, reduced motion, forced colors, `prefers-contrast: more`, and 320 px
+  reflow are handled in CSS. Editor theme preference is stored with the layout
+  (`marp-live:layout:v1`) and does not invert authored slide colors.
+
+## Automated evidence
+
+`pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 25 unit tests and 20
+Chromium tests at this commit.
+
+Workspace browser coverage includes:
+
+- caret → active preview and Previous/Next → caret round trips, first/last
+  boundaries, and only the active slide shown in the embedded preview;
+- a Marp-derived outline that ignores fenced separators/headings, selects
+  subheadings, and returns to the editor;
+- keyboard splitter arithmetic, `aria-valuenow` updates, pointer drag and
+  double-click reset; layout preference round trip through `localStorage`
+  with a sentinel proving Markdown did not enter storage;
+- all three narrow pane tabs via arrow keys, content preservation, focus
+  movement, and outline selection returning to Edit;
+- Help dialog focus return on Escape and Close;
+- forced-colors primary-button regression; and
+- axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) with outline
+  open, Help dialog open and narrow tabs visible (the authored iframe is
+  excluded and tested separately).
+
+Unit coverage for `buildDeckOutline()` includes front matter, headings,
+untitled slides, comments versus Marp directive comments, fenced separators
+and source-line lookup. `layout.test.ts` covers malformed/out-of-range stored
+preferences and storage failures.
+
+## Manual checks still outstanding
+
+These are not claimed as complete. They remain tracked with #6 and the
+presentation checks in `docs/presentation-accessibility.md`.
+
+| Check | Status |
+| --- | --- |
+| VoiceOver + Safari: header, tabs, resizer, outline, Help focus order and announcements | Outstanding |
+| NVDA + Firefox or Chrome: same flows | Outstanding |
+| Real 200% and 400% browser zoom (in addition to 320–390 px reflow) | Outstanding |
+| Windows High Contrast / platform forced-colors device pass | Outstanding (emulation only) |
+| Touch target and gesture pass on a physical phone/tablet | Outstanding |
+| Complete keyboard-only authoring, presentation and export pass | Automated interactions pass; manual pass outstanding |
+
+Screenshots and automated axe results are evidence, not a WCAG conformance
+claim. Authored slide content, external images/fonts and exported documents
+require their own review as described in `docs/presentation-accessibility.md`.

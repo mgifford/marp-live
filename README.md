@@ -1,11 +1,13 @@
 # Marp Live - Markdown Slide Editor
 
-A lightweight MVP for creating presentations with Markdown, built with Svelte, Vite, and Marp Core.
+A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Marp Core.
 
 ## Features
 
 - **Live Editor**: Edit Markdown in a split-screen editor
-- **Real-time Preview**: See slide changes instantly in an iframe
+- **Real-time Preview**: See the active slide change as you edit
+- **Workspace**: Resizable editor/preview split, collapsible Marp-derived outline, presenter support, Help and keyboard-friendly layout controls
+- **Caret sync**: Moving the source caret follows the slide; Previous, Next and outline navigation move the caret
 - **Mermaid Support**: Render diagrams directly from code blocks
 - **Theme Support**: System, light and dark editor themes (slide themes stay independent)
 - **Presentation**: Fullscreen slide navigation with named controls, keyboard shortcuts and slide position
@@ -38,13 +40,16 @@ pnpm test
 src/
 ├── App.svelte           # Main app with layout & theme toggle
 ├── components/
-│   ├── Editor.svelte    # Markdown editor component
-│   └── Preview.svelte   # Slide preview (iframe)
+│   ├── Editor.svelte    # Markdown editor with caret reporting
+│   ├── Preview.svelte   # Active-slide preview, navigation and fullscreen
+│   └── SupportPanel.svelte # Marp-derived outline and presenter support
 ├── lib/
-│   └── marp.ts          # Marp rendering engine
+│   ├── marp.ts          # Marp rendering engine and rendered deck result
+│   ├── deck.ts          # Slide/heading source map from Marp tokens
+│   └── layout.ts        # Namespaced, validated layout preferences
 ├── main.ts              # Entry point
-└── styles.css           # Global styles
-scripts/                 # SBOM and load-measurement evidence scripts
+└── styles.css           # Design tokens and shared controls
+scripts/                 # SBOM, load measurement and screenshot capture
 
 index.html               # HTML template
 vite.config.ts           # Vite config
@@ -71,6 +76,7 @@ pnpm exec playwright install chromium
 pnpm test:browser     # Browser and axe tests against production build
 pnpm measure --check  # Production load requests/byte budgets (after pnpm build)
 pnpm sbom             # CycloneDX SBOM in artifacts/
+pnpm screenshots      # Re-capture the workspace design screenshots (after pnpm build)
 ```
 
 ### Writing Slides
@@ -96,6 +102,23 @@ graph LR
     A[Start] --> B[End]
 \`\`\`
 ```
+
+### Authoring workspace
+
+The desktop workspace has a resizable Markdown editor and active-slide preview.
+The preview follows the source caret; Previous/Next and the slide outline move
+the caret to the matching Marp source line. The outline is built from Marp's
+slide tokens (not a second Markdown splitter), including real subheadings and
+speaker notes written as non-directive HTML comments.
+
+At narrow widths the Edit, Preview and Support panes become an accessible tab
+set, keeping source and focus intact when switching. Outline/support state,
+theme and split width are saved on this device under the namespaced
+`marp-live:layout:v1` key; the deck itself is still an in-memory working copy.
+Help documents the keyboard model, and Advanced offers an editor-width range
+and layout reset. See [workspace design and accessibility](docs/workspace-design.md)
+for screenshots, deliberate differences from the reference editor and the
+manual checks that remain.
 
 ### Presenting
 
@@ -128,12 +151,15 @@ for the scope of the automated and manual checks.
 - Mermaid code fences are enhanced after Marp rendering and loaded only when a deck contains a diagram. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
 - Preview runs in an opaque-origin sandbox. Preview and HTML export use a content security policy that allows only the application's presentation script, inline styles, HTTPS image/font resources and data images. External images and fonts may still contact third-party servers.
 - The editor theme follows the system by default; changing it does not invert slide colors.
+- Layout preferences are stored separately from Markdown. Deck persistence, import/export and undo are Phase 2B (#4); do not treat this in-memory working copy as a saved draft.
 - This fork publishes only to [mgifford.github.io/marp-live/](https://mgifford.github.io/marp-live/). The separate upstream production hostname is not used.
-- The checks workflow validates a full (production and development) dependency audit, lint, Svelte and TypeScript types, unit tests, production build, Chromium browser/axe tests, an SBOM and load budgets. Manual assistive-technology testing is still needed.
+- The checks workflow validates a full (production and development) dependency audit, lint, Svelte and TypeScript types, unit tests, production build, Chromium browser/axe tests, an SBOM and load budgets. Manual assistive-technology testing is still needed; the [workspace design record](docs/workspace-design.md#manual-checks-still-outstanding) tracks its own gaps.
 
-## Dependency and load evidence
+## Design, dependency and load evidence
 
-See [dependency security](docs/dependency-security.md) for the before/after
+See [workspace design and accessibility](docs/workspace-design.md) for the
+Phase 2A screenshots, interaction changes and manual-check gaps. See
+[dependency security](docs/dependency-security.md) for the before/after
 audit, the tightly scoped overrides and their removal conditions, and the
 weekly/Dependabot follow-up. See [load budget](docs/load-budget.md) for the
 repeatable Playwright method, measured transfers and enforced budgets.
