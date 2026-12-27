@@ -175,8 +175,13 @@ test('presentation controls fit a narrow viewport and forced-colors mode', async
   await page.setViewportSize({ width: 320, height: 480 });
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Present slides' }).click();
+  const previous = page.getByRole('button', { name: 'Previous slide' });
   const next = page.getByRole('button', { name: 'Next slide' });
-  await next.focus();
+  // :focus-visible follows keyboard modality, not programmatic focus after a click.
+  await page.keyboard.press('Tab');
+  await expect(previous).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(next).toBeFocused();
   expect(await next.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(next).toBeInViewport();
