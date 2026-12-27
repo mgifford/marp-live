@@ -1,6 +1,6 @@
 <script lang="ts">
   import Editor from '$components/Editor.svelte';
-  import { writable } from 'svelte/store';
+  import { get, writable } from 'svelte/store';
   import type { Writable } from 'svelte/store';
   import type { ComponentType } from 'svelte';
   import './styles.css';
@@ -9,9 +9,20 @@
   import { onMount } from 'svelte';
   let PreviewComponent: ComponentType | null = null;
 
-  onMount(async () => {
-    const module = await import('$components/Preview.svelte');
-    PreviewComponent = module.default;
+  onMount(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const updateSystemTheme = (): void => {
+      systemTheme = media.matches ? 'dark' : 'light';
+    };
+    updateSystemTheme();
+    media.addEventListener('change', updateSystemTheme);
+    void import('$components/Preview.svelte').then(module => {
+      PreviewComponent = module.default;
+    }).catch(error => {
+      console.error('Preview failed to load:', error);
+      previewLoadFailed = true;
+    });
+    return () => media.removeEventListener('change', updateSystemTheme);
   });
 
   const defaultMarkdown = `---
@@ -72,7 +83,7 @@ ${'```'}
 
 # 🌙 **Dark Mode Support**
 
-Seamlessly switch themes for the perfect vibe.
+Switch the editor theme without changing the slide design.
 
 > "A well-designed presentation is the best way to share your vision."
 
@@ -83,7 +94,7 @@ Seamlessly switch themes for the perfect vibe.
 ${'```'}js
 // Render slides seamlessly
 async function renderMarp(markdown) {
-  const marp = new Marp({ html: true });
+  const marp = new Marp({ html: false });
   const { html, css } = marp.render(markdown);
   return { html, css };
 }
@@ -102,19 +113,18 @@ Your audience is waiting!
   // Store for reactive markdown content
   let markdown: Writable<string> = writable(defaultMarkdown);
 
-  let theme: 'light' | 'dark' = 'light';
-
-  function toggleTheme(): void {
-    theme = theme === 'light' ? 'dark' : 'light';
-  }
+  let themePreference: 'system' | 'light' | 'dark' = 'system';
+  let systemTheme: 'light' | 'dark' = 'light';
+  let theme: 'light' | 'dark';
+  let previewLoadFailed = false;
+  let exportError = '';
+  let isExporting = false;
+  $: theme = themePreference === 'system' ? systemTheme : themePreference;
 
   async function downloadHTML(): Promise<void> {
-    // Get current markdown content
-    let markdownContent = '';
-    markdown.subscribe((value) => {
-      markdownContent = value;
-    })();
-
+    const markdownContent = get(markdown);
+    isExporting = true;
+    exportError = '';
     try {
       const { renderMarp } = await import('$lib/marp');
       const html = await renderMarp(markdownContent, theme);
@@ -127,7 +137,9 @@ Your audience is waiting!
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Export failed:', error);
-      alert('Failed to export slides.');
+      exportError = 'Unable to export slides.';
+    } finally {
+      isExporting = false;
     }
   }
 </script>
@@ -136,23 +148,27 @@ Your audience is waiting!
   <header class="header">
     <h1>Marp Live</h1>
     <div class="controls">
-      <button on:click={toggleTheme} class="btn-theme">
-        Theme: {theme === 'light' ? '☀️' : '🌙'}
-      </button>
-      <button on:click={downloadHTML} class="btn-download">
-        📥 Export HTML
+      <label for="theme">Editor theme</label>
+      <select id="theme" bind:value={themePreference}>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      <button on:click={downloadHTML} class="btn-download" disabled={isExporting}>
+        {isExporting ? 'Exporting HTML…' : 'Export HTML'}
       </button>
     </div>
   </header>
 
-  <div class="main">
+  {#if exportError}<p role="alert">{exportError}</p>{/if}
+  <main class="main">
     <Editor {markdown} />
     {#if PreviewComponent}
       <svelte:component this={PreviewComponent} {markdown} {theme} />
     {:else}
-      <div class="preview-loading">Loading preview...</div>
+      <div class="preview-loading" role="status">{previewLoadFailed ? 'Unable to load preview.' : 'Loading preview…'}</div>
     {/if}
-  </div>
+  </main>
 </div>
 
 <style lang="css">
@@ -166,7 +182,8 @@ Your audience is waiting!
   .container {
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    min-height: 100vh;
+    min-height: 100dvh;
     background-color: #fff;
     color: #333;
   }
@@ -184,6 +201,8 @@ Your audience is waiting!
     background-color: #f5f5f5;
     border-bottom: 1px solid #ddd;
     flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: 0.75rem;
   }
 
   .container[data-theme='dark'] .header {
@@ -199,28 +218,24 @@ Your audience is waiting!
   .controls {
     display: flex;
     gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
   }
 
-  button {
+  button, select {
     padding: 0.5rem 1rem;
     font-size: 0.95rem;
-    border: 1px solid #ddd;
+    border: 1px solid var(--control-border);
     border-radius: 4px;
     cursor: pointer;
-    background-color: #fff;
-    color: #333;
-    transition: all 0.2s;
+    background-color: var(--control-background);
+    color: var(--control-text);
+    transition: background-color 0.2s;
   }
 
   button:hover {
     background-color: #f0f0f0;
     border-color: #999;
-  }
-
-  .container[data-theme='dark'] button {
-    background-color: #333;
-    color: #e0e0e0;
-    border-color: #555;
   }
 
   .container[data-theme='dark'] button:hover {
@@ -232,7 +247,7 @@ Your audience is waiting!
     display: flex;
     flex: 1;
     gap: 1px;
-    overflow: hidden;
+    min-height: 0;
   }
 
   .preview-loading {
@@ -240,10 +255,23 @@ Your audience is waiting!
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #999;
+    color: #666;
   }
 
   :global([data-theme='dark']) .preview-loading {
-    color: #666;
+    color: #aaa;
+  }
+
+  @media (min-width: 48.01rem) {
+    .container { height: 100vh; height: 100dvh; }
+  }
+
+  @media (max-width: 48rem) {
+    .main { flex-direction: column; }
+    .header { padding: 0.75rem; }
+  }
+
+  @media (forced-colors: active) {
+    .header { border-bottom-color: CanvasText; }
   }
 </style>

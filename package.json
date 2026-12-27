@@ -8,9 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src --ext .ts,.svelte",
-    "type-check": "tsc --noEmit",
+    "type-check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit",
     "test": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "test:browser": "playwright test"
   },
   "keywords": [
     "marp",
@@ -23,10 +24,12 @@
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
   "dependencies": {
-    "@marp-team/marp-core": "^3.7.0",
-    "mermaid": "^10.9.0"
+    "@marp-team/marp-core": "^4.4.0",
+    "mermaid": "^10.9.8"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^3.0.3",
     "@typescript-eslint/eslint-plugin": "^6.17.0",
     "@typescript-eslint/parser": "^6.17.0",
@@ -35,6 +38,7 @@
     "eslint-plugin-svelte": "^2.35.1",
     "jsdom": "^23.0.0",
     "svelte": "^4.2.8",
+    "svelte-check": "3.8.6",
     "typescript": "^5.3.3",
     "util": "^0.12.5",
     "vite": "^5.0.8",

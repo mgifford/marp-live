@@ -41,3 +41,51 @@ describe('renderMarp', () => {
     expect(html).toContain('<!DOCTYPE html>');
   });
 });
+
+describe('rendering safety and portability', () => {
+  function parse(html: string): Document {
+    return new DOMParser().parseFromString(html, 'text/html');
+  }
+
+  it('does not execute or preserve raw author-provided HTML', async () => {
+    const doc = parse(await renderMarp('# Slide\n\n<script>alert(1)</script>\n\n<img src=x onerror="alert(1)">'));
+    expect(doc.querySelectorAll('script')).toHaveLength(1);
+    expect(doc.querySelector('[onerror]')).toBeNull();
+    expect(doc.querySelector('section')?.textContent).toContain('<script>');
+  });
+
+  it('keeps CSS within a style element and uses a nonce for the presentation script', async () => {
+    const doc = parse(await renderMarp('---\nmarp: true\nstyle: |\n  section { color: red; }\n  h1::after { content: "</style><script>alert(1)</script>"; }\n---\n# Title'));
+    expect(doc.querySelectorAll('script')).toHaveLength(1);
+    const nonce = doc.querySelector('script')?.getAttribute('nonce');
+    expect(nonce).toMatch(/^[a-f0-9]{32}$/);
+    const policy = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content');
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("'nonce-" + nonce + "'");
+    expect(doc.querySelector('style')?.textContent).toContain('color: red');
+  });
+
+  it('keeps authored slide markup and colors independent of the editor theme', async () => {
+    const markdown = '---\nmarp: true\ntheme: gaia\nbackgroundColor: "#234567"\n---\n# Title';
+    const light = parse(await renderMarp(markdown, 'light'));
+    const dark = parse(await renderMarp(markdown, 'dark'));
+    expect(light.querySelector('.marpit')?.outerHTML).toEqual(dark.querySelector('.marpit')?.outerHTML);
+    expect(dark.querySelector('style')?.textContent).not.toContain('filter: invert(1)');
+  });
+
+  it('preserves Marp directives, pagination, links, and image alternatives', async () => {
+    const doc = parse(await renderMarp('---\nmarp: true\npaginate: true\n---\n# First\n\n![A diagram](https://example.com/image.png)\n\n---\n\n<!-- _class: invert -->\n\n# Second\n\n[Marp](https://marp.app/)'));
+    const sections = doc.querySelectorAll('.marpit section');
+    expect(sections).toHaveLength(2);
+    expect(sections[0].querySelector('img')?.getAttribute('alt')).toBe('A diagram');
+    expect(sections[1].classList.contains('invert')).toBe(true);
+    expect(sections[1].querySelector('a')?.getAttribute('href')).toBe('https://marp.app/');
+  });
+});
+
+it('renders inline math with the upgraded Marp renderer', async () => {
+  const html = await renderMarp('# Math\n\nEuler: $e^{i\\pi}+1=0$');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  expect(doc.querySelector('section')?.textContent).toContain('Euler');
+  expect(doc.querySelector('section')?.innerHTML).toContain('class="MathJax"');
+});

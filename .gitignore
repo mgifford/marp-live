@@ -27,3 +27,7 @@ coverage/
 
 # Svelte
 .svelte-kit/
+
+# Browser tests
+playwright-report/
+test-results/

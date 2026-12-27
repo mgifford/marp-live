@@ -4,7 +4,6 @@
  */
 
 type MarpCore = typeof import('@marp-team/marp-core').default;
-type MermaidModule = typeof import('mermaid');
 
 let marpClass: MarpCore | null = null;
 
@@ -20,67 +19,51 @@ async function getMarpClass(): Promise<MarpCore> {
   }
 }
 
-async function processMermaidBlocks(markdown: string): Promise<string> {
-    if (!markdown.includes('```mermaid')) {
-      return markdown;
+/**
+ * Enhance only actual Mermaid code fences after Marp has parsed Markdown.
+ * The generated SVG is loaded as an image, not as executable inline markup.
+ */
+async function renderMermaidDiagrams(fragment: DocumentFragment): Promise<void> {
+  const blocks = fragment.querySelectorAll('pre > code.language-mermaid');
+  if (!blocks.length) return;
+
+  try {
+    const { default: mermaid } = await import('mermaid');
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'default',
+      flowchart: { htmlLabels: false },
+    });
+    for (const block of blocks) {
+      const code = block.textContent ?? '';
+      try {
+        const id = 'mermaid-' + Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
+        const { svg } = await mermaid.render(id, code);
+        const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        if (parsed.documentElement.localName !== 'svg') continue;
+        const title = parsed.querySelector('title')?.textContent?.trim();
+        const description = parsed.querySelector('desc')?.textContent?.trim();
+        const image = document.createElement('img');
+        image.className = 'mermaid-diagram';
+        image.alt = [title, description].filter(Boolean).join('. ') || 'Mermaid diagram: ' + code.trim();
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        block.parentElement?.replaceWith(image);
+      } catch (error) {
+        // Preserve the editable source as a code block if a diagram cannot render.
+        console.warn('Mermaid rendering error:', error);
+      }
     }
-
-    try {
-        const mermaid = (await import('mermaid')) as MermaidModule;
-
-        await mermaid.default.initialize({
-            startOnLoad: false,
-            theme: 'default',
-            securityLevel: 'loose',
-        });
-
-        const mermaidBlockRegex = /```mermaid\n([\s\S]*?)```/g;
-        let processed = markdown;
-
-        const matches = Array.from(markdown.matchAll(mermaidBlockRegex));
-
-        for (const match of matches) {
-            const mermaidCode = match[1];
-            try {
-                // Remove decimal point from Math.random() as it causes invalid selector error in mermaid
-                const randomId = Math.random().toString(36).substring(2, 10);
-                const { svg } = await mermaid.default.render(`mermaid-${Date.now()}-${randomId}`, mermaidCode);
-                processed = processed.replace(match[0], `<div class="mermaid-diagram">${svg}</div>`);
-            } catch (error) {
-                console.warn('Mermaid rendering error:', error);
-            }
-        }
-        return processed;
-    } catch (error) {
-        console.warn('Failed to process mermaid blocks:', error);
-        return markdown;
-    }
+  } catch (error) {
+    console.warn('Failed to load Mermaid:', error);
+  }
 }
 
-/**
- * Extract custom styles from Marp's data-style attributes
- * Marp stores frontmatter styles in data-style but doesn't inject them when script: false
- */
-function extractCustomStyles(htmlContent: string): string {
-    // Match data-style attribute - handle multiline content
-    const styleRegex = /data-style="([\s\S]*?)"/g;
-    const styles: Set<string> = new Set(); // Use Set to dedupe
-    let match;
-    
-    while ((match = styleRegex.exec(htmlContent)) !== null) {
-        const style = match[1].trim();
-        if (style) {
-            styles.add(style);
-        }
-    }
-    
-    if (styles.size === 0) {
-        return '';
-    }
-    
-    // Get unique styles (first one only since they're all the same per slide deck)
-    const uniqueStyles = Array.from(styles)[0];
-    
+/** Extract Marp's already-parsed frontmatter CSS without treating it as HTML. */
+function extractCustomStyles(fragment: DocumentFragment): string {
+    const uniqueStyles = fragment.querySelector('section[data-style]')?.getAttribute('data-style')?.trim() ?? '';
+    if (!uniqueStyles) return '';
+
     // Scope selectors to match Marp's specificity: div.marpit>svg>foreignObject>section
     const scopedStyles = uniqueStyles.replace(
         /([^{}@][^{}]*)\{([^{}]*)\}/g,
@@ -110,36 +93,26 @@ function extractCustomStyles(htmlContent: string): string {
 function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'light' | 'dark'): string {
     const bgColor = theme === 'dark' ? '#1e1e1e' : '#e0e0e0';
     const textColor = theme === 'dark' ? '#e0e0e0' : '#333';
-    const customStyles = extractCustomStyles(htmlContent);
+    // Author CSS must stay in the style element even if it contains HTML-like text.
+    const safeCss = cssContent.replace(/<\/style/gi, match => '\\3c ' + match.slice(1));
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src https: data: blob:; font-src https: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Marp Slides</title>
   <style>
-    ${cssContent}
-    ${customStyles}
+    ${safeCss}
     /* Basic styles for preview */
     body { background-color: ${bgColor}; color: ${textColor}; margin: 0; padding: 2rem; }
-    .mermaid-diagram { text-align: center; }
+    .mermaid-diagram { display: block; max-width: 100%; max-height: 100%; margin-inline: auto; }
     
 /* Enhance the visual of slides in the preview window */
     .marpit { display: flex; flex-direction: column; align-items: center; gap: 2rem; }
-    .marpit > svg { box-shadow: 0 10px 30px rgba(0,0,0,0.2); border-radius: 8px; width: 100%; max-width: 1000px; height: auto; background-color: ${theme === 'dark' ? '#000' : '#fff'}; }
-
-    ${theme === 'dark' ? `
-      div.marpit > svg > foreignObject > section { 
-        filter: invert(1) hue-rotate(180deg) !important;
-      }
-      div.marpit > svg > foreignObject > section img,
-      div.marpit > svg > foreignObject > section video,
-      div.marpit > svg > foreignObject > section .mermaid-diagram,
-      div.marpit > svg > foreignObject > section svg {
-        filter: invert(1) hue-rotate(180deg) !important;
-      }
-    ` : ''}
+    .marpit > svg { box-shadow: 0 10px 30px rgba(0,0,0,0.2); border-radius: 8px; width: 100%; max-width: 1000px; height: auto; background-color: #fff; }
 
     /* Presentation mode */
     body.presentation-mode { padding: 0; background-color: #000; overflow: hidden; }
@@ -150,13 +123,8 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
 </head>
 <body>
   ${htmlContent}
-  <script>
+  <script nonce="${nonce}">
     (function() {
-      // Theme synchronization
-      if ('${theme}' === 'dark') {
-        document.querySelectorAll('section').forEach(s => s.classList.add('invert'));
-      }
-
       let currentSlideIndex = 0;
       let svgs = [];
       let isPresentation = false;
@@ -172,10 +140,10 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
       }
 
       window.addEventListener('message', (e) => {
+        if (window.parent === window || e.source !== window.parent) return;
         if (e.data && e.data.type === 'enter-fullscreen') {
-          isPresentation = true;
-          document.body.classList.add('presentation-mode');
           svgs = document.querySelectorAll('.marpit > svg');
+          if (!svgs.length || isPresentation) return;
           
           let minDistance = Infinity;
           svgs.forEach((svg, index) => {
@@ -186,6 +154,8 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
               currentSlideIndex = index;
             }
           });
+          isPresentation = true;
+          document.body.classList.add('presentation-mode');
           updateSlides();
         } else if (e.data && e.data.type === 'exit-fullscreen') {
           isPresentation = false;
@@ -198,8 +168,9 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
       });
 
       document.addEventListener('keydown', (e) => {
-        if (!isPresentation) return;
-        
+        if (!isPresentation || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]') && e.key !== 'Escape') return;
+
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') {
           e.preventDefault();
           currentSlideIndex = Math.min(currentSlideIndex + 1, svgs.length - 1);
@@ -223,7 +194,8 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
       });
       
       document.addEventListener('click', (e) => {
-         if (!isPresentation) return;
+         if (!isPresentation || e.defaultPrevented || window.getSelection()?.toString()) return;
+         if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]')) return;
          if (e.clientX < window.innerWidth * 0.2) {
              currentSlideIndex = Math.max(currentSlideIndex - 1, 0);
          } else {
@@ -245,33 +217,22 @@ export function renderMarp(
   theme: 'light' | 'dark' = 'light'
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (typeof requestIdleCallback === 'undefined') {
-        // Fallback for environments that don't support requestIdleCallback (like tests)
-        (async () => {
-            try {
-                const processedMarkdown = await processMermaidBlocks(markdown);
-                const Marp = await getMarpClass();
-                const marp = new Marp({ html: true, script: false });
-                const result = marp.render(processedMarkdown);
-                resolve(wrapInHtmlDocument(result.html, result.css, theme));
-            } catch (e) {
-                reject(e);
-            }
-        })();
-        return;
-    }
-
-    requestIdleCallback(async () => {
+    const render = async (): Promise<void> => {
       try {
-        const processedMarkdown = await processMermaidBlocks(markdown);
         const Marp = await getMarpClass();
-        const marp = new Marp({ html: true, script: false });
-        const result = marp.render(processedMarkdown);
-        resolve(wrapInHtmlDocument(result.html, result.css, theme));
+        const marp = new Marp({ html: false, script: false });
+        const result = marp.render(markdown);
+        const template = document.createElement('template');
+        template.innerHTML = result.html;
+        const customStyles = extractCustomStyles(template.content);
+        await renderMermaidDiagrams(template.content);
+        resolve(wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme));
       } catch (error) {
-        console.error('Error during idle rendering:', error);
         reject(error);
       }
-    }, { timeout: 1000 }); // Timeout of 1 second
+    };
+
+    if (typeof requestIdleCallback === 'undefined') void render();
+    else requestIdleCallback(() => void render(), { timeout: 1000 });
   });
 }
