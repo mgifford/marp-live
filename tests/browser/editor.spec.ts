@@ -97,3 +97,88 @@ test('presentation responds to parent messages and maintains keyboard navigation
   await expect(frame.locator('body')).not.toHaveClass('presentation-mode');
   await expect(page.getByRole('button', { name: 'Present fullscreen' })).toBeFocused();
 });
+
+test('fullscreen provides named controls, slide status and explicit exit', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('# First\n\n---\n\n# Second\n\n---\n\n# Third');
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(frame.locator('section h1').last()).toHaveText('Third');
+  const present = page.getByRole('button', { name: 'Present fullscreen' });
+  await expect(present).toBeEnabled();
+  await present.click();
+  const previous = frame.getByRole('button', { name: 'Previous slide' });
+  const next = frame.getByRole('button', { name: 'Next slide' });
+  const position = frame.getByRole('status');
+  await expect(position).toHaveText('Slide 1 of 3');
+  await expect(previous).toHaveAttribute('aria-disabled', 'true');
+  await previous.click({ force: true });
+  await expect(position).toHaveText('Slide 1 of 3');
+  await next.focus();
+  await page.keyboard.press('Space');
+  await expect(position).toHaveText('Slide 2 of 3');
+  await expect(next).toBeFocused();
+  // Focused native buttons retain their keyboard behavior.
+  await page.keyboard.press('Space');
+  await expect(position).toHaveText('Slide 3 of 3');
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+  await expect(next).toBeFocused();
+  await previous.click();
+  await expect(position).toHaveText('Slide 2 of 3');
+  await frame.getByRole('button', { name: 'Exit presentation' }).click();
+  await expect(frame.locator('body')).not.toHaveClass('presentation-mode');
+  await expect(present).toBeFocused();
+});
+
+test('theme changes do not replace the rendered slide document', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('# First\n\n---\n\n# Second');
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  const section = frame.locator('section').first();
+  await expect(section.locator('h1')).toHaveText('First');
+  await expect(page.getByRole('button', { name: 'Present fullscreen' })).toBeEnabled();
+  await section.evaluate(el => el.setAttribute('data-test-retained', 'yes'));
+  await page.getByLabel('Editor theme').selectOption('dark');
+  await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(30, 30, 30)');
+  await expect(section).toHaveAttribute('data-test-retained', 'yes');
+  await page.getByLabel('Editor theme').selectOption('light');
+  await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(224, 224, 224)');
+  await expect(section).toHaveAttribute('data-test-retained', 'yes');
+});
+
+test('standalone HTML can present and exit without the editor', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('# First\n\n---\n\n# Second');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export HTML' }).click();
+  const exported = await download;
+  const html = await readFile(await exported.path(), 'utf8');
+  // Load the exported file as a top-level document without a service or editor.
+  await page.goto('about:blank');
+  await page.setContent(html);
+  const start = page.getByRole('button', { name: 'Present slides' });
+  await expect(start).toBeVisible();
+  await start.click();
+  await expect(page.getByRole('status')).toHaveText('Slide 1 of 2');
+  await page.getByRole('button', { name: 'Next slide' }).click();
+  await expect(page.getByRole('status')).toHaveText('Slide 2 of 2');
+  await expect(page.locator('.marpit > svg.active h1')).toHaveText('Second');
+  await page.getByRole('button', { name: 'Exit presentation' }).click();
+  await expect(start).toBeFocused();
+  await expect(page.locator('section h1')).toHaveCount(2);
+  await expect(page.getByRole('navigation', { name: 'Presentation controls' })).toBeHidden();
+});
+
+test('presentation controls fit a narrow viewport and forced-colors mode', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('# First\n\n---\n\n# Second');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export HTML' }).click();
+  const html = await readFile(await (await download).path(), 'utf8');
+  await page.goto('about:blank');
+  await page.setContent(html);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Present slides' }).click();
+  const next = page.getByRole('button', { name: 'Next slide' });
+  await next.focus();
+  expect(await next.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(next).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Exit presentation' })).toBeInViewport();
+});

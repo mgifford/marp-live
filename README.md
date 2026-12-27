@@ -8,7 +8,8 @@ A lightweight MVP for creating presentations with Markdown, built with Svelte, V
 - **Real-time Preview**: See slide changes instantly in an iframe
 - **Mermaid Support**: Render diagrams directly from code blocks
 - **Theme Support**: System, light and dark editor themes (slide themes stay independent)
-- **Export**: Download presentations as HTML
+- **Presentation**: Fullscreen slide navigation with named controls, keyboard shortcuts and slide position
+- **Export**: Download standalone HTML with the same presentation controls
 - **Responsive**: Adapts to different screen sizes
 
 ## Quick Start
@@ -88,6 +89,20 @@ graph LR
     A[Start] --> B[End]
 \`\`\`
 ```
+
+### Presenting
+
+Select **Present fullscreen** in the editor, or **Present slides** in the exported
+HTML. The latter works without the editor and does not require the Fullscreen API.
+The presentation controls sit below the slide canvas. Previous and Next are
+available without relying on pointer gestures, and the slide position is announced
+through a status region. Arrow keys, Space, Page Up/Down, Home and End work when
+focus is on the slide canvas; focused links and buttons retain their normal
+keyboard behavior. Escape or Exit presentation returns to the preview or exported
+document. The editor theme changes the preview surround without reloading slides.
+
+See [presentation accessibility testing](docs/presentation-accessibility.md)
+for the scope of the automated and manual checks.
 
 ## Tech Stack
 

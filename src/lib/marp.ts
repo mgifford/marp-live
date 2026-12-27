@@ -107,101 +107,167 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
   <style>
     ${safeCss}
     /* Basic styles for preview */
-    body { background-color: ${bgColor}; color: ${textColor}; margin: 0; padding: 2rem; }
+    body { background-color: var(--preview-background, ${bgColor}); color: var(--preview-text, ${textColor}); margin: 0; padding: 2rem; }
     .mermaid-diagram { display: block; max-width: 100%; max-height: 100%; margin-inline: auto; }
     
 /* Enhance the visual of slides in the preview window */
     .marpit { display: flex; flex-direction: column; align-items: center; gap: 2rem; }
     .marpit > svg { box-shadow: 0 10px 30px rgba(0,0,0,0.2); border-radius: 8px; width: 100%; max-width: 1000px; height: auto; background-color: #fff; }
 
-    /* Presentation mode */
-    body.presentation-mode { padding: 0; background-color: #000; overflow: hidden; }
-    body.presentation-mode .marpit { display: block; height: 100vh; width: 100vw; gap: 0; }
-    body.presentation-mode .marpit > svg { display: none; width: 100vw; height: 100vh; max-width: none; border-radius: 0; box-shadow: none; object-fit: contain; }
+    /* Keep presentation controls outside the fixed-aspect slide canvas. */
+    #deck-start, #deck-controls button {
+      font: inherit; min-height: 2.75rem; padding: 0.4rem 0.75rem;
+      background: ButtonFace; color: ButtonText; border: 1px solid ButtonText;
+      border-radius: 0.25rem; cursor: pointer;
+    }
+    #deck-start { margin-bottom: 1rem; }
+    #deck-start, #deck-controls { color-scheme: ${theme}; }
+    #deck-controls button[aria-disabled="true"] { color: GrayText; cursor: default; }
+    #deck-start:focus-visible, #deck-controls button:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    #deck-controls { background: Canvas; color: CanvasText; padding: 0.5rem; border-top: 1px solid CanvasText; }
+    #deck-controls:not([hidden]) { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.75rem; }
+    #deck-position { min-width: 6rem; text-align: center; }
+    #deck-content:focus-visible { outline: 3px solid Highlight; outline-offset: -3px; }
+
+    body.presentation-mode { display: flex; flex-direction: column; height: 100vh; padding: 0; background-color: #000; overflow: auto; }
+    body.presentation-mode #deck-content { flex: 1; min-height: 0; }
+    body.presentation-mode .marpit { display: block; height: 100%; width: 100%; gap: 0; }
+    body.presentation-mode .marpit > svg { display: none; width: 100%; height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
     body.presentation-mode .marpit > svg.active { display: block; }
+    @media (forced-colors: active) {
+      #deck-controls { border-color: CanvasText; }
+    }
   </style>
 </head>
 <body>
-  ${htmlContent}
+  <button id="deck-start" type="button" hidden>Present slides</button>
+  <main id="deck-content" aria-label="Slides" tabindex="-1">
+    ${htmlContent}
+  </main>
+  <nav id="deck-controls" aria-label="Presentation controls" hidden>
+    <button id="deck-previous" type="button">Previous slide</button>
+    <span id="deck-position" role="status" aria-atomic="true"></span>
+    <button id="deck-next" type="button">Next slide</button>
+    <button id="deck-exit" type="button">Exit presentation</button>
+  </nav>
   <script nonce="${nonce}">
     (function() {
+      const isEmbedded = window.parent !== window;
+      const svgs = Array.from(document.querySelectorAll('.marpit > svg'));
+      const deck = document.getElementById('deck-content');
+      const start = document.getElementById('deck-start');
+      const controls = document.getElementById('deck-controls');
+      const previous = document.getElementById('deck-previous');
+      const next = document.getElementById('deck-next');
+      const position = document.getElementById('deck-position');
+      const exit = document.getElementById('deck-exit');
       let currentSlideIndex = 0;
-      let svgs = [];
       let isPresentation = false;
+
+      start.hidden = isEmbedded || !svgs.length;
 
       function updateSlides() {
         svgs.forEach((svg, index) => {
-          if (index === currentSlideIndex) {
-            svg.classList.add('active');
-          } else {
-            svg.classList.remove('active');
-          }
+          svg.classList.toggle('active', index === currentSlideIndex);
         });
+        previous.setAttribute('aria-disabled', String(currentSlideIndex === 0));
+        next.setAttribute('aria-disabled', String(currentSlideIndex === svgs.length - 1));
+        position.textContent = 'Slide ' + (currentSlideIndex + 1) + ' of ' + svgs.length;
       }
 
+      function goTo(index) {
+        const target = Math.max(0, Math.min(index, svgs.length - 1));
+        if (target === currentSlideIndex) return;
+        // A slide link must not retain focus when its slide is hidden.
+        if (svgs[currentSlideIndex].contains(document.activeElement)) deck.focus();
+        currentSlideIndex = target;
+        updateSlides();
+      }
+
+      function enterPresentation() {
+        if (!svgs.length || isPresentation) return;
+        let minDistance = Infinity;
+        svgs.forEach((svg, index) => {
+          const distance = Math.abs(svg.getBoundingClientRect().top);
+          if (distance < minDistance) {
+            minDistance = distance;
+            currentSlideIndex = index;
+          }
+        });
+        isPresentation = true;
+        start.hidden = true;
+        controls.hidden = false;
+        document.body.classList.add('presentation-mode');
+        updateSlides();
+        deck.focus({ preventScroll: true });
+      }
+
+      function leavePresentation() {
+        if (!isPresentation) return;
+        isPresentation = false;
+        document.body.classList.remove('presentation-mode');
+        svgs.forEach(svg => svg.classList.remove('active'));
+        start.hidden = isEmbedded;
+        controls.hidden = true;
+        if (isEmbedded) svgs[currentSlideIndex]?.scrollIntoView({ behavior: 'auto', block: 'center' });
+        else start.focus();
+      }
+
+      function requestExit() {
+        if (isEmbedded) window.parent.postMessage({ type: 'exit-fullscreen-request' }, '*');
+        else leavePresentation();
+      }
+
+      start.addEventListener('click', enterPresentation);
+      previous.addEventListener('click', () => goTo(currentSlideIndex - 1));
+      next.addEventListener('click', () => goTo(currentSlideIndex + 1));
+      exit.addEventListener('click', requestExit);
+
       window.addEventListener('message', (e) => {
-        if (window.parent === window || e.source !== window.parent) return;
-        if (e.data && e.data.type === 'enter-fullscreen') {
-          svgs = document.querySelectorAll('.marpit > svg');
-          if (!svgs.length || isPresentation) return;
-          
-          let minDistance = Infinity;
-          svgs.forEach((svg, index) => {
-            const rect = svg.getBoundingClientRect();
-            const distance = Math.abs(rect.top);
-            if (distance < minDistance) {
-              minDistance = distance;
-              currentSlideIndex = index;
-            }
-          });
-          isPresentation = true;
-          document.body.classList.add('presentation-mode');
-          updateSlides();
-        } else if (e.data && e.data.type === 'exit-fullscreen') {
-          isPresentation = false;
-          document.body.classList.remove('presentation-mode');
-          svgs.forEach(svg => svg.classList.remove('active'));
-          if (svgs[currentSlideIndex]) {
-             svgs[currentSlideIndex].scrollIntoView({ behavior: 'auto', block: 'center' });
+        if (!isEmbedded || e.source !== window.parent) return;
+        if (e.data?.type === 'enter-fullscreen') enterPresentation();
+        else if (e.data?.type === 'exit-fullscreen') leavePresentation();
+        else if (e.data?.type === 'preview-theme') {
+          if (e.data.theme === 'dark') {
+            document.body.style.setProperty('--preview-background', '#1e1e1e');
+            document.body.style.setProperty('--preview-text', '#e0e0e0');
+            controls.style.colorScheme = 'dark';
+          } else if (e.data.theme === 'light') {
+            document.body.style.setProperty('--preview-background', '#e0e0e0');
+            document.body.style.setProperty('--preview-text', '#333');
+            controls.style.colorScheme = 'light';
           }
         }
       });
 
       document.addEventListener('keydown', (e) => {
         if (!isPresentation || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-        if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]') && e.key !== 'Escape') return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          requestExit();
+          return;
+        }
+        if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]')) return;
 
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') {
+        if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) {
           e.preventDefault();
-          currentSlideIndex = Math.min(currentSlideIndex + 1, svgs.length - 1);
-          updateSlides();
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+          goTo(currentSlideIndex + 1);
+        } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) {
           e.preventDefault();
-          currentSlideIndex = Math.max(currentSlideIndex - 1, 0);
-          updateSlides();
+          goTo(currentSlideIndex - 1);
         } else if (e.key === 'Home') {
           e.preventDefault();
-          currentSlideIndex = 0;
-          updateSlides();
+          goTo(0);
         } else if (e.key === 'End') {
           e.preventDefault();
-          currentSlideIndex = svgs.length - 1;
-          updateSlides();
-        } else if (e.key === 'Escape') {
-          // Tell parent to exit fullscreen just in case
-          window.parent.postMessage({ type: 'exit-fullscreen-request' }, '*');
+          goTo(svgs.length - 1);
         }
       });
-      
-      document.addEventListener('click', (e) => {
-         if (!isPresentation || e.defaultPrevented || window.getSelection()?.toString()) return;
-         if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]')) return;
-         if (e.clientX < window.innerWidth * 0.2) {
-             currentSlideIndex = Math.max(currentSlideIndex - 1, 0);
-         } else {
-             currentSlideIndex = Math.min(currentSlideIndex + 1, svgs.length - 1);
-         }
-         updateSlides();
+
+      deck.addEventListener('click', (e) => {
+        if (!isPresentation || e.defaultPrevented || window.getSelection()?.toString()) return;
+        if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, [contenteditable]')) return;
+        goTo(currentSlideIndex + (e.clientX < window.innerWidth * 0.2 ? -1 : 1));
       });
     })();
   </script>
