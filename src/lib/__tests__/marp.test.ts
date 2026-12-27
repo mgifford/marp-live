@@ -89,3 +89,16 @@ it('renders inline math with the upgraded Marp renderer', async () => {
   expect(doc.querySelector('section')?.textContent).toContain('Euler');
   expect(doc.querySelector('section')?.innerHTML).toContain('class="MathJax"');
 });
+
+it('includes presentation controls outside Marp slide markup', async () => {
+  const html = await renderMarp('# One\n\n---\n\n# Two');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  expect(doc.querySelectorAll('#deck-content .marpit > svg')).toHaveLength(2);
+  const controls = doc.querySelector('#deck-controls');
+  expect(controls?.getAttribute('aria-label')).toBe('Presentation controls');
+  expect(controls?.hasAttribute('hidden')).toBe(true);
+  expect(controls?.querySelectorAll('button')).toHaveLength(3);
+  expect(controls?.querySelector('[role="status"]')).not.toBeNull();
+  expect(doc.querySelector('#deck-start')?.hasAttribute('hidden')).toBe(true);
+  expect(doc.querySelector('.marpit #deck-controls')).toBeNull();
+});

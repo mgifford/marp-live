@@ -11,6 +11,7 @@
   let updateTimeout: ReturnType<typeof setTimeout>;
   let renderVersion = 0;
   let isLoading = true;
+  let isFrameReady = false;
   let wasFullscreen = false;
   let errorMessage = '';
 
@@ -19,6 +20,7 @@
       const { renderMarp } = await import('$lib/marp');
       const html = await renderMarp(content, renderTheme);
       if (version !== renderVersion) return;
+      isFrameReady = false;
       iframeContent = html;
     } catch (error) {
       if (version !== renderVersion) return;
@@ -29,18 +31,19 @@
     }
   }
 
-  function scheduleUpdate(content: string, renderTheme: 'light' | 'dark'): void {
+  function scheduleUpdate(content: string): void {
     clearTimeout(updateTimeout);
     const version = ++renderVersion;
     isLoading = true;
     errorMessage = '';
     updateTimeout = setTimeout(() => {
-      void updatePreview(content, renderTheme, version);
+      void updatePreview(content, theme, version);
     }, 300);
   }
 
   async function enterFullscreen(): Promise<void> {
     try {
+      errorMessage = '';
       await iframeElement.requestFullscreen();
     } catch (error) {
       console.warn('Fullscreen unavailable:', error);
@@ -50,11 +53,22 @@
 
   function synchronizeFullscreen(): void {
     const isFullscreen = document.fullscreenElement === iframeElement;
+    if (isFullscreen && !wasFullscreen) iframeElement.focus();
     // The sandboxed srcdoc frame has an opaque origin, so '*' is required here.
     iframeElement.contentWindow?.postMessage({ type: isFullscreen ? 'enter-fullscreen' : 'exit-fullscreen' }, '*');
-    if (isFullscreen) iframeElement.focus();
     if (wasFullscreen && !isFullscreen) presentButton.focus();
     wasFullscreen = isFullscreen;
+  }
+
+  function synchronizeTheme(currentTheme: 'light' | 'dark'): void {
+    iframeElement?.contentWindow?.postMessage({ type: 'preview-theme', theme: currentTheme }, '*');
+  }
+
+  function handleFrameLoad(): void {
+    if (!iframeContent) return;
+    isFrameReady = true;
+    synchronizeTheme(theme);
+    synchronizeFullscreen();
   }
 
   function handleMessage(event: MessageEvent): void {
@@ -75,13 +89,14 @@
     };
   });
 
-  $: scheduleUpdate($markdown, theme);
+  $: scheduleUpdate($markdown);
+  $: synchronizeTheme(theme);
 </script>
 
 <section class="preview-panel" aria-labelledby="preview-title">
   <div class="preview-header">
     <h2 id="preview-title" class="label">Preview <span aria-hidden="true">{isLoading ? '(updating...)' : ''}</span></h2>
-    <button class="btn-present" bind:this={presentButton} on:click={enterFullscreen} disabled={!iframeContent || isLoading}>
+    <button class="btn-present" bind:this={presentButton} on:click={enterFullscreen} disabled={!isFrameReady || isLoading}>
       Present fullscreen
     </button>
   </div>
@@ -91,7 +106,7 @@
   <iframe
     bind:this={iframeElement}
     srcdoc={iframeContent}
-    on:load={synchronizeFullscreen}
+    on:load={handleFrameLoad}
     title="Slide preview"
     class="preview-iframe"
     sandbox="allow-scripts"
@@ -116,6 +131,8 @@
   .preview-header {
     display: flex;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     align-items: center;
     padding: 0.5rem 0.75rem;
     background-color: #f9f9f9;
@@ -139,6 +156,7 @@
 
   .btn-present {
     padding: 0.5rem 0.75rem;
+    min-height: 2.75rem;
     font: inherit;
     background-color: var(--control-background);
     color: var(--control-text);
