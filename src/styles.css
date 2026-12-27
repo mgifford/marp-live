@@ -127,6 +127,17 @@ iframe:focus-visible {
   font-size: 0.85rem;
 }
 
+.button--danger {
+  border-color: var(--danger-text);
+  background-color: var(--danger-text);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.button--danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
 .button:disabled,
 .button--primary:disabled {
   border-color: var(--border);

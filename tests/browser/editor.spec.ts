@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 
+async function exportFromFileMenu(page: Page, label: string): Promise<void> {
+  await page.locator('details.file-menu summary').click();
+  await page.getByRole('button', { name: label, exact: true }).click();
+}
+
 async function fillMarkdown(page: Page, markdown: string): Promise<void> {
   const editor = page.getByRole('textbox', { name: 'Markdown source' });
   await editor.fill(markdown);
@@ -53,7 +58,7 @@ test('editor has names, keyboard focus and no detected axe violations', async ({
   const editor = page.getByRole('textbox', { name: 'Markdown source' });
   await expect(editor).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Editor theme' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export HTML' })).toBeVisible();
+  await expect(page.locator('details.file-menu summary')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Present fullscreen' })).toBeEnabled();
 
   // Authored slide content is tested separately; this audit covers the authoring interface.
@@ -101,7 +106,7 @@ test('renders Marp and Mermaid without author scripts; exports HTML', async ({ p
   expect(await section.evaluate(el => getComputedStyle(el).color)).toBe(slideColor);
 
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export HTML' }).click();
+  await exportFromFileMenu(page, 'Export HTML (.html)');
   const file = await download;
   expect(file.suggestedFilename()).toBe('slides.html');
   const html = await readFile(await file.path(), 'utf8');
@@ -188,7 +193,7 @@ test('theme changes do not replace the rendered slide document', async ({ page }
 test('standalone HTML can present and exit without the editor', async ({ page }) => {
   await fillMarkdown(page, '# First\n\n---\n\n# Second');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export HTML' }).click();
+  await exportFromFileMenu(page, 'Export HTML (.html)');
   const exported = await download;
   const html = await readFile(await exported.path(), 'utf8');
   // Load the exported file as a top-level document without a service or editor.
@@ -210,7 +215,7 @@ test('standalone HTML can present and exit without the editor', async ({ page })
 test('presentation controls fit a narrow viewport and forced-colors mode', async ({ page }) => {
   await fillMarkdown(page, '# First\n\n---\n\n# Second');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export HTML' }).click();
+  await exportFromFileMenu(page, 'Export HTML (.html)');
   const html = await readFile(await (await download).path(), 'utf8');
   await page.goto('about:blank');
   await page.setContent(html);
