@@ -162,6 +162,14 @@ completed `verify` (2m4s), `deploy` (21s) and `production-verify` (40s) for
 and production `revision.json` reported that exact main revision. The
 earlier pre-fix failure was real: `revision.json` returned HTTP 404 and
 production served the old Phase 1C build. The deployment diagnosis and
-cache/retry runbook above are the resolution record for #26. This acceptance
-PR changes only evidence, tests and two rendering accessibility fixes; it
-requires its own post-merge run and production verification.
+cache/retry runbook above are the resolution record for #26.
+
+After the #29 acceptance changes merged, main run
+[52337388791](https://github.com/mgifford/marp-live/actions/runs/52337388791)
+also completed: `verify` 2m21s, `deploy` 9s and `production-verify` 40s for
+`3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8`. Production `revision.json` reports
+that revision. An independent `EXPECTED_REVISION=$(git rev-parse HEAD)
+pnpm verify:production` passed, including the expanded legacy
+migration/recovery smoke that this acceptance PR introduced. The deployed
+smoke is the proof for the post-merge check; no production settings or
+permissions were changed.

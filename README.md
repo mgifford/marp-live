@@ -198,7 +198,9 @@ workspace screenshots, interaction changes and manual-check gaps,
 storage model, formats, limits and multi-tab policy,
 [the ATAG/WCAG baseline](docs/ATAG.md) and
 [manual accessibility test plan](docs/accessibility-manual-tests.md) for the
-criterion-level status, evidence map and unexecuted manual scenarios, and
+criterion-level status, evidence map and unexecuted manual scenarios,
+[the Phase 3 readiness plan](docs/phase-3-readiness.md) for the proposed
+Phase 3A/3B sequence and contracts, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after

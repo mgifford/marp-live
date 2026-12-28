@@ -1,7 +1,9 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 28 December 2026, base `main` `02c4828a0e8e96af0ed7fff5028a850e1f808d19` plus the acceptance changes in this PR.  
-**Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.  
+**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29).
+
+**Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
+
 **Status:** baseline self-evaluation, not a conformance claim, certification or accessibility audit report.
 
 Marp Live is a single-page, web-based authoring tool. It has no non-web UI, no accounts and no server copy of content. ATAG 2.0 is the organizing framework; its A.1.1.1 refers to WCAG 2.0, while this project targets **WCAG 2.2 AA** as an additional current goal and aims for AAA text contrast only where practical. That framing follows at [Issue #24](https://github.com/mgifford/marp-live/issues/24) and [Issue #3](https://github.com/mgifford/marp-live/issues/3).
