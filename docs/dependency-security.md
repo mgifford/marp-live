@@ -1,7 +1,7 @@
 # Dependency security and supply-chain evidence
 
 Snapshot: 2026-12-28, pnpm 10.28.0, Node.js 22.23.5, lockfile on main
-`02c4828a0e8e96af0ed7fff5028a850e1f808d19`. The acceptance re-run after #28
+`3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after #29). The acceptance re-run
 (66 unit / 58 browser tests) still reported zero advisories at every severity. Re-run the commands
 below after changing dependencies; this is a point-in-time record, not a claim
 that future advisories do not exist.
