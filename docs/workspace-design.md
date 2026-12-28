@@ -128,7 +128,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 60 unit tests and 37
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 60 unit tests and 38
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,
@@ -148,6 +148,7 @@ Workspace browser coverage includes:
   movement, and outline selection returning to Edit;
 - Help dialog focus return on Escape and Close;
 - forced-colors primary-button regression;
+- the deployment verifier accepts the built revision and rejects a wrong revision;
 - Phase 2C: metadata settings save/undo/reload and unknown-YAML retention,
   language/spellcheck attributes, selection-preserving insertions and support
   panel sections, explicit template slides, legacy preview/warnings/diff and

@@ -85,6 +85,7 @@ pnpm build
 pnpm exec playwright install chromium
 pnpm test:browser     # Browser and axe tests against production build
 pnpm measure --check  # Production load requests/byte budgets (after pnpm build)
+pnpm verify:production # Verify deployed revision/assets + production smoke (EXPECTED_REVISION required)
 pnpm sbom             # CycloneDX SBOM in artifacts/
 pnpm screenshots      # Re-capture the workspace design screenshots (after pnpm build)
 ```
@@ -206,6 +207,15 @@ the security, lint, type, unit and browser checks, then publishes that exact
 `dist/` build on successful runs on `main`. Pull requests do not deploy.
 The workflow also validates the destination URL to avoid deploying to the
 upstream custom domain. No `gh-pages` branch or custom domain is needed.
+
+Every production build writes `dist/revision.json` with the exact commit. After
+the Pages deploy succeeds on `main`, the workflow runs
+`pnpm verify:production` to require that deployed revision, verify hashed
+assets under `/marp-live/`, and smoke-test the workspace, outline, File menu,
+local draft save/reload, Phase 2C source tools/undo and presentation controls.
+The verifier retries while Pages cache propagation settles; see
+[deployment verification and diagnosis](docs/deployment.md) for the root-cause
+record, cache behavior and runbook.
 
 For a local test of the deployed path:
 

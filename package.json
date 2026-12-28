@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/write-build-revision.mjs",
     "preview": "vite preview",
     "lint": "eslint src",
     "type-check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit",
@@ -14,7 +14,8 @@
     "test:browser": "playwright test",
     "measure": "node scripts/measure-load.mjs",
     "sbom": "node scripts/generate-sbom.mjs",
-    "screenshots": "node scripts/capture-workspace-screenshots.mjs"
+    "screenshots": "node scripts/capture-workspace-screenshots.mjs",
+    "verify:production": "node scripts/verify-production.mjs"
   },
   "keywords": [
     "marp",
