@@ -1,7 +1,7 @@
 # Workspace design and accessibility record (Phases 2A–2C)
 
 This page records the authoring workspace delivered for issue #6 and refreshed for
-Phase 2B (#4) and Phase 2C (#8). The draft-storage, import/export, undo and
+Phase 2B (#4), Phase 2C (#8) and the Phase 2 acceptance review (#6/#24). The draft-storage, import/export, undo and
 conflict details are in [local drafts, files and recovery](local-drafts.md); the
 source-tool matrix and legacy mapping are in
 [Marp-native source tools and legacy migration](source-tools.md). It follows
@@ -30,10 +30,11 @@ presenter support rail open. The numbered badges are the annotation:
 
 
 1. **Header** — product name, deck title and truthful save status (the capture
-   shows `Starter deck — edits save on this device`), **File** menu (New,
-   Open Markdown/JSON, legacy conversion, Deck settings and all exports),
-   editor-theme picker, Present fullscreen, Help and Advanced. Every control
-   is implemented; there are no placeholder actions.
+   shows `Starter deck — edits save on this device`), **Save now** (disabled
+   while there are no unsaved changes), **File** menu (New, Open Markdown/JSON,
+   legacy conversion, Deck settings and all exports), editor-theme picker,
+   Present fullscreen, Help and Advanced. Every control is implemented; there
+   are no placeholder actions.
 2. **Markdown source** — visible heading, short syntax hint, Undo/Redo,
    Insert slide break, the Format, Insert and Templates menus, and the native
    textarea. The source is never replaced by an editor abstraction.
@@ -128,7 +129,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 64 unit tests and 50
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 66 unit tests and 58
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,
@@ -157,7 +158,12 @@ Workspace browser coverage includes:
   recovery, delayed-initialization gating, newer localStorage fallback
   reconciliation, cleared-draft tabs, storage/focus rechecks, failed restore
   backup retention, large escaped JSON import and failed recovery-write
-  visibility; and
+  visibility;
+- acceptance (`accessibility-acceptance.spec.ts`): skip link and focus order,
+  untitled-slide outline mapping, rejected-fullscreen alert and retry, preview
+  render-error recovery, prefers-contrast/reduced-motion tokens, document
+  language, exported template axe scans in normal/presentation modes, and a
+  dark-theme axe scan; and
 - axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) with outline
   open, Help dialog, File menu, confirmation dialog, Deck settings, legacy
   migration preview, Format/Insert/Templates menus and narrow tabs visible (the
@@ -170,8 +176,12 @@ preferences and storage failures.
 
 ## Manual checks still outstanding
 
-These are not claimed as complete. They remain tracked with #6 and the
-presentation checks in `docs/presentation-accessibility.md`.
+These are not claimed as complete. They remain tracked with #6, the
+presentation checks in `docs/presentation-accessibility.md`, the full
+criterion-level status in [ATAG](ATAG.md), and the reproducible scripts plus
+blank execution ledger in [manual accessibility test plan](accessibility-manual-tests.md).
+The row below records the gap at this snapshot; no manual session has been
+executed for it.
 
 | Check | Status |
 | --- | --- |

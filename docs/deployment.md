@@ -67,14 +67,16 @@ site or changes browser storage outside its temporary browser context.
 3. **Interactive production smoke** in a fresh headless Chromium context:
    - default workspace, preview position, outline toggle and accessible splitter;
    - File menu entries for New/Open, **Convert legacy deck…**, **Deck settings…**
-     and all three exports;
+     and all three exports, plus the real opt-in legacy conversion preview:
+     warning/diff presence, unchanged editor before Apply, Apply, reload and the
+     recovery banner;
    - Format, Insert and Templates source-tool menus;
    - a synthetic Unicode draft with a labelled note: type it, observe
      `dirty` → `saving` → `saved`, reload, require `Draft restored from this device` and the
      exact source, and see the speaker note in the Support panel;
    - native source insertion (bold) and undo;
-   - present fullscreen, slide position, End to the second slide, Escape exit
-     and return of focus to the Present fullscreen button.
+   - present fullscreen, slide position, End to the last migrated slide, Escape
+     exit and return of focus to the Present fullscreen button.
    - page errors, failed same-origin responses and third-party requests fail the
      smoke.
 
@@ -148,6 +150,18 @@ If deployment or verification fails:
 - Before the fix, the verifier against the real site exited 1: with a short
   timeout its last result was `revision.json returned HTTP 404`.
 
-At the time this fix was prepared (28 December 2026), production still served
-the old Phase 1C build and the acceptance criteria for #26 remained open until
-the corrected deploy runs from `main`.
+After the #27 fix merged, main run
+[52319957398](https://github.com/mgifford/marp-live/actions/runs/52319957398)
+completed `verify` (2m5s), `deploy` (10s) and `production-verify` (35s);
+production reported `c95ca60d512f43bd5d7531271364ea1154cb97f1`. After #28 merged,
+main run
+[52327419618](https://github.com/mgifford/marp-live/actions/runs/52327419618)
+completed `verify` (2m4s), `deploy` (21s) and `production-verify` (40s) for
+`02c4828a0e8e96af0ed7fff5028a850e1f808d19`; an independent
+`EXPECTED_REVISION=$(git rev-parse HEAD) pnpm verify:production` also passed,
+and production `revision.json` reported that exact main revision. The
+earlier pre-fix failure was real: `revision.json` returned HTTP 404 and
+production served the old Phase 1C build. The deployment diagnosis and
+cache/retry runbook above are the resolution record for #26. This acceptance
+PR changes only evidence, tests and two rendering accessibility fixes; it
+requires its own post-merge run and production verification.

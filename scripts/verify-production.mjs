@@ -12,6 +12,7 @@
  * browser smoke assertions run.
  */
 import { chromium, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const DEFAULT_URL = 'https://mgifford.github.io/marp-live/';
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -227,6 +228,29 @@ async function checkBrowserSmoke(revision) {
     await expect(editor).toHaveValue(/\*\*synthetic\*\* production smoke draft/);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(editor).toHaveValue(smokeMarkdown);
+    await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 });
+
+    // The opt-in legacy conversion path runs in the deployed browser, not just as a menu label.
+    const legacyFixture = await readFile(new URL('../tests/fixtures/legacy-deck.md', import.meta.url), 'utf8');
+    await page.locator('details.file-menu summary').click();
+    const legacyChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Convert legacy deck…', exact: true }).click();
+    const legacyChooser = await legacyChooserPromise;
+    await legacyChooser.setFiles({ name: 'legacy-deck.md', mimeType: 'text/markdown', buffer: Buffer.from(legacyFixture) });
+    const legacyDialog = page.getByRole('dialog', { name: 'Review legacy deck conversion' });
+    await expect(legacyDialog).toBeVisible({ timeout: 10_000 });
+    await expect(legacyDialog.locator('.migration-warnings')).toContainText('Flattened legacy ::media-left');
+    await expect(legacyDialog.locator('.migration-diff')).toContainText('+ <!-- _class: lead -->');
+    await expect(editor).toHaveValue(smokeMarkdown);
+    await legacyDialog.getByRole('button', { name: 'Apply converted deck', exact: true }).click();
+    await expect(legacyDialog).toBeHidden();
+    await expect(editor).toHaveValue(/# Legacy migration fixture/);
+    await expect(page.locator('.draft-banner--recovery')).toContainText('before the legacy deck was converted');
+    await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#slide-position')).toHaveText(/^Slide \d+ of \d+$/, { timeout: 30_000 });
+    await expect(editor).toHaveValue(/# Legacy migration fixture/);
+    await expect(page.locator('.draft-banner--recovery')).toBeVisible();
 
     // Presentation controls and focus restoration.
     await editor.evaluate(element => {
@@ -235,15 +259,17 @@ async function checkBrowserSmoke(revision) {
       textarea.setSelectionRange(0, 0);
       textarea.dispatchEvent(new KeyboardEvent('keyup', { key: 'Home', bubbles: true }));
     });
-    await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 2');
+    await expect(page.locator('#slide-position')).toHaveText(/^Slide \d+ of \d+$/);
     const present = page.getByRole('button', { name: 'Present fullscreen', exact: true });
     await expect(present).toBeEnabled();
     await present.click();
     const frame = page.frameLocator('iframe[title="Slide preview"]');
     await expect(frame.locator('body')).toHaveClass(/presentation-mode/, { timeout: 10_000 });
-    await expect(frame.getByRole('status')).toHaveText('Slide 1 of 2');
+    const smokeSlideCount = (await page.locator('#slide-position').textContent())?.match(/of (\d+)/)?.[1];
+    if (!smokeSlideCount) throw new Error('Could not read the migrated slide count.');
+    await expect(frame.getByRole('status')).toHaveText(`Slide 1 of ${smokeSlideCount}`);
     await page.keyboard.press('End');
-    await expect(frame.getByRole('status')).toHaveText('Slide 2 of 2');
+    await expect(frame.getByRole('status')).toHaveText(`Slide ${smokeSlideCount} of ${smokeSlideCount}`);
     await page.keyboard.press('Escape');
     await expect(frame.locator('body')).not.toHaveClass(/presentation-mode/);
     await expect(present).toBeFocused();
@@ -251,7 +277,7 @@ async function checkBrowserSmoke(revision) {
     if (pageErrors.length > 0) throw new Error(`Page errors during smoke: ${pageErrors.join(' | ')}`);
     if (failedResponses.length > 0) throw new Error(`Failed same-origin responses during smoke: ${failedResponses.join(' | ')}`);
     if (externalRequests.length > 0) throw new Error(`The smoke flow made third-party requests: ${externalRequests.join(' | ')}`);
-    console.log('✓ workspace outline, File menu, local draft save/reload, source tool/undo and presentation controls work.');
+    console.log('✓ workspace outline, File menu, local draft save/reload, source tool/undo, legacy migration/recovery and presentation controls work.');
     await context.close();
   } finally {
     await browser.close();

@@ -1,0 +1,151 @@
+# Manual accessibility test plan and execution ledger
+
+Snapshot: 28 December 2026, based on main `02c4828a0e8e96af0ed7fff5028a850e1f808d19` plus this acceptance PR.
+This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
+
+Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
+
+## Execution matrix and ledger
+
+Record versions at execution; the version cells are deliberately blank until a real session is completed.
+
+| ID | Target environment | Browser / AT versions to record | Status |
+| --- | --- | --- | --- |
+| M-AT-01 | Windows desktop | Firefox [version] + NVDA [version] | **Not executed** |
+| M-AT-02 | Windows desktop | Chrome [version] + NVDA [version] | **Not executed** |
+| M-AT-03 | macOS desktop | Safari [version] + VoiceOver [version] | **Not executed** |
+| M-KB-01 | macOS or Windows keyboard-only | Chromium or Firefox [version], no mouse/touch | **Not executed** (automation only; see below) |
+| M-ZOOM-01 | Desktop 1280 × 1024 baseline | Chrome or Firefox [version], actual browser zoom at 200% and 400% | **Not executed** |
+| M-REFLOW-01 | Desktop and 320 CSS px | Browser [version] + OS text-spacing/zoom where available | **Not executed** |
+| M-FC-01 | Windows 11 | Chrome/Edge or Firefox [version], Windows Contrast Theme [name] | **Not executed** (Playwright emulation only) |
+| M-PREF-01 | macOS/Windows | System settings Reduced motion, Increase contrast, light/dark [versions] | **Not executed** (Playwright emulation only) |
+| M-TOUCH-01 | Physical phone/tablet | iOS Safari or Android Chrome [version] | **Not executed** |
+| M-PRES-01 | Desktop keyboard + screen reader | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
+| M-EXPORT-01 | Desktop and phone | Chrome, Firefox, Safari [versions]; optionally the same AT as M-AT-01/03 | **Not executed** |
+| M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
+| M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
+
+Automated evidence on this revision: 66 Vitest tests and 58 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+
+## Shared setup
+
+1. Open the deployed Marp Live page in a fresh context with no previous draft.
+2. Confirm the starter deck is visible and `#slide-position` says `Slide 1 of 6`; announce/observe the save status.
+3. Open **File → Open Markdown or JSON…** and load a deck containing a heading, a meaningful link, an image with alt text, a table, inline/block math, Mermaid with `accTitle:`/`accDescr:`, labelled `notes:`, `resources:` and `script:` comments, and two slides. The `accessibility-acceptance.spec.ts` rich fixture and the source-tools fixtures are valid starting points.
+4. Use **File → Deck settings…** to set a `lang` such as `fr-CA` and a closing title; save. This exercises the metadata and document-language path.
+5. For each scenario record: ID, date/time, commit + revision URL, OS version, browser version, AT name/version and mode, viewport/zoom, exact steps, expected, actual, pass/fail, screenshot or screen-recording path. A failure is filed with the component, expected/actual, reproducible steps and severity; do not mark a scenario passed from an automated result.
+
+## M-KB-01 — Keyboard-only header, editor and reading order
+
+1. Start in the browser address bar and press Tab. The first page stop must be the visible **Skip to Markdown source** link; press Enter and confirm focus moves to the Markdown textarea. Reload and continue without activating the skip link.
+2. Tab forward through the header, File disclosure, Editor theme, Present fullscreen, Help, Advanced, Undo/Redo as enabled, Insert slide break, Format/Insert/Templates, textarea, splitter, preview navigation, outline toggle and preview iframe. Confirm visible focus on every stop and a logical order; Shift+Tab must reverse it.
+3. Open File with Enter. Tab through New deck, Open Markdown or JSON, Convert legacy deck, Deck settings, exports; Escape must close the disclosure and return focus to its summary.
+4. With focus in the textarea, type text and use Undo/Redo shortcuts. Confirm no shortcut is stolen from ordinary text entry.
+5. Focus the divider; ArrowLeft/Right, Shift+Arrow, Home and End must change `aria-valuenow` and the layout. The Advanced **Editor width** range must offer a second keyboard control.
+6. Activate Outline, select a slide/subheading with keyboard, and confirm focus moves to the editor and the caret goes to the matching source line. Re-check untitled slides, front matter and fenced `---` separators.
+7. Press Present fullscreen, use Previous/Next, Home/End, Arrow/Page/Space keys, then Escape. Confirm focus returns to Present fullscreen.
+8. Check Help dialog: focus enters it, Tab stays inside, Escape and Close close it, and focus returns to Help. Check Deck settings, confirmation and legacy dialogs the same way.
+9. Record any focus loss, invisible focus ring, trap, duplicate tab stop or order that contradicts the visual/DOM reading order.
+
+## M-KB-02 — Source tools, dialogs and status announcements
+
+1. In Format/Insert/Templates, move with the documented arrow/Home/End keys; open a menu with Enter, dismiss with Escape and confirm focus returns to its summary and only one menu is open.
+2. Insert heading, emphasis, list, link, image with alt placeholder, code, inline math, Mermaid, notes, resources, script, a title slide and a closing slide. Confirm placeholders are selected, output is native Marp Markdown and Undo restores the previous source in one step.
+3. Open Deck settings. Enter an invalid BCP 47 tag and a non-scalar/unknown YAML value for a field; confirm a specific error, `aria-invalid`, and focus on the invalid field; correct it and save. Confirm unknown YAML is retained.
+4. Open Convert legacy deck with a mixed fixture. Confirm warning list/diff before any apply, Export converted Markdown still available, Cancel changes nothing, and apply preserves a recovery copy.
+5. Trigger save states with timeout/injection or the documented browser failure simulation, and observe status/alert announcements with the screen reader. Confirm the save status is not announced on every keystroke and that error/status wording does not claim cloud storage.
+
+## M-KB-03 — Splitter, outline, tabs and layout preferences
+
+1. Use the splitter (arrows, Shift+arrows, Home/End) and compare with the Editor width slider; reload and confirm layout persists separately from Markdown.
+2. Collapse and expand the outline by keyboard; confirm `aria-expanded`, `aria-controls`, focus and content retention.
+3. At a narrow viewport, use Edit/Preview/Support tabs with Left/Right/Home/End; confirm active tab, panel visibility, retained textarea content and focus move to the editor after an outline selection.
+4. Repeat with Help open, forced colors, reduced motion and 200%/400% actual zoom (also run M-ZOOM-01). Confirm no source loss, no scroll jump that hides the focused element, and no horizontal page scroll for the authoring chrome.
+
+## M-AT-01/02/03 — Screen-reader reviews
+
+These are three separate sessions, not alternatives. Use both browse and focus modes where available.
+
+1. Navigate by headings: one `h1` (`Marp Live`) and logical section headings (Markdown source, Preview, Outline and presenter support, etc.). Check no skipped headings from editor chrome.
+2. Navigate by landmarks: banner/header, main, preview/main content and dialogs; names must distinguish navigation regions. Check the reading order of the header controls, editor, preview and support rail.
+3. Inspect the textarea name `Markdown source`, spelling language (`lang` from Deck settings), hints (`aria-describedby`), and the save-status live region. Trigger dirty → saving → saved and confirm reasonable, non-spammy announcements. Trigger an error, quota failure and recovery banner; confirm the alert is announced and recoverable.
+4. Open File, Advanced, Format, Insert, Templates and Help. Confirm name, role, expanded/selected state, Escape behavior and focus return. Check **Deck settings** and **Convert legacy deck…** dialogs: title/description, field labels/hints/errors, focus containment and restoration.
+5. Set a deck with `lang: fr-CA`; confirm the preview document language is exposed as French while the application's English controls remain usable. Check a simple inline formula and its `Math: …` alternative; report whether the TeX wording is understandable and whether a described alternative is needed.
+6. Enter Present fullscreen: check announced slide position on navigation (first/last included), that focused buttons/links do not lose their expected key behavior, and Esc restores focus. Exercise the rejected-fullscreen error path if possible (block fullscreen permission); confirm the alert and retry.
+7. Trigger the multi-tab conflict, cleared-draft conflict and unload-journal recovery banner in separate tabs. Confirm alert/status roles and that text explains what happened without silently overwriting.
+8. Repeat with the exported standalone HTML after M-EXPORT-01. Record exact NVDA/VoiceOver version, browser, OS, mode and any screen-reader speech anomalies; automated axe is not a substitute.
+
+## M-ZOOM-01 — Actual browser zoom at 200% and 400%
+
+1. Start at a 1280 × 1024 viewport with browser zoom 100%. Navigate to the editor with the starter deck.
+2. Use browser zoom (Ctrl/Cmd + plus) to 200%, not only a narrow viewport. At 200% confirm all authoring chrome text/controls are readable and operable; no loss of content/functionality; no horizontal page scroll required for authoring chrome.
+3. Continue to 400% (the CSS viewport is about 320 px wide). Check the pane switcher/tabs, header wrapping, menus, dialogs, toolbar and bottom controls. Report horizontal scroll for the fixed-aspect slide canvas separately: slide content may require two-dimensional layout under the WCAG 1.4.10 presentation exception; the surrounding header, pane controls and dialogs must still reflow.
+4. Repeat in Chrome and Firefox and include one screen-reader/keyboard pass. Record whether focusing a control lets it remain visible.
+5. This is distinct from the 320 CSS px automation and from browser/text-only zoom; do not mark it passed from those.
+
+## M-REFLOW-01 — 320 CSS px and text spacing
+
+1. Set a 320 × 720 CSS px viewport with default text size. Check the header, pane tabs, editor, preview, support panel, Help dialog and errors: no page-level horizontal scrolling for editor chrome and no clipped/lost content.
+2. Apply the WCAG text-spacing override (line height 1.5×, paragraph spacing 2×, letter spacing 0.12em, word spacing 0.16em) using a local testing stylesheet. Check controls, labels and dialogs remain usable and not clipped.
+3. Record the fixed-aspect slide canvas separately; its need for two-dimensional layout is an exception candidate, not a blanket exemption for the rest of the page.
+4. Check touch only on a physical device (M-TOUCH-01) and record native pinch zoom, not just viewport resizing.
+
+## M-FC-01 — Real Windows high contrast / forced colors
+
+1. On Windows, enable Settings → Accessibility → Contrast themes (record the theme) and use Chrome/Edge and Firefox.
+2. Check text/backgrounds, button boundaries, input borders, disabled controls, links, focus outline, selected outline row, active tab, error banners, status regions, dialog backdrop and the resize handle. The primary button must remain readable and differentiated from its surroundings.
+3. Check hover/focus visibility while scrolling and Tab through all header controls, dialogs and preview/presentation controls. Confirm SVG/Mermaid alternatives are not the only representation of meaningful content.
+4. Compare with Playwright `forcedColors: active` evidence, but record this as the real OS setting. Note authored slide colours are separate (author responsibility).
+
+## M-PREF-01 — System preference and reduced motion
+
+1. Toggle OS dark/light and confirm the editor theme follows `System`, while authored slide theme/colours do not invert. Switch explicit Light/Dark and reload; preferences persist separately from Markdown.
+2. Enable OS Reduce motion and check transitions/animation are removed; page flow and focus remain. Check the same with Playwright `prefers-reduced-motion` only as supporting evidence.
+3. Enable Windows/macOS increase contrast or use `prefers-contrast: more`; check text, borders and focus remain legible. Record the OS setting. `forced-colors` (M-FC-01) is a different mode.
+4. Record OS/browser versions and actual outcomes; emulation passes are not a substitute for the OS setting.
+
+## M-TOUCH-01 — Physical touch
+
+1. On a phone/tablet, verify native pinch zoom works and the viewport does not disable it. Check the pane tabs, header/menu controls, editor toolbar, dialogs and presentation controls have sufficiently large touch targets (aim 44 × 44 CSS px; WCAG minimum 24 × 24).
+2. Try tapping near, not exactly on, controls such as the splitter handle, Previous/Next, Show outline and Help. Confirm no hover-only function is required and no horizontal page scroll occurs at 320 CSS px.
+3. Use a Bluetooth keyboard if available for the splitter/tab/sort alternatives. Record device, OS/browser and touch outcome.
+
+## M-PRES-01 — Presentation controls, boundaries and focus
+
+1. From the editor invoke Present fullscreen. Confirm named Previous/Next/Exit controls, position `Slide 1 of N`, `aria-disabled` at boundaries and actual navigation with Enter/Space/Arrow/Home/End/Page keys. Confirm focused links/buttons inside the preview retain their own key behavior and the space bar does not both activate and navigate.
+2. Navigate to first/last boundaries and try one past each; slide count and active slide must stay consistent. Toggle the editor theme: slide markup must not be replaced. Exit with Escape and the Exit button; confirm focus returns to Present fullscreen.
+3. Deny fullscreen permission or use a browser without the API: confirm the `Fullscreen is unavailable in this browser.` alert is announced and the control can retry (ACC automates the injected rejection; record the real-browser path).
+4. Repeat with NVDA/VoiceOver: slide position announcements should occur on real slide changes but not spam on every key up. Check the live region and that inactive slides are not exposed in presentation mode.
+5. Open standalone exported HTML directly (M-EXPORT-01) and repeat: Present slides button is keyboard reachable, Next/Previous/Exit work, exit returns focus, and it works without the editor or a server.
+
+## M-DRAFT-01 — Drafts, errors, recovery and multi-tab with AT
+
+1. Type and check the polite save-status announcements (`dirty` → `saving` → `saved`) and that a saved reload does not warn. Trigger an error/quota path and confirm text/alert, Retry save/Export, and that the text remains.
+2. Reload immediately after typing; confirm the recovery banner/status is announced, source is restored, and Save now works. Try Save now while dirty.
+3. Open two tabs with the same draft; save in tab one and observe the conflict in tab two. Check the alert, Load latest/Keep copy/Export options and focus. In another run clear local data in tab one; confirm the cleared-tab choices do not resurrect text without choosing Keep.
+4. Create a replacement (new/reset/import), then deny/fail the restore write if your test harness permits; confirm the current draft and recovery banner remain. Dismiss and restore with keyboard/screen reader; confirm focus restoration and no lost source.
+5. Confirm no status is announced redundantly on every keystroke and no dialog opens/moves focus unexpectedly.
+
+## M-TOOLS-01 — Deck settings, toolbar, migration and support
+
+1. Open Deck settings; inspect field labels, hint, language list, error focus and validation. Save via keyboard; inspect undo and persistence. Check description of the spellcheck toggle vs deck language.
+2. Traverse toolbar menus with arrow keys. Insert every Format/Insert/Templates type; confirm selection/caret behavior, live support sections and one-step Undo.
+3. With a legacy deck, inspect warning list, counts, line diff and button order; Cancel/escape returns focus without changing draft; Export converted Markdown works; Apply is explicitly chosen and leaves a recovery copy.
+4. Check Support panel headings (Speaker notes, Resources, Script), empty states and announcements after selection. Toggle Show/Hide outline and narrow Support tab with keyboard and screen reader.
+5. Repeat with 200%/400% zoom (M-ZOOM-01), forced colors (M-FC-01) and voice input if available. Report dialog/menu focus traps, clipped text or ambiguous labels.
+
+## M-EXPORT-01 — Standalone exported HTML and authored content
+
+1. Export HTML from a representative deck (headings, link, image alt, table, math, Mermaid with accTitle/accDescr, title/closing template). Open the `.html` file directly, with network unavailable; confirm slide navigation, Present slides, Escape/Exit and focus restoration work without the editor.
+2. Configure `lang: fr-CA`; verify the exported document `lang` is `fr-CA` (automated `ACC`/unit asserts). Read the slides with NVDA/VoiceOver and confirm heading order, alt labels, table headers, math alternative, Mermaid description and logical order. Check keyboard focus and zoom at 200%/400%.
+3. Do not treat axe on a synthetic fixture as proof for author-content colors, complex diagrams, external images or font choice. Record authored content concerns separately; author guidance is in [presentation accessibility](presentation-accessibility.md).
+
+## Gaps that remain after the automated suite
+
+- Actual screen-reader speech/quality on NVDA (Firefox and Chrome) and VoiceOver/Safari is **not verified**.
+- Actual 200%/400% browser zoom, OS zoom/magnification and text-spacing overrides are **not verified**.
+- Real Windows Contrast Themes, physical touch and user font/contrast preferences are **not verified**.
+- Authored-slide contrast and semantics, complex Mermaid explanations, authored external media and exported-file accessibility are author/content review topics, not established by the editor axe run.
+- ATAG Part B diagnostics/checking, template accessibility identification, repair assistance and tutorial/index are future work in #11 and #24.
+
+When a session is completed, replace the relevant `Not executed` row with the date/commit/platform/browser/AT versions and result, and link the evidence artifact. Until then the baseline must not report these as passed.

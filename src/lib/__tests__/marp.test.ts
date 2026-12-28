@@ -90,6 +90,15 @@ it('renders inline math with the upgraded Marp renderer', async () => {
   expect(doc.querySelector('section')?.innerHTML).toContain('class="MathJax"');
 });
 
+it('labels MathJax images with the source expression as a text alternative', async () => {
+  const html = await renderMarp('# Math\n\nEuler: $e^{i\\pi}+1=0$\n\n$$a^2+b^2=c^2$$');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const images = Array.from(doc.querySelectorAll('.MathJax svg[role="img"]'));
+  expect(images).toHaveLength(2);
+  expect(images[0].getAttribute('aria-label')).toBe('Math: e^{i\\pi}+1=0');
+  expect(images[1].getAttribute('aria-label')).toBe('Math: a^2+b^2=c^2');
+});
+
 it('keeps emoji as text instead of requesting Twemoji from a CDN', async () => {
   const html = await renderMarp('# 🚀 Ready :tada:');
   expect(html).toContain('🚀');

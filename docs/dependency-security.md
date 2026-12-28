@@ -1,8 +1,10 @@
 # Dependency security and supply-chain evidence
 
-Snapshot: 2026-12-27, pnpm 10.28.0, Node.js 22.23.5, lockfile committed in this
-change. Re-run the commands below after changing dependencies; this is a
-point-in-time record, not a claim that future advisories do not exist.
+Snapshot: 2026-12-28, pnpm 10.28.0, Node.js 22.23.5, lockfile on main
+`02c4828a0e8e96af0ed7fff5028a850e1f808d19`. The acceptance re-run after #28
+(66 unit / 58 browser tests) still reported zero advisories at every severity. Re-run the commands
+below after changing dependencies; this is a point-in-time record, not a claim
+that future advisories do not exist.
 
 ## Baseline (main at 9fbd5f8)
 
@@ -78,6 +80,19 @@ pnpm sbom      # writes artifacts/marp-live.cdx.json (CycloneDX 1.5)
 The last generated SBOM contained 368 components: 142 production and 226
 development-only. CI uploads the SBOM and load measurements as the
 `dependency-and-load-evidence` artifact.
+
+## Snapshot interpretation after #28
+
+`pnpm audit --json` metadata reports 369 dependency entries and zero
+vulnerabilities. A fresh `pnpm sbom` artifact contains 368 components: 142
+production and 226 development-only. The audit count is the package-manager
+dependency total; the CycloneDX component list is deduplicated by
+`name@version`. Neither field is an advisory total, so this is not an
+inconsistency. No advisories remain, including the earlier high/critical
+development findings; the two overrides and their removal conditions below are
+still active. The fixed lockfile, audit, SBOM and load evidence are checked by
+`checks.yml`, and the weekly `dependency-audit.yml` continues to poll for new
+advisories.
 
 ## Gates and follow-up
 

@@ -97,6 +97,7 @@ test('renders Marp and Mermaid without author scripts; exports HTML', async ({ p
   await diagram.evaluate((image: HTMLImageElement) => image.decode());
   await expect(frame.locator('script')).toHaveCount(1);
   await expect(page.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+  expect(await page.evaluate(() => (window as unknown as { __unexpected?: boolean }).__unexpected)).toBeUndefined();
 
   const section = frame.locator('section').first();
   const slideColor = await section.evaluate(el => getComputedStyle(el).color);

@@ -94,7 +94,47 @@ function extractCustomStyles(fragment: DocumentFragment): string {
     return `/* Custom styles from markdown frontmatter */\n${scopedStyles}`;
 }
 
-function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'light' | 'dark'): string {
+function collectMathSources(tokens: DeckToken[][]): string[] {
+  const sources: string[] = [];
+  const visit = (tokenList: DeckToken[]): void => {
+    for (const token of tokenList) {
+      if (token.type === 'marp_math_inline' || token.type === 'marp_math_block') {
+        sources.push((token.content ?? '').replace(/\s+/g, ' ').trim());
+      }
+      if (token.children?.length) visit(token.children);
+    }
+  };
+  for (const slideTokens of tokens) visit(slideTokens);
+  return sources;
+}
+
+/** MathJax SVG output uses an unlabeled role="img"; attach its source as a text alternative. */
+function labelMathJax(templateContent: DocumentFragment, slideTokens: DeckToken[][]): void {
+  const images = templateContent.querySelectorAll<SVGSVGElement>('.MathJax svg[role="img"]');
+  if (!images.length) return;
+  const sources = collectMathSources(slideTokens);
+  images.forEach((image, index) => {
+    const source = sources[index] || 'mathematical expression';
+    image.setAttribute('aria-label', `Math: ${source}`);
+  });
+}
+
+function documentLanguage(lang: string | undefined): string {
+  const candidate = lang?.trim();
+  if (!candidate) return 'en';
+  try {
+    return Intl.getCanonicalLocales(candidate)[0] ?? 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function wrapInHtmlDocument(
+  htmlContent: string,
+  cssContent: string,
+  theme: 'light' | 'dark',
+  language = 'en',
+): string {
     const bgColor = theme === 'dark' ? '#1e1e1e' : '#e0e0e0';
     const textColor = theme === 'dark' ? '#e0e0e0' : '#333';
     // Author CSS must stay in the style element even if it contains HTML-like text.
@@ -102,7 +142,7 @@ function wrapInHtmlDocument(htmlContent: string, cssContent: string, theme: 'lig
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -321,18 +361,20 @@ export function renderDeck(
         });
         const result = marp.render(markdown);
         const slideTokens = (marp as unknown as { lastSlideTokens?: DeckToken[][] }).lastSlideTokens ?? [];
+        const metadata = parseDeckMetadataFromSource(markdown);
         const deck = buildDeckOutline(
           slideTokens,
           result.comments,
           markdown.split(/\r\n|\r|\n/).length,
-          parseDeckMetadataFromSource(markdown),
+          metadata,
         );
         const template = document.createElement('template');
         template.innerHTML = result.html;
+        labelMathJax(template.content, slideTokens);
         const customStyles = extractCustomStyles(template.content);
         await renderMermaidDiagrams(template.content);
         resolve({
-          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme),
+          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang)),
           deck,
         });
       } catch (error) {

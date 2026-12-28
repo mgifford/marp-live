@@ -70,11 +70,13 @@ than rebuilt from a flat object; collection whitespace may normalise when a
 field is saved. The spellcheck checkbox is a layout preference (stored beside theme and split
 width, not in the deck). The textarea's browser-native spellcheck attribute
 is on by default, and `lang` is set from the deck metadata so dictionaries
-follow the deck language. Empty fields are removed. Unknown YAML keys, nested
-values, comments and Marp directives are preserved; edits use a YAML Document
-and only change the named keys. Invalid YAML or a bad language tag is reported
-without changing the draft. Metadata saves enter normal undo history and
-autosave; they are not a deck replacement.
+follow the deck language. A valid `lang` also labels the preview and standalone
+export document (`<html lang>`); invalid values fall back to English rather
+than entering malformed HTML. Empty fields are removed. Unknown YAML keys,
+nested values, comments and Marp directives are preserved; edits use a YAML
+Document and only change the named keys. Invalid YAML or a bad language tag is
+reported without changing the draft. Metadata saves enter normal undo history
+and autosave; they are not a deck replacement.
 
 Marp still owns `marp`, `theme`, `paginate`, `class`, `style`, `size` and all
 other Marp directives. These are not interpreted by the settings form.
@@ -192,6 +194,24 @@ templates), `metadata.test.ts` (unknown YAML and targeted edits), plus expanded
 undo, support panel, explicit templates, the migration preview/apply/recovery
 flow and axe scans of the new dialogs/menus.
 
+## Acceptance verification (28 December 2026)
+
+The integrated main after #28 was checked against #8: `docs/source-tools.md`
+maps the old editor workflows and code sources; unit tests cover metadata,
+unknown YAML, selection/undo, support comments, templates and legacy fixtures;
+browser tests cover settings, toolbar, support panel, templates, migration and
+axe; and production #26/#28 verification exercised source tools and undo.
+The acceptance pass additionally fixed document language propagation and
+MathJax SVG naming (see [ATAG](ATAG.md)), refreshed the regression counts to
+66 unit and 58 browser tests, and extended `scripts/verify-production.mjs` so
+post-merge production verification opens the real conversion dialog, checks
+warnings/diff and an unchanged source, applies the converted deck, reloads and
+checks the recovery banner. That extension runs on PR #29's post-merge deploy.
+The new scripts and unexecuted manual coverage are tracked in
+[manual accessibility tests](accessibility-manual-tests.md).
+No manual screen-reader review has been recorded yet; that remains the only
+outstanding part of the Phase 2C manual review gate, not a claim of conformance.
+
 ## Limits and review notes
 
 - The converter targets the old editor's documented/source syntax, not arbitrary
@@ -205,5 +225,6 @@ flow and axe scans of the new dialogs/menus.
   visible structured alternative where it matters.
 - Manual keyboard/screen-reader checks of the new settings/migration dialogs,
   toolbar menu focus and announcement order are still outstanding alongside the
-  Phase 2A manual checks. Automated axe/keyboard tests are evidence, not
-  conformance.
+  Phase 2A manual checks; the detailed M-TOOLS-01 script and blank ledger are in
+  [manual accessibility tests](accessibility-manual-tests.md). Automated
+  axe/keyboard tests are evidence, not conformance.
