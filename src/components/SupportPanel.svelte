@@ -87,7 +87,21 @@
           <p class="speaker-note">{note}</p>
         {/each}
       {:else}
-        <p class="support-empty">No speaker notes for this slide. Add an HTML comment in Markdown to write one.</p>
+        <p class="support-empty">No speaker notes for this slide. Add a labelled HTML comment in Markdown to write one.</p>
+      {/if}
+
+      {#if current.resources.length > 0}
+        <h4>Resources</h4>
+        {#each current.resources as resource, resourceIndex (resourceIndex)}
+          <p class="speaker-note">{resource}</p>
+        {/each}
+      {/if}
+
+      {#if current.script.length > 0}
+        <h4>Script</h4>
+        {#each current.script as scriptBlock, scriptIndex (scriptIndex)}
+          <p class="speaker-note">{scriptBlock}</p>
+        {/each}
       {/if}
     {:else}
       <p class="support-empty">Presenter support will appear when the preview is ready.</p>

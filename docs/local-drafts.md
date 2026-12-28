@@ -111,7 +111,9 @@ import/export keeps the original line endings.
   `backup` record (`markdown`, `savedAt`, `reason`). After reload or after the
   replacement it is offered in a recovery banner as **Restore previous deck**
   or **Dismiss previous draft**. The backup is replaced by the next destructive
-  action and removed after restore/dismiss.
+  action and removed after restore/dismiss. The opt-in legacy conversion applies
+  through this same path; its recovery copy says it was saved before the legacy
+  deck was converted. See [source tools](source-tools.md).
 - The editor keeps up to **50 in-memory history snapshots** for this tab. Typing
   is grouped for 700 ms, while structural actions create their own boundary.
   Toolbar **Undo/Redo** buttons and `Ctrl`/`Cmd`+Z (redo: `Shift`+`Ctrl`/`Cmd`+Z

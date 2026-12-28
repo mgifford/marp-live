@@ -4,7 +4,7 @@
   import { get, writable } from 'svelte/store';
   import type { Writable } from 'svelte/store';
   import type { Component } from 'svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import './styles.css';
   import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
   import type { DeckOutline } from '$lib/deck';
@@ -42,6 +42,9 @@
     saveDraftIfRevision,
   } from '$lib/draft-storage';
   import type { StorageBackend, StoredBackup } from '$lib/draft-storage';
+  import { DeckMetadataError, parseDeckMetadataFromSource, updateDeckMetadata } from '$lib/metadata';
+  import type { DeckMetadata, DeckMetadataUpdate } from '$lib/metadata';
+  import type { LegacyMigrationResult, MigrationDiffLine, MigrationWarning, MigrationWarningKind } from '$lib/legacy-migration';
 
   interface CaretRequest {
     line: number;
@@ -68,7 +71,61 @@
     | 'error';
 
   type DestructiveKind = 'new' | 'reset' | 'clear-all';
-  type RecoveryReason = 'new-deck' | 'import' | 'reset';
+  type RecoveryReason = 'new-deck' | 'import' | 'reset' | 'migration';
+  type MetadataErrorField = 'durationMinutes' | 'lang';
+
+  interface MetadataFormState {
+    title: string;
+    subtitle: string;
+    date: string;
+    location: string;
+    speakers: string;
+    lang: string;
+    durationMinutes: string;
+    closingTitle: string;
+    closingPrompt: string;
+    contactEmail: string;
+    contactUrl: string;
+    presentationUrl: string;
+    socialLinks: string;
+  }
+
+  const EMPTY_METADATA_FORM: MetadataFormState = {
+    title: '',
+    subtitle: '',
+    date: '',
+    location: '',
+    speakers: '',
+    lang: '',
+    durationMinutes: '',
+    closingTitle: '',
+    closingPrompt: '',
+    contactEmail: '',
+    contactUrl: '',
+    presentationUrl: '',
+    socialLinks: '',
+  };
+
+  const LANGUAGE_SUGGESTIONS = ['en', 'en-CA', 'en-GB', 'fr', 'fr-CA', 'es', 'de', 'it', 'pt-BR', 'ja', 'zh', 'ar'];
+
+  function toMetadataForm(metadata: DeckMetadata): MetadataFormState {
+    return {
+      ...EMPTY_METADATA_FORM,
+      title: metadata.title ?? '',
+      subtitle: metadata.subtitle ?? '',
+      date: metadata.date ?? '',
+      location: metadata.location ?? '',
+      speakers: metadata.speakers ?? '',
+      lang: metadata.lang ?? '',
+      durationMinutes: metadata.durationMinutes === undefined ? '' : String(metadata.durationMinutes),
+      closingTitle: metadata.closingTitle ?? '',
+      closingPrompt: metadata.closingPrompt ?? '',
+      contactEmail: metadata.contactEmail ?? '',
+      contactUrl: metadata.contactUrl ?? '',
+      presentationUrl: metadata.presentationUrl ?? '',
+      socialLinks: metadata.socialLinks ?? '',
+    };
+  }
 
   interface PreviewProps {
     markdown: Writable<string>;
@@ -187,6 +244,7 @@ Your audience is waiting!
     initialLayout.mobilePane === 'support' ? 'editor' : initialLayout.mobilePane,
   );
   let themePreference = $state<ThemePreference>(initialLayout.themePreference);
+  let spellcheck = $state(initialLayout.spellcheck);
   let systemTheme = $state<'light' | 'dark'>('light');
   const theme = $derived(themePreference === 'system' ? systemTheme : themePreference);
 
@@ -219,6 +277,22 @@ Your audience is waiting!
   let confirmBusy = $state(false);
   let confirmLauncher: HTMLElement | null = null;
   let helpLauncher: HTMLElement | null = null;
+  let metadataDialog: HTMLDialogElement | undefined = $state();
+  let metadataLauncher: HTMLElement | null = null;
+  let metadataForm = $state<MetadataFormState>({ ...EMPTY_METADATA_FORM });
+  let metadataSpellcheck = $state(true);
+  let metadataError = $state('');
+  let metadataErrorField = $state<MetadataErrorField | null>(null);
+  let legacyDialog: HTMLDialogElement | undefined = $state();
+  let legacyInput: HTMLInputElement | undefined = $state();
+  let legacyLauncher: HTMLElement | null = null;
+  let legacyFileName = $state('');
+  let legacyBefore = $state('');
+  let legacyAfter = $state('');
+  let legacyWarnings = $state<MigrationWarning[]>([]);
+  let legacyStats = $state<LegacyMigrationResult['stats'] | null>(null);
+  let legacyDiff = $state<MigrationDiffLine[]>([]);
+  let legacyBusy = $state(false);
   let editorPaneElement: HTMLElement | undefined = $state();
   let previewPaneElement: HTMLElement | undefined = $state();
   let resizeSession: ResizeSession | null = null;
@@ -330,7 +404,7 @@ Your audience is waiting!
   });
 
   $effect(() => {
-    saveLayoutPreferences({ editorPercent, outlineOpen, mobilePane, themePreference });
+    saveLayoutPreferences({ editorPercent, outlineOpen, mobilePane, themePreference, spellcheck });
   });
 
   $effect(() => {
@@ -456,11 +530,175 @@ Your audience is waiting!
     if (event.target === helpDialog) helpDialog?.close();
   }
 
+  function openDeckSettings(): void {
+    const active = document.activeElement;
+    const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
+    metadataLauncher = parentDetails?.querySelector<HTMLElement>('summary')
+      ?? (active instanceof HTMLElement ? active : null);
+    metadataForm = toMetadataForm(parseDeckMetadataFromSource(get(markdown)));
+    metadataSpellcheck = spellcheck;
+    metadataError = '';
+    metadataErrorField = null;
+    if (fileDetails) fileDetails.open = false;
+    metadataDialog?.showModal();
+    queueMicrotask(() => metadataDialog?.querySelector<HTMLInputElement>('#metadata-title')?.focus());
+  }
+
+  function handleMetadataClosed(): void {
+    metadataError = '';
+    metadataErrorField = null;
+    metadataLauncher?.focus();
+    metadataLauncher = null;
+  }
+
+  function handleMetadataBackdrop(event: MouseEvent): void {
+    if (event.target === metadataDialog) metadataDialog?.close();
+  }
+
+  function focusMetadataErrorField(event: MouseEvent): void {
+    event.preventDefault();
+    if (!metadataErrorField) return;
+    metadataDialog?.querySelector<HTMLElement>(`#metadata-${metadataErrorField}`)?.focus();
+  }
+
+  async function saveDeckSettings(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (metadataError) metadataError = '';
+    if (metadataErrorField) metadataErrorField = null;
+    const lang = metadataForm.lang.trim();
+    if (lang) {
+      try {
+        Intl.getCanonicalLocales(lang);
+      } catch {
+        metadataError = 'Language must be a valid BCP 47 language tag, such as en-CA.';
+        metadataErrorField = 'lang';
+        await tick();
+        metadataDialog?.querySelector<HTMLElement>('#metadata-lang')?.focus();
+        return;
+      }
+    }
+
+    const updates: DeckMetadataUpdate = {
+      title: metadataForm.title,
+      subtitle: metadataForm.subtitle,
+      date: metadataForm.date,
+      location: metadataForm.location,
+      speakers: metadataForm.speakers,
+      lang: metadataForm.lang,
+      durationMinutes: String(metadataForm.durationMinutes ?? ''),
+      closingTitle: metadataForm.closingTitle,
+      closingPrompt: metadataForm.closingPrompt,
+      contactEmail: metadataForm.contactEmail,
+      contactUrl: metadataForm.contactUrl,
+      presentationUrl: metadataForm.presentationUrl,
+      socialLinks: metadataForm.socialLinks,
+    };
+
+    try {
+      const content = get(markdown);
+      const result = updateDeckMetadata(content, updates);
+      if (result.changed) {
+        const delta = result.markdown.length - content.length;
+        const selectionStart = Math.max(0, Math.min(result.markdown.length, currentSnapshot.selectionStart + delta));
+        const selectionEnd = Math.max(selectionStart, Math.min(result.markdown.length, currentSnapshot.selectionEnd + delta));
+        pushUndoSnapshot(currentSnapshot);
+        lastTypingAt = 0;
+        applyHistorySnapshot({ markdown: result.markdown, selectionStart, selectionEnd });
+      }
+      spellcheck = metadataSpellcheck;
+      metadataDialog?.close();
+    } catch (error) {
+      console.warn('Could not save deck settings:', error);
+      metadataError = error instanceof DeckMetadataError ? error.message : 'The deck settings could not be saved.';
+      metadataErrorField = metadataError.startsWith('Duration') ? 'durationMinutes' : null;
+      await tick();
+      if (metadataErrorField === 'durationMinutes') {
+        metadataDialog?.querySelector<HTMLElement>('#metadata-durationMinutes')?.focus();
+      }
+    }
+  }
+
+  function openLegacyPicker(): void {
+    const active = document.activeElement;
+    const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
+    legacyLauncher = parentDetails?.querySelector<HTMLElement>('summary')
+      ?? (active instanceof HTMLElement ? active : null);
+    if (fileDetails) fileDetails.open = false;
+    legacyInput?.click();
+  }
+
+  async function handleLegacyFileChange(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      if (file.size > MAX_IMPORT_BYTES) {
+        throw new DeckImportError('too-large', 'That file is larger than the 1 MB import limit.');
+      }
+      const bytes = await file.arrayBuffer();
+      const source = decodeUtf8File(bytes);
+      const { migrateLegacyDeck, diffMigrationLines } = await import('$lib/legacy-migration');
+      const result = migrateLegacyDeck(source);
+      legacyFileName = file.name;
+      legacyBefore = source;
+      legacyAfter = result.markdown;
+      legacyWarnings = result.warnings;
+      legacyStats = result.stats;
+      legacyDiff = diffMigrationLines(source, result.markdown);
+      legacyBusy = false;
+      legacyDialog?.showModal();
+    } catch (error) {
+      console.warn('Legacy deck preview failed:', error);
+      deckMessage = error instanceof Error && error.name === 'LegacyMigrationError'
+        ? error.message
+        : readableImportError(error);
+    }
+  }
+
+  function handleLegacyClosed(): void {
+    legacyLauncher?.focus();
+    legacyLauncher = null;
+    legacyBusy = false;
+  }
+
+  function handleLegacyBackdrop(event: MouseEvent): void {
+    if (event.target === legacyDialog) legacyDialog?.close();
+  }
+
+  function migrationKindLabel(kind: MigrationWarningKind): string {
+    if (kind === 'converted') return 'Converted';
+    if (kind === 'lossy') return 'Lossy';
+    return 'Not carried over';
+  }
+
+  function downloadLegacyConversion(): void {
+    const stem = legacyFileName.replace(/\.(?:md|markdown|mdown|txt)$/i, '') || 'converted-deck';
+    downloadText(legacyAfter, `${stem}-marp.md`, 'text/markdown;charset=utf-8');
+  }
+
+  async function applyLegacyConversion(): Promise<void> {
+    if (legacyBusy || legacyAfter === legacyBefore) return;
+    const converted = legacyAfter;
+    legacyBusy = true;
+    legacyDialog?.close();
+    try {
+      await replaceDeck(converted, 'migration');
+      deckMessage = '';
+    } catch (error) {
+      console.warn('Could not apply the legacy conversion:', error);
+      deckMessage = describeStorageError(error);
+    } finally {
+      legacyBusy = false;
+    }
+  }
+
   function resetLayout(): void {
     editorPercent = DEFAULT_LAYOUT.editorPercent;
     outlineOpen = DEFAULT_LAYOUT.outlineOpen;
     mobilePane = DEFAULT_LAYOUT.mobilePane;
     themePreference = DEFAULT_LAYOUT.themePreference;
+    spellcheck = DEFAULT_LAYOUT.spellcheck;
     previousPane = 'editor';
   }
 
@@ -742,6 +980,7 @@ Your audience is waiting!
     if (reason === 'new-deck') return 'before the new deck was created';
     if (reason === 'import') return 'before the file was imported';
     if (reason === 'reset') return 'before the starter deck was restored';
+    if (reason === 'migration') return 'before the legacy deck was converted';
     return 'from an earlier action';
   }
 
@@ -960,6 +1199,13 @@ Your audience is waiting!
     onchange={handleFileChange}
     hidden
   />
+  <input
+    bind:this={legacyInput}
+    type="file"
+    accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain"
+    onchange={handleLegacyFileChange}
+    hidden
+  />
   <header class="app-header">
     <div class="app-brand">
       <p class="app-eyebrow">Authoring workspace</p>
@@ -988,6 +1234,8 @@ Your audience is waiting!
           <p class="menu-note">Drafts stay in this browser on this device. Export to keep another copy.</p>
           <button type="button" class="menu-item" onclick={() => openConfirmation('new')}>New deck…</button>
           <button type="button" class="menu-item" onclick={openFilePicker}>Open Markdown or JSON…</button>
+          <button type="button" class="menu-item" onclick={openLegacyPicker}>Convert legacy deck…</button>
+          <button type="button" class="menu-item" onclick={openDeckSettings}>Deck settings…</button>
           <hr class="menu-divider" />
           <button type="button" class="menu-item" onclick={exportMarkdown}>Export Markdown (.md)</button>
           <button type="button" class="menu-item" onclick={exportJson}>Export JSON (.json)</button>
@@ -1135,6 +1383,10 @@ Your audience is waiting!
         onRedo={redo}
         canUndo={undoStack.length > 0}
         canRedo={redoStack.length > 0}
+        metadata={deck?.metadata ?? {}}
+        {deckTitle}
+        {spellcheck}
+        lang={deck?.metadata.lang ?? ''}
       />
     </section>
 
@@ -1244,8 +1496,36 @@ Your audience is waiting!
         <p>
           Separate slides with a line containing three hyphens (<code>---</code>) outside front
           matter and fenced code. Marp front matter, themes, directives, math, Mermaid fences
-          and images work as Marp documents. Speaker notes are HTML comments that are not Marp
-          directives.
+          and images work as Marp documents. Speaker notes, resources and script use labelled
+          HTML comments; unlabelled comments remain speaker notes. Marp directive comments are
+          not support text.
+        </p>
+        <pre class="help-example"><code>&lt;!-- notes: ... --&gt;
+&lt;!-- resources: ... --&gt;
+&lt;!-- script: ... --&gt;</code></pre>
+        <p>
+          The editor spellcheck language comes from the optional <code>lang</code> front matter
+          field. Change it, and the spellcheck switch, in <strong>File → Deck settings…</strong>.
+        </p>
+        <h3>Source tools and metadata</h3>
+        <p>
+          The Format, Insert and Templates menus insert valid Marp Markdown at the caret. They
+          include heading, bold, italic, list, link, image with alt text, code, math, Mermaid,
+          speaker notes, resources, script, a two-column Markdown table, and explicit title and
+          closing slides. Undo and redo cover these inserted blocks. Mermaid templates include
+          an accessible title and description.
+        </p>
+        <p>
+          Optional Deck settings are saved as YAML front matter: title, subtitle, date, location,
+          speakers, language, timing, closing heading and prompt, contact and presentation links.
+          Unknown front matter and Marp directives are kept. The Templates menu uses these values
+          to insert ordinary slides; nothing is generated invisibly.
+        </p>
+        <p>
+          <strong>File → Convert legacy deck…</strong> previews an opt-in conversion from the
+          old Markdown Slides Editor. Review the warning list and line diff before applying;
+          the original file is untouched. Legacy <code>::</code> layouts, <code>Note:</code> and
+          reveal markers are never active in normal editing.
         </p>
         <h3>Saving and files</h3>
         <p>
@@ -1329,6 +1609,220 @@ Your audience is waiting!
                   ? 'Reset deck'
                   : 'Clear all local data'}
           </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog
+    bind:this={metadataDialog}
+    class="help-dialog settings-dialog"
+    aria-labelledby="metadata-heading"
+    aria-describedby="metadata-description"
+    onclose={handleMetadataClosed}
+    onclick={handleMetadataBackdrop}
+  >
+    <form class="help-form" onsubmit={saveDeckSettings}>
+      <header class="help-header">
+        <h2 id="metadata-heading">Deck settings</h2>
+        <button type="button" class="button" onclick={() => metadataDialog?.close()}>Cancel</button>
+      </header>
+      <!-- A scrollable dialog body is a keyboard-reachable scroll region. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="metadata-description">
+          Optional metadata stored in YAML front matter. Unknown fields and Marp directives are
+          kept. The Templates menu uses these values for explicit title and closing slides.
+        </p>
+        {#if metadataError}
+          <div class="metadata-error" role="alert">
+            <p id="metadata-error">{metadataError}</p>
+            {#if metadataErrorField}
+              <a href={`#metadata-${metadataErrorField}`} onclick={focusMetadataErrorField}>Review this field</a>
+            {/if}
+          </div>
+        {/if}
+
+        <fieldset class="settings-group">
+          <legend>Deck details</legend>
+          <div class="settings-field">
+            <label for="metadata-title">Deck title</label>
+            <input id="metadata-title" type="text" bind:value={metadataForm.title} />
+            <p class="settings-hint">Used for the workspace title and title-slide template.</p>
+          </div>
+          <div class="settings-field">
+            <label for="metadata-subtitle">Subtitle</label>
+            <input id="metadata-subtitle" type="text" bind:value={metadataForm.subtitle} />
+          </div>
+          <div class="settings-field">
+            <label for="metadata-date">Display date</label>
+            <input id="metadata-date" type="text" bind:value={metadataForm.date} />
+            <p class="settings-hint">Free text, for example 22 March 2026.</p>
+          </div>
+          <div class="settings-field">
+            <label for="metadata-location">Location</label>
+            <input id="metadata-location" type="text" bind:value={metadataForm.location} />
+          </div>
+          <div class="settings-field">
+            <label for="metadata-speakers">Speakers</label>
+            <input id="metadata-speakers" type="text" bind:value={metadataForm.speakers} aria-describedby="metadata-speakers-hint" />
+            <p class="settings-hint" id="metadata-speakers-hint">Separate names with semicolons.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>Language and timing</legend>
+          <div class="settings-field">
+            <label for="metadata-lang">Language (BCP 47)</label>
+            <input
+              id="metadata-lang"
+              type="text"
+              list="metadata-language-suggestions"
+              bind:value={metadataForm.lang}
+              aria-describedby={metadataErrorField === 'lang' ? 'metadata-lang-hint metadata-error' : 'metadata-lang-hint'}
+              aria-invalid={metadataErrorField === 'lang' ? 'true' : undefined}
+            />
+            <p class="settings-hint" id="metadata-lang-hint">
+              Sets the editor's spell-check language, for example en-CA. Leave empty for the browser default.
+            </p>
+          </div>
+          <datalist id="metadata-language-suggestions">
+            {#each LANGUAGE_SUGGESTIONS as code (code)}
+              <option value={code}></option>
+            {/each}
+          </datalist>
+          <div class="settings-checkbox">
+            <input id="metadata-spellcheck" type="checkbox" bind:checked={metadataSpellcheck} aria-describedby="metadata-spellcheck-hint" />
+            <label for="metadata-spellcheck">Check spelling in the editor</label>
+            <p class="settings-hint" id="metadata-spellcheck-hint">
+              Uses the browser dictionary for the language above. Stored with layout preferences, not in the deck.
+            </p>
+          </div>
+          <div class="settings-field">
+            <label for="metadata-durationMinutes">Presentation length (minutes)</label>
+            <input
+              id="metadata-durationMinutes"
+              type="number"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              bind:value={metadataForm.durationMinutes}
+              aria-describedby={metadataErrorField === 'durationMinutes' ? 'metadata-duration-hint metadata-error' : 'metadata-duration-hint'}
+              aria-invalid={metadataErrorField === 'durationMinutes' ? 'true' : undefined}
+            />
+            <p class="settings-hint" id="metadata-duration-hint">Optional; used by presenter tools and saved as durationMinutes.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>Closing slide</legend>
+          <div class="settings-field">
+            <label for="metadata-closingTitle">Closing heading</label>
+            <input id="metadata-closingTitle" type="text" bind:value={metadataForm.closingTitle} />
+            <p class="settings-hint">Defaults to “Questions?” when a closing slide is inserted.</p>
+          </div>
+          <div class="settings-field">
+            <label for="metadata-closingPrompt">Closing message</label>
+            <textarea id="metadata-closingPrompt" rows="2" bind:value={metadataForm.closingPrompt}></textarea>
+          </div>
+          <div class="settings-field">
+            <label for="metadata-contactEmail">Contact email</label>
+            <input id="metadata-contactEmail" type="email" autocomplete="email" bind:value={metadataForm.contactEmail} />
+          </div>
+          <div class="settings-field">
+            <label for="metadata-contactUrl">Contact URL</label>
+            <input id="metadata-contactUrl" type="url" autocomplete="url" bind:value={metadataForm.contactUrl} />
+          </div>
+          <div class="settings-field">
+            <label for="metadata-presentationUrl">Presentation URL</label>
+            <input id="metadata-presentationUrl" type="url" autocomplete="url" bind:value={metadataForm.presentationUrl} />
+          </div>
+          <div class="settings-field">
+            <label for="metadata-socialLinks">Social links or handles</label>
+            <input id="metadata-socialLinks" type="text" bind:value={metadataForm.socialLinks} />
+            <p class="settings-hint">Free text; separate several with semicolons.</p>
+          </div>
+        </fieldset>
+
+        <div class="confirm-actions">
+          <button type="button" class="button" onclick={() => metadataDialog?.close()}>Cancel</button>
+          <button type="submit" class="button button--primary">Save deck settings</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog
+    bind:this={legacyDialog}
+    class="help-dialog migration-dialog"
+    aria-labelledby="legacy-heading"
+    aria-describedby="legacy-description"
+    onclose={handleLegacyClosed}
+    onclick={handleLegacyBackdrop}
+  >
+    <div class="help-form">
+      <header class="help-header">
+        <h2 id="legacy-heading">Review legacy deck conversion</h2>
+        <button type="button" class="button" onclick={() => legacyDialog?.close()}>Close</button>
+      </header>
+      <!-- A scrollable dialog body is a keyboard-reachable scroll region. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="legacy-description">
+          Preview only. Nothing in the editor changes until you choose Apply converted deck.
+          The original file is untouched; applying replaces the current draft and keeps a
+          recovery copy of the previous draft.
+        </p>
+        <p class="migration-summary">
+          <strong>{legacyFileName}</strong>
+          {#if legacyStats}
+            <span>
+              · {legacyStats.directives} legacy blocks · {legacyStats.supportSections} support
+              sections · {legacyStats.revealMarkers} reveal markers · {legacyStats.generatedSlides}
+              generated slides
+            </span>
+          {/if}
+        </p>
+
+        {#if legacyAfter === legacyBefore}
+          <p class="migration-unchanged">No legacy syntax was detected. This is already a Marp-native deck, so the source is unchanged.</p>
+        {/if}
+
+        {#if legacyWarnings.length > 0}
+          <h3>Warnings and changes</h3>
+          <ul class="migration-warnings">
+            {#each legacyWarnings as warning, warningIndex (warningIndex)}
+              <li data-kind={warning.kind}>
+                <span class="migration-kind">{migrationKindLabel(warning.kind)}</span>
+                {warning.message}
+                {#if warning.count && warning.count > 1}<span class="migration-count">({warning.count} occurrences)</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        <h3>Line diff</h3>
+        <p class="settings-hint">
+          A line starting with + is added and a line starting with − is removed. Unchanged lines
+          begin with two spaces.
+        </p>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class="migration-diff"
+          role="group"
+          aria-label="Line diff between the original legacy deck and the converted Marp Markdown"
+          tabindex="0"
+        >
+          <pre>{#each legacyDiff as line, lineIndex (lineIndex)}<span class="migration-diff-line migration-diff-line--{line.kind}">{line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  '}{line.text}</span>{/each}</pre>
+        </div>
+
+        <div class="confirm-actions">
+          {#if legacyAfter !== legacyBefore}
+            <button type="button" class="button" onclick={downloadLegacyConversion}>Export converted Markdown</button>
+            <button type="button" class="button button--primary" onclick={applyLegacyConversion} disabled={legacyBusy}>
+              {legacyBusy ? 'Applying…' : 'Apply converted deck'}
+            </button>
+          {/if}
         </div>
       </div>
     </div>
@@ -1718,6 +2212,17 @@ Your audience is waiting!
     font-size: 1rem;
   }
 
+  .help-example {
+    margin: 0.5rem 0 0;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    background-color: var(--surface-subtle);
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .help-body p,
   .help-body ul {
     margin: 0.35rem 0 0;
@@ -1812,6 +2317,178 @@ Your audience is waiting!
     margin: 0.2rem 0;
     border: 0;
     border-top: 1px solid var(--border);
+  }
+
+  .settings-dialog {
+    width: min(44rem, calc(100vw - 2rem));
+  }
+
+  .settings-group {
+    min-width: 0;
+    margin: 0.85rem 0 0;
+    padding: 0.65rem 0.85rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 0.45rem;
+  }
+
+  .settings-group legend {
+    padding: 0 0.35rem;
+    font-weight: 700;
+  }
+
+  .settings-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.7rem;
+  }
+
+  .settings-field label,
+  .settings-checkbox label {
+    font-weight: 600;
+  }
+
+  .settings-field input,
+  .settings-field textarea {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.3rem;
+    background-color: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+
+  .settings-field textarea {
+    min-height: 4.5rem;
+    resize: vertical;
+  }
+
+  .help-body .settings-hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .settings-checkbox {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: 0.1rem 0.5rem;
+    margin-top: 0.8rem;
+  }
+
+  .settings-checkbox input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.2rem;
+    accent-color: var(--accent);
+  }
+
+  .settings-checkbox .settings-hint {
+    grid-column: 2;
+  }
+
+  .metadata-error {
+    margin-top: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--danger-text);
+    border-radius: 0.35rem;
+    background-color: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .help-body .metadata-error p {
+    margin: 0;
+  }
+
+  .metadata-error a {
+    color: inherit;
+    font-weight: 600;
+  }
+
+  .migration-dialog {
+    width: min(60rem, calc(100vw - 2rem));
+  }
+
+  .migration-summary {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .migration-unchanged {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background-color: var(--surface-subtle);
+  }
+
+  .migration-warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0;
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  .migration-warnings li {
+    padding: 0.45rem 0.6rem;
+    border-inline-start: 4px solid var(--border-strong);
+    border-radius: 0.25rem;
+    background-color: var(--surface-subtle);
+  }
+
+  .migration-warnings li[data-kind='lossy'] {
+    border-inline-start-color: var(--accent);
+  }
+
+  .migration-warnings li[data-kind='unsupported'] {
+    border-inline-start-color: var(--danger-text);
+  }
+
+  .migration-kind {
+    display: inline-block;
+    margin-inline-end: 0.4rem;
+    font-weight: 700;
+  }
+
+  .migration-count {
+    margin-inline-start: 0.25rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .migration-diff {
+    max-height: 20rem;
+    overflow: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background-color: var(--surface-subtle);
+  }
+
+  .migration-diff pre {
+    min-width: max-content;
+    margin: 0;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+
+  .migration-diff-line {
+    display: block;
+  }
+
+  .migration-diff-line--added {
+    background-color: var(--accent-soft);
+  }
+
+  .migration-diff-line--removed {
+    background-color: var(--danger-soft);
+    color: var(--danger-text);
   }
 
   .confirm-dialog {
