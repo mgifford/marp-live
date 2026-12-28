@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 67 Vitest tests and 63 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 73 Vitest tests and 66 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -117,6 +117,14 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 3. Deny fullscreen permission or use a browser without the API: confirm the `Fullscreen is unavailable in this browser.` alert is announced and the control can retry (ACC automates the injected rejection; record the real-browser path).
 4. Repeat with NVDA/VoiceOver: slide position announcements should occur on real slide changes but not spam on every key up. Check the live region and that inactive slides are not exposed in presentation mode.
 5. Open standalone exported HTML directly (M-EXPORT-01) and repeat: Present slides button is keyboard reachable, Next/Previous/Exit work, exit returns focus, and it works without the editor or a server.
+
+## M-DESIGN-01 — Deck design dialog and template menu
+
+1. Open **File → Deck design…**. Confirm the dialog is named, focus moves to the Theme select, all fields have labels/hints, and the native selects expose theme names from the Marp renderer plus the selected theme's size presets and theme-default/on/off slide numbering.
+2. Change theme, size and slide numbers one at a time. Confirm the changed-lines preview updates, Apply is disabled with no change, and Cancel/Escape restores focus to the File summary without editing source. Inspect the preview at 320px and 200%/400% zoom; check scrollable dialog content and escaped labels.
+3. Apply: confirm source changes only in front-matter fields, unknown YAML/comments/body are preserved, deck preview updates, Undo restores the exact prior source and Redo reapplies. Reload and check the setting persists. Try malformed YAML: an alert must explain the refusal and the dialog must not open or change source.
+4. Open the Templates menu with keyboard. Confirm arrow/Home/End navigation, Escape returning to summary, visible scrolling if needed, and all names including Title, Section heading, Standard content, Text + image, Two-column layout, Comparison table, Quote, Callout, Chart or diagram, Code example, Math example, References and Closing. Insert Quote/Chart, confirm selection/caret and one-step undo.
+5. With NVDA/VoiceOver, confirm dialog label/description, field changes, template buttons and status. Inspect disabled/enabled Apply announcements, preview diff text and no focus lost to background. Record unknown custom CSS/theme behavior and any wording gaps.
 
 ## M-APPEAR-01 — Presentation appearance with assistive technology and a projector
 

@@ -51,6 +51,11 @@
   import type { StorageBackend, StoredBackup, StoredDraft, StoredDraftJournal } from '$lib/draft-storage';
   import { DeckMetadataError, parseDeckMetadataFromSource, updateDeckMetadata } from '$lib/metadata';
   import type { DeckMetadata, DeckMetadataUpdate } from '$lib/metadata';
+  import { DeckDesignError, diffDeckDesign, readDeckDesign, updateDeckDesign } from '$lib/design';
+  import type { DeckDesignSelection, DeckPagination } from '$lib/design';
+  import { diffLines } from '$lib/line-diff';
+  import type { LineDiffLine } from '$lib/line-diff';
+  import type { MarpThemeSummary } from '$lib/marp';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
   import type { LegacyMigrationResult, MigrationDiffLine, MigrationWarning, MigrationWarningKind } from '$lib/legacy-migration';
 
@@ -295,6 +300,18 @@ Your audience is waiting!
   let metadataSpellcheck = $state(true);
   let metadataError = $state('');
   let metadataErrorField = $state<MetadataErrorField | null>(null);
+  let designDialog: HTMLDialogElement | undefined = $state();
+  let designLauncher: HTMLElement | null = null;
+  let designThemes = $state<MarpThemeSummary[]>([]);
+  let designTheme = $state('default');
+  let designSize = $state('');
+  let designSizeOptions = $state<{ value: string; label: string }[]>([]);
+  let designPagination = $state<DeckPagination>('inherit');
+  let designInitial: DeckDesignSelection | null = null;
+  let designPreviewMarkdown = $state<string | null>(null);
+  let designDiff = $state<LineDiffLine[]>([]);
+  let designChanged = $state(false);
+  let designError = $state('');
   let legacyDialog: HTMLDialogElement | undefined = $state();
   let legacyInput: HTMLInputElement | undefined = $state();
   let legacyLauncher: HTMLElement | null = null;
@@ -663,6 +680,145 @@ Your audience is waiting!
         metadataDialog?.querySelector<HTMLElement>('#metadata-durationMinutes')?.focus();
       }
     }
+  }
+
+  function buildDesignSizeOptions(themeName: string, includeSaved = false): { value: string; label: string }[] {
+    const theme = designThemes.find(item => item.name === themeName);
+    const options = (theme?.sizes ?? []).map(size => ({
+      value: size.name,
+      label: `${size.name} (${size.width} × ${size.height})`,
+    }));
+    if (includeSaved && designSize && !options.some(option => option.value === designSize)) {
+      options.push({ value: designSize, label: `${designSize} (saved in source)` });
+    }
+    return options;
+  }
+
+  function currentDesignSelection(): DeckDesignSelection {
+    return { theme: designTheme, size: designSize, pagination: designPagination };
+  }
+
+  function refreshDesignPreview(): void {
+    if (!designInitial) {
+      designChanged = false;
+      designPreviewMarkdown = null;
+      designDiff = [];
+      designError = '';
+      return;
+    }
+    const change = diffDeckDesign(designInitial, currentDesignSelection());
+    if (!change) {
+      designChanged = false;
+      designPreviewMarkdown = get(markdown);
+      designDiff = [];
+      designError = '';
+      return;
+    }
+    try {
+      const content = get(markdown);
+      const result = updateDeckDesign(content, change);
+      designChanged = result.changed;
+      designPreviewMarkdown = result.markdown;
+      designDiff = result.changed ? diffLines(content, result.markdown).filter(line => line.kind !== 'same') : [];
+      designError = '';
+    } catch (error) {
+      console.warn('Could not preview deck design:', error);
+      designChanged = false;
+      designPreviewMarkdown = null;
+      designDiff = [];
+      designError = error instanceof DeckDesignError ? error.message : 'The deck design could not be previewed.';
+    }
+  }
+
+  async function openDeckDesign(): Promise<void> {
+    if (!draftReady) return;
+    const active = document.activeElement;
+    const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
+    const launcher = parentDetails?.querySelector<HTMLElement>('summary')
+      ?? (active instanceof HTMLElement ? active : null);
+    if (fileDetails) fileDetails.open = false;
+    let themes: MarpThemeSummary[];
+    try {
+      const { getMarpThemeCatalog } = await import('$lib/marp');
+      themes = await getMarpThemeCatalog();
+    } catch (error) {
+      console.warn('Could not load the Marp theme catalogue:', error);
+      deckMessage = 'The deck theme catalogue could not be loaded. The source is unchanged.';
+      return;
+    }
+    let current: DeckDesignSelection;
+    try {
+      current = readDeckDesign(get(markdown));
+    } catch (error) {
+      console.warn('Could not read deck design:', error);
+      deckMessage = error instanceof DeckDesignError ? error.message : 'The deck design could not be read. The source is unchanged.';
+      return;
+    }
+    if (!themes.some(theme => theme.name === current.theme)) {
+      themes = [...themes, { name: current.theme, width: 0, height: 0, sizes: [] }];
+    }
+    designLauncher = launcher;
+    designThemes = themes;
+    designInitial = current;
+    designTheme = current.theme;
+    designSize = current.size;
+    designPagination = current.pagination;
+    designSizeOptions = buildDesignSizeOptions(current.theme, true);
+    designError = '';
+    refreshDesignPreview();
+    designDialog?.showModal();
+    queueMicrotask(() => designDialog?.querySelector<HTMLSelectElement>('#design-theme')?.focus());
+  }
+
+  function handleDesignClosed(): void {
+    designInitial = null;
+    designPreviewMarkdown = null;
+    designDiff = [];
+    designChanged = false;
+    designError = '';
+    designSizeOptions = [];
+    designThemes = [];
+    designLauncher?.focus();
+    designLauncher = null;
+  }
+
+  function handleDesignBackdrop(event: MouseEvent): void {
+    if (event.target === designDialog) designDialog?.close();
+  }
+
+  function handleDesignThemeChange(value: string): void {
+    designTheme = value;
+    designSizeOptions = buildDesignSizeOptions(value);
+    if (!designSizeOptions.some(option => option.value === designSize)) designSize = '';
+    refreshDesignPreview();
+  }
+
+  function handleDesignSizeChange(value: string): void {
+    designSize = value;
+    refreshDesignPreview();
+  }
+
+  function handleDesignPaginationChange(value: string): void {
+    designPagination = value === 'on' || value === 'off' ? value : 'inherit';
+    refreshDesignPreview();
+  }
+
+  function saveDeckDesign(event: SubmitEvent): void {
+    event.preventDefault();
+    if (!designChanged || designPreviewMarkdown === null) return;
+    const content = get(markdown);
+    const candidate = designPreviewMarkdown;
+    if (candidate === content) {
+      designDialog?.close();
+      return;
+    }
+    const delta = candidate.length - content.length;
+    const selectionStart = Math.max(0, Math.min(candidate.length, currentSnapshot.selectionStart + delta));
+    const selectionEnd = Math.max(selectionStart, Math.min(candidate.length, currentSnapshot.selectionEnd + delta));
+    pushUndoSnapshot(currentSnapshot);
+    lastTypingAt = 0;
+    applyHistorySnapshot({ markdown: candidate, selectionStart, selectionEnd });
+    designDialog?.close();
   }
 
   function openLegacyPicker(): void {
@@ -1475,6 +1631,7 @@ Your audience is waiting!
           <button type="button" class="menu-item" onclick={openFilePicker} disabled={!draftReady}>Open Markdown or JSON…</button>
           <button type="button" class="menu-item" onclick={openLegacyPicker} disabled={!draftReady}>Convert legacy deck…</button>
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
+          <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>
           <hr class="menu-divider" />
           <button type="button" class="menu-item" onclick={exportMarkdown} disabled={!draftReady}>Export Markdown (.md)</button>
           <button type="button" class="menu-item" onclick={exportJson} disabled={!draftReady}>Export JSON (.json)</button>
@@ -2018,6 +2175,84 @@ Your audience is waiting!
         <div class="confirm-actions">
           <button type="button" class="button" onclick={() => metadataDialog?.close()}>Cancel</button>
           <button type="submit" class="button button--primary">Save deck settings</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog
+    bind:this={designDialog}
+    class="help-dialog settings-dialog design-dialog"
+    aria-labelledby="design-heading"
+    aria-describedby="design-description"
+    onclose={handleDesignClosed}
+    onclick={handleDesignBackdrop}
+  >
+    <form class="help-form" onsubmit={saveDeckDesign}>
+      <header class="help-header">
+        <h2 id="design-heading">Deck design</h2>
+        <button type="button" class="button" onclick={() => designDialog?.close()}>Cancel</button>
+      </header>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="design-description">
+          Choose Marp front matter for the theme, slide size and slide numbers. Nothing changes
+          until you apply the previewed source edit; Apply is one undoable edit and preserves
+          unknown YAML, comments and deck content.
+        </p>
+        {#if designError}
+          <div class="metadata-error" role="alert"><p>{designError}</p></div>
+        {/if}
+        <fieldset class="settings-group">
+          <legend>Marp design directives</legend>
+          <div class="settings-field">
+            <label for="design-theme">Theme</label>
+            <select id="design-theme" bind:value={designTheme} onchange={(event) => handleDesignThemeChange((event.currentTarget as HTMLSelectElement).value)}>
+              {#each designThemes as theme (theme.name)}
+                <option value={theme.name}>{theme.name}</option>
+              {/each}
+            </select>
+            <p class="settings-hint">Theme names come from the Marp renderer. Unknown author-specified names are shown so they are not lost.</p>
+          </div>
+          <div class="settings-field">
+            <label for="design-size">Slide size</label>
+            <select id="design-size" bind:value={designSize} onchange={(event) => handleDesignSizeChange((event.currentTarget as HTMLSelectElement).value)}>
+              <option value="">Theme default</option>
+              {#each designSizeOptions as size (size.value)}
+                <option value={size.value}>{size.label}</option>
+              {/each}
+            </select>
+            <p class="settings-hint">Sizes are the presets declared by the selected Marp theme. The fixed slide aspect ratio is preserved.</p>
+          </div>
+          <div class="settings-field">
+            <label for="design-paginate">Slide numbers</label>
+            <select id="design-paginate" bind:value={designPagination} onchange={(event) => handleDesignPaginationChange((event.currentTarget as HTMLSelectElement).value)}>
+              <option value="inherit">Theme default</option>
+              <option value="on">Show slide numbers</option>
+              <option value="off">Hide slide numbers</option>
+            </select>
+            <p class="settings-hint">Writes the Marp <code>paginate</code> directive only when you choose an explicit value.</p>
+          </div>
+        </fieldset>
+        <section class="design-preview" aria-labelledby="design-preview-heading">
+          <h3 id="design-preview-heading">Source change preview</h3>
+          {#if designChanged}
+            <p class="settings-hint">Changed front-matter lines only; the deck body stays unchanged.</p>
+            <div class="migration-diff design-diff" role="group" aria-label="Line diff between the current source and proposed design">
+              <pre>{#each designDiff as line, lineIndex (lineIndex)}<span class="migration-diff-line migration-diff-line--{line.kind}">{line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  '}{line.text}</span>{/each}</pre>
+            </div>
+          {:else}
+            <p class="settings-hint">No front-matter change yet. Choose a different option to preview the exact source change.</p>
+          {/if}
+        </section>
+        <p class="settings-hint">
+          Custom <code>style</code> CSS and unknown directives are kept. Themes and CSS render inside
+          the sandbox; only use CSS you trust. Inline global directives later in the source can
+          override front matter.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="button" onclick={() => designDialog?.close()}>Cancel</button>
+          <button type="submit" class="button button--primary" disabled={!designChanged}>Apply design</button>
         </div>
       </div>
     </form>
@@ -2635,6 +2870,7 @@ Your audience is waiting!
   }
 
   .settings-field input,
+  .settings-field select,
   .settings-field textarea {
     width: 100%;
     min-height: 2.75rem;
@@ -2693,6 +2929,19 @@ Your audience is waiting!
   .metadata-error a {
     color: inherit;
     font-weight: 600;
+  }
+
+  .design-dialog {
+    width: min(54rem, calc(100vw - 2rem));
+  }
+
+  .design-preview {
+    margin-top: 0.9rem;
+  }
+
+  .design-preview h3 {
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
   }
 
   .migration-dialog {

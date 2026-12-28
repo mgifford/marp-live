@@ -16,6 +16,7 @@ import {
   insertSlideBreak,
   insertSpeakerNotes,
   insertTitleSlide,
+  MARKDOWN_TEMPLATES,
   wrapBold,
   wrapItalic,
 } from '../insertions';
@@ -110,5 +111,33 @@ describe('insertion helpers', () => {
     expect(appended.markdown).toContain('# Existing');
     expect(appended.markdown).toContain('\n---\n\n<!-- _class: lead -->');
     expect(appended.markdown).toContain('# Thanks');
+  });
+});
+
+describe('native Markdown templates', () => {
+  it('registers the full template range as editable Markdown with selected placeholders', () => {
+    expect(MARKDOWN_TEMPLATES.map(template => template.label)).toEqual([
+      'Section heading', 'Standard content', 'Text + image', 'Two-column layout',
+      'Comparison table', 'Quote', 'Callout', 'Chart or diagram', 'Code example',
+      'Math example', 'References',
+    ]);
+    for (const template of MARKDOWN_TEMPLATES) {
+      const result = template.insertion('Body', 4, 4);
+      expect(result.markdown.length).toBeGreaterThan(4);
+      expect(result.selectionEnd).toBeGreaterThan(result.selectionStart);
+      expect(result.markdown).not.toMatch(/^\s*::/m);
+      expect(result.markdown.slice(result.selectionStart, result.selectionEnd).length).toBeGreaterThan(0);
+    }
+    const byId = Object.fromEntries(MARKDOWN_TEMPLATES.map(template => [template.id, template.insertion('', 0, 0).markdown]));
+    expect(byId.section).toContain('<!-- _class: lead -->');
+    expect(byId['text-image']).toContain('![Describe what the image shows](');
+    expect(byId.comparison).toContain('| Option | Strength | Trade-off |');
+    expect(byId.quote).toContain('> A short quotation');
+    expect(byId.callout).toContain('**Key point:**');
+    expect(byId.chart).toContain('accTitle: Two-step process');
+    expect(byId.chart).toContain('accDescr: The first step leads to the second.');
+    expect(byId.code).toContain('```js');
+    expect(byId.math).toContain('$$');
+    expect(byId.references).toContain('- [Reference title](https://example.com/reference)');
   });
 });

@@ -10,7 +10,6 @@
     insertCodeBlock,
     insertImage,
     insertInlineMath,
-    insertLayoutTemplate,
     insertLink,
     insertMermaidDiagram,
     insertResources,
@@ -18,6 +17,7 @@
     insertSlideBreak as insertSlideBreakText,
     insertSpeakerNotes,
     insertTitleSlide,
+    MARKDOWN_TEMPLATES,
     wrapBold,
     wrapItalic,
   } from '$lib/insertions';
@@ -264,8 +264,16 @@
     <details class="editor-menu">
       <summary class="tool-button" aria-disabled={disabled ? 'true' : undefined} onclick={(event) => { if (disabled) event.preventDefault(); }}>Templates</summary>
       <div class="editor-menu-panel">
-        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertLayoutTemplate)}>Two-column layout</button>
         <button type="button" class="editor-menu-item" disabled={disabled} onclick={applyTitleSlide}>Title slide</button>
+        {#each MARKDOWN_TEMPLATES as template (template.id)}
+          <button
+            type="button"
+            class="editor-menu-item"
+            disabled={disabled}
+            title={template.hint}
+            onclick={() => runInsertion(template.insertion)}
+          >{template.label}</button>
+        {/each}
         <button type="button" class="editor-menu-item" disabled={disabled} onclick={applyClosingSlide}>Closing slide</button>
       </div>
     </details>
@@ -389,7 +397,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
-    width: min(16rem, calc(100vw - 2rem));
+    width: min(18rem, calc(100vw - 2rem));
+    max-height: min(30rem, 70vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 0.35rem;
     border: 1px solid var(--border-strong);
     border-radius: 0.4rem;

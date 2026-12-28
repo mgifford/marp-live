@@ -25,7 +25,7 @@ pnpm measure --check --json artifacts/load-measurements.json
   worktree. After numbers include the Phase 1D toolchain upgrade, Phase 2A
   workspace, Phase 2B draft UI + reliability, Phase 2C source tools/metadata and
   the Phase 2 accessibility acceptance changes and the Phase 3.1 presentation
-  appearance. The opt-in legacy converter is a separate lazy chunk and is not in the cold plain load.
+  appearance and the Phase 3.2 theme/template foundation. The opt-in legacy converter is a separate lazy chunk and is not in the cold plain load.
 - Values below are the median of three consecutive local runs on the same
   machine (macOS arm64, Node 22.23.5). This is a regression signal, not a
   cross-device performance claim. CI enforces bytes/requests, not timings,
@@ -39,23 +39,23 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 8 | 1,351,186 → 1,258,957 | 1,081 → 1,067 |
-| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 921 |
-| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,895 | 931 → 909 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 389 |
+| Plain deck, cold load | 8 → 8 | 1,351,186 → 1,262,824 | 1,081 → 1,078 |
+| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 950 |
+| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,910 | 931 → 905 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 392 |
 | 60-slide update | 0 → 0 | 0 → 0 | 954 → 517 |
 
-The cold plain load saves **92,229 encoded bytes** with the same request count.
+The cold plain load saves **88,362 encoded bytes** with the same request count.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(8 requests, 1,258,957 bytes), still below baseline. The legacy migration
+(8 requests, 1,262,824 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
 upgrade, Mermaid is split into on-demand chunks: the diagram column therefore
 looks larger by itself, while the total diagram page is still lower
-(1,418,742 → 1,398,852 encoded bytes) and the plain page no longer pays for
+(1,418,742 → 1,402,734 encoded bytes) and the plain page no longer pays for
 Mermaid. The long-deck timing median was lower after the change, but it is
 noticeably noisy (one later local run was close to the baseline value), which
 is why timings are recorded rather than gated.
@@ -84,10 +84,11 @@ with Phase 2C: source tools, Deck settings metadata and the YAML editor added
 37,797 measured bytes to the Phase 2B cold load (after moving the opt-in
 migration converter to a lazy chunk). The Phase 2B reliability pass adds a
 further 1,966 bytes; the Phase 2 accessibility acceptance changes add 257
-more; the Phase 3.1 presentation appearance adds another 1,425. All remain
-within the unchanged cap, so no second budget increase is needed. The cap
-leaves about 3.3% headroom over 1,258,957 and is still 51,186 bytes below the
-original 1,351,186 baseline. Request counts are
+more; the Phase 3.1 presentation appearance adds another 1,425; and the
+Phase 3.2 theme/template foundation adds 3,867. All remain within the unchanged
+cap, so no second budget increase is needed. The cap leaves about 2.9%
+headroom over 1,262,824 and is still 51,186 bytes below the original 1,351,186
+baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table
 and the budget in `scripts/measure-load.mjs` in the same PR with the reason.
