@@ -185,7 +185,7 @@ for the scope of the automated and manual checks.
 - Marp Core handles slide syntax, frontmatter, and themes. Raw HTML in author Markdown is disabled; standard Markdown links/images and Marp directives remain supported. Emoji stay as text instead of loading Twemoji from a CDN.
 - Mermaid code fences are enhanced after Marp rendering and loaded only when a deck contains a diagram. Strict-mode diagrams become SVG images with accessible alternatives; invalid diagrams remain visible as code.
 - Preview runs in an opaque-origin sandbox. Preview and HTML export use a content security policy that allows only the application's presentation script, inline styles, HTTPS image/font resources and data images. External images and fonts may still contact third-party servers.
-- The editor theme follows the system by default; changing it does not invert slide colors.
+- The editor theme follows the system by default; changing it does not invert slide colors. A valid frontmatter `lang` (BCP 47) sets the editor spellcheck language and the preview/export document language; an invalid tag falls back to English.
 - The draft is stored only in this browser on this device (IndexedDB, or localStorage fallback), separately from layout preferences. It is not a cloud backup; clearing site data removes it. Export Markdown or JSON to keep a copy elsewhere. Undo history is in-tab only; the previous-draft recovery copy survives reload until dismissed or replaced.
 - This fork publishes only to [mgifford.github.io/marp-live/](https://mgifford.github.io/marp-live/). The separate upstream production hostname is not used.
 - The checks workflow validates a full (production and development) dependency audit, lint, Svelte and TypeScript types, unit tests, production build, Chromium browser/axe tests, an SBOM and load budgets. Manual assistive-technology testing is still needed; the [workspace design record](docs/workspace-design.md#manual-checks-still-outstanding) tracks its own gaps.
@@ -195,7 +195,10 @@ for the scope of the automated and manual checks.
 See [workspace design and accessibility](docs/workspace-design.md) for the
 workspace screenshots, interaction changes and manual-check gaps,
 [local drafts, files and recovery](docs/local-drafts.md) for the Phase 2B
-storage model, formats, limits and multi-tab policy, and
+storage model, formats, limits and multi-tab policy,
+[the ATAG/WCAG baseline](docs/ATAG.md) and
+[manual accessibility test plan](docs/accessibility-manual-tests.md) for the
+criterion-level status, evidence map and unexecuted manual scenarios, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after

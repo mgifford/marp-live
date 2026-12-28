@@ -1,7 +1,10 @@
 # Presentation accessibility testing
 
 This project has two distinct accessibility surfaces: the editing interface
-and the presentation generated from an author's Markdown. Marp Core remains
+and the presentation generated from an author's Markdown. The criterion-level
+baseline and WCAG 2.2 AA overlay are in [ATAG](ATAG.md); scripts and the
+not-yet-executed session ledger are in [manual accessibility tests](accessibility-manual-tests.md).
+Marp Core remains
 the source of slide markup, slide boundaries, themes and directives. The
 presentation runtime adds controls around that markup, not a second renderer.
 
@@ -10,9 +13,14 @@ presentation runtime adds controls around that markup, not a second renderer.
 Run `pnpm exec vitest run` and `pnpm test:browser` against a production build.
 The browser suite covers editor names, focus, axe WCAG A/AA checks on the
 authoring UI (excluding the sandboxed iframe), narrow layout, forced colors,
-Marp/Mermaid rendering, HTML export, slide navigation, theme preservation,
-keyboard behavior and focus restoration. Phase 2A workspace checks also cover
-the outline, pane tabs, resizable splitter and Help dialog; see
+Marp/Mermaid/math rendering, HTML export, slide navigation, theme preservation,
+keyboard behavior and focus restoration. Acceptance coverage adds rejected
+fullscreen (announced alert plus successful retry), preview render-error
+retention/recovery, prefers-contrast and reduced-motion tokens, dark-theme axe,
+MathJax text labels, document-language propagation and axe scans of exported
+title/closing template output in normal and presentation modes. Phase 2A
+workspace checks also cover the outline, pane tabs, resizable splitter, skip
+link/tab order and Help dialog; see
 [workspace design and accessibility](workspace-design.md) for its captures,
 automated evidence and outstanding manual checks. The tests do not establish
 WCAG conformance for the authored slide content.
@@ -34,9 +42,20 @@ and a Mermaid diagram with a meaningful accessible title and description.
 | Theme switching | The current preview document and slide design are preserved when the editor switches themes. |
 
 Record browser/version, operating system, assistive technology/version, deck,
-expected result, actual result and any reproducible issue. Manual screen reader
-and real browser/device checks are still required; emulated preferences and axe
+expected result, actual result and any reproducible issue. The detailed
+scripts, matrix and ledger are in
+[manual accessibility tests](accessibility-manual-tests.md); no manual
+session has been recorded for the current snapshot. Manual screen-reader and
+real browser/device checks are still required; emulated preferences and axe
 are not substitutes for these checks.
+
+The preview and standalone export document `<html lang>` now follows a valid
+frontmatter `lang` (canonicalised, falling back to `en`). MathJax SVG images
+receive a `Math: …` accessible name from the exact parsed TeX source; this
+removes the unnamed-image barrier but is not a substitute for a useful
+author-provided explanation of complex math. The MathJax label is a text
+alternative, not a full MathML-to-speech quality evaluation; record it in the
+manual screen-reader pass.
 
 ## Author responsibilities
 

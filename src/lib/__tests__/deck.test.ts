@@ -144,4 +144,11 @@ describe('structured support comments and metadata', () => {
     expect(deck.title).toBe('Heading title');
     expect(deck.metadata.lang).toBe('fr');
   });
+
+  it('applies a valid deck lang to the preview/export document and falls back for invalid tags', async () => {
+    const valid = await renderDeck('---\nlang: fr-ca\n---\n# Bonjour');
+    expect(valid.html).toContain('<html lang="fr-CA">');
+    const invalid = await renderDeck('---\nlang: not a tag\n---\n# Hello');
+    expect(invalid.html).toContain('<html lang="en">');
+  });
 });
