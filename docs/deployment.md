@@ -67,14 +67,16 @@ site or changes browser storage outside its temporary browser context.
 3. **Interactive production smoke** in a fresh headless Chromium context:
    - default workspace, preview position, outline toggle and accessible splitter;
    - File menu entries for New/Open, **Convert legacy deck…**, **Deck settings…**
-     and all three exports;
+     and all three exports, plus the real opt-in legacy conversion preview:
+     warning/diff presence, unchanged editor before Apply, Apply, reload and the
+     recovery banner;
    - Format, Insert and Templates source-tool menus;
    - a synthetic Unicode draft with a labelled note: type it, observe
      `dirty` → `saving` → `saved`, reload, require `Draft restored from this device` and the
      exact source, and see the speaker note in the Support panel;
    - native source insertion (bold) and undo;
-   - present fullscreen, slide position, End to the second slide, Escape exit
-     and return of focus to the Present fullscreen button.
+   - present fullscreen, slide position, End to the last migrated slide, Escape
+     exit and return of focus to the Present fullscreen button.
    - page errors, failed same-origin responses and third-party requests fail the
      smoke.
 
