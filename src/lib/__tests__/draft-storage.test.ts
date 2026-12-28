@@ -6,6 +6,11 @@ import {
   clearAllAppLocalData,
   clearDraft,
   clearDraftBackup,
+  clearDraftJournal,
+  clearLocalDraftCandidate,
+  listDraftJournals,
+  loadLocalDraftCandidate,
+  saveDraftJournal,
   getStorageBackend,
   loadDraft,
   loadDraftBackup,
@@ -104,5 +109,32 @@ describe('local draft storage', () => {
     expect((await loadDraft())?.markdown).toBe('# Current');
     await clearDraft();
     expect(await loadDraft()).toBeNull();
+  });
+});
+
+describe('unload journal and fallback candidates', () => {
+  it('keeps independent per-tab unload journals and clears only the requested one', () => {
+    expect(saveDraftJournal('# Tab A unsaved', 'tab-a')).toBe(true);
+    expect(saveDraftJournal('# Tab B unsaved', 'tab-b')).toBe(true);
+    expect(listDraftJournals().map(journal => [journal.clientId, journal.markdown]).sort()).toEqual([
+      ['tab-a', '# Tab A unsaved'],
+      ['tab-b', '# Tab B unsaved'],
+    ]);
+    clearDraftJournal('tab-a');
+    expect(listDraftJournals().map(journal => journal.clientId)).toEqual(['tab-b']);
+    clearDraftJournal('tab-b');
+    expect(listDraftJournals()).toEqual([]);
+    expect(saveDraftJournal('x'.repeat(1_000_001), 'tab-c')).toBe(false);
+    expect(listDraftJournals()).toEqual([]);
+  });
+
+  it('reads and clears a local fallback draft candidate when IndexedDB is active', async () => {
+    await saveDraftIfRevision('# Fallback candidate', null, 'tab-a');
+    expect(loadLocalDraftCandidate()).toMatchObject({ markdown: '# Fallback candidate', revision: 1 });
+    clearLocalDraftCandidate();
+    expect(loadLocalDraftCandidate()).toBeNull();
+
+    localStorage.setItem(DRAFT_STORAGE_KEY, '{not json');
+    expect(() => loadLocalDraftCandidate()).toThrowError(DraftStorageError);
   });
 });

@@ -204,7 +204,7 @@ async function checkBrowserSmoke(revision) {
     const marker = `Production smoke ${revision.slice(0, 12)}`;
     const smokeMarkdown = `# ${marker}\n\nThis is a synthetic production smoke draft — café ✓.\n\n<!-- notes: Synthetic note for production smoke. -->\n\n---\n\n## Second slide\n\n- First point\n- Second point\n`;
     await editor.fill(smokeMarkdown);
-    await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', 'saving', { timeout: 5_000 });
+    await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', /^(dirty|saving)$/, { timeout: 5_000 });
     await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 });
 
     await page.reload({ waitUntil: 'domcontentloaded' });

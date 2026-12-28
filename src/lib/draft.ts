@@ -2,6 +2,9 @@ export const DECK_EXPORT_FORMAT = 'marp-live-deck';
 export const DECK_EXPORT_VERSION = 1;
 export const MAX_DECK_BYTES = 1_000_000;
 export const MAX_IMPORT_BYTES = MAX_DECK_BYTES;
+/** JSON escaping (up to six characters per source byte) can legitimately make an
+ * envelope much larger than the decoded Markdown limit. Keep a separate bound. */
+export const MAX_JSON_IMPORT_BYTES = MAX_DECK_BYTES * 16;
 export const MARKDOWN_FILE_NAME = 'slides.md';
 export const JSON_FILE_NAME = 'slides.json';
 export const HTML_FILE_NAME = 'slides.html';
@@ -51,11 +54,11 @@ export function utf8ByteLength(text: string): number {
 }
 
 /** Decode a UTF-8 file without silently replacing malformed byte sequences. */
-export function decodeUtf8File(bytes: ArrayBuffer): string {
-  if (bytes.byteLength > MAX_IMPORT_BYTES) {
+export function decodeUtf8File(bytes: ArrayBuffer, maxBytes = MAX_IMPORT_BYTES): string {
+  if (bytes.byteLength > maxBytes) {
     throw new DeckImportError(
       'too-large',
-      `That file is larger than the ${Math.round(MAX_IMPORT_BYTES / 1_000_000)} MB import limit.`,
+      `That file is larger than the ${Math.round(maxBytes / 1_000_000)} MB import limit.`,
     );
   }
   try {
@@ -66,10 +69,10 @@ export function decodeUtf8File(bytes: ArrayBuffer): string {
 }
 
 export function parseDeckExportJson(text: string): { markdown: string; title: string } {
-  if (utf8ByteLength(text) > MAX_IMPORT_BYTES) {
+  if (utf8ByteLength(text) > MAX_JSON_IMPORT_BYTES) {
     throw new DeckImportError(
       'too-large',
-      `That JSON file is larger than the ${Math.round(MAX_IMPORT_BYTES / 1_000_000)} MB import limit.`,
+      `That JSON file is larger than the ${Math.round(MAX_JSON_IMPORT_BYTES / 1_000_000)} MB JSON import limit.`,
     );
   }
 

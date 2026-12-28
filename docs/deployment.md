@@ -70,7 +70,7 @@ site or changes browser storage outside its temporary browser context.
      and all three exports;
    - Format, Insert and Templates source-tool menus;
    - a synthetic Unicode draft with a labelled note: type it, observe
-     `saving` → `saved`, reload, require `Draft restored from this device` and the
+     `dirty` → `saving` → `saved`, reload, require `Draft restored from this device` and the
      exact source, and see the speaker note in the Support panel;
    - native source insertion (bold) and undo;
    - present fullscreen, slide position, End to the second slide, Escape exit

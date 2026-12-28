@@ -16,6 +16,7 @@ export const DRAFT_NAMESPACE = `marp-live:${deploymentSegment()}:v1`;
 export const DRAFT_STORAGE_KEY = `${DRAFT_NAMESPACE}:draft`;
 export const DRAFT_BACKUP_KEY = `${DRAFT_NAMESPACE}:backup`;
 export const DRAFT_CHANNEL_NAME = `${DRAFT_NAMESPACE}:changes`;
+export const DRAFT_JOURNAL_PREFIX = `${DRAFT_NAMESPACE}:journal:`;
 
 const DATABASE_NAME = `${DRAFT_NAMESPACE}:database`;
 const STORE_NAME = 'records';
@@ -57,6 +58,13 @@ export interface StoredBackup {
   reason: string;
 }
 
+export interface StoredDraftJournal {
+  schemaVersion: 1;
+  markdown: string;
+  savedAt: string;
+  clientId: string;
+}
+
 export type DraftSaveResult =
   | { status: 'saved'; draft: StoredDraft }
   | { status: 'conflict'; remote: StoredDraft | null };
@@ -81,6 +89,14 @@ function parseStoredBackup(value: unknown): StoredBackup | null {
   if (typeof value.markdown !== 'string') return null;
   if (typeof value.savedAt !== 'string' || typeof value.reason !== 'string') return null;
   return value as unknown as StoredBackup;
+}
+
+function parseStoredJournal(value: unknown): StoredDraftJournal | null {
+  if (!isRecord(value)) return null;
+  if (value.schemaVersion !== 1) return null;
+  if (typeof value.markdown !== 'string') return null;
+  if (typeof value.savedAt !== 'string' || typeof value.clientId !== 'string') return null;
+  return value as unknown as StoredDraftJournal;
 }
 
 function asStorageError(error: unknown, fallbackMessage: string): DraftStorageError {
@@ -287,6 +303,69 @@ export async function loadDraft(): Promise<StoredDraft | null> {
   const parsed = parseStoredDraft(raw);
   if (!parsed) throw new DraftStorageError('corrupt', 'The saved draft could not be read. Export your current Markdown before clearing site data.');
   return parsed;
+}
+
+/** Read a localStorage draft while an IndexedDB backend is active, for fallback reconciliation. */
+export function loadLocalDraftCandidate(): StoredDraft | null {
+  const raw = readLocalRecord(DRAFT_STORAGE_KEY);
+  if (raw === null) return null;
+  const parsed = parseStoredDraft(raw);
+  if (!parsed) {
+    throw new DraftStorageError('corrupt', 'A fallback draft could not be read. Export your current Markdown before clearing site data.');
+  }
+  return parsed;
+}
+
+export function clearLocalDraftCandidate(): void {
+  removeLocalRecord(DRAFT_STORAGE_KEY);
+}
+
+/** Journal records are per-tab so a later save in another tab cannot erase them. */
+export function listDraftJournals(): StoredDraftJournal[] {
+  const journals: StoredDraftJournal[] = [];
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(DRAFT_JOURNAL_PREFIX)) continue;
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      try {
+        const journal = parseStoredJournal(JSON.parse(raw) as unknown);
+        if (journal) journals.push(journal);
+      } catch {
+        // A malformed journal must not block opening the actual saved draft.
+      }
+    }
+  } catch {
+    // localStorage may be blocked. Journals are a best-effort synchronous
+    // last-resort copy, never the primary draft store.
+  }
+  return journals;
+}
+
+/** Synchronous last-resort copy used for an immediate reload or page close. */
+export function saveDraftJournal(markdown: string, clientId: string): boolean {
+  if (utf8ByteLength(markdown) > MAX_DECK_BYTES) return false;
+  try {
+    const journal: StoredDraftJournal = {
+      schemaVersion: 1,
+      markdown,
+      savedAt: new Date().toISOString(),
+      clientId,
+    };
+    localStorage.setItem(`${DRAFT_JOURNAL_PREFIX}${clientId}`, JSON.stringify(journal));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearDraftJournal(clientId: string): void {
+  try {
+    localStorage.removeItem(`${DRAFT_JOURNAL_PREFIX}${clientId}`);
+  } catch {
+    // A cleanup failure must not turn a successful draft save into an error.
+  }
 }
 
 function validateWriteSize(markdown: string): void {

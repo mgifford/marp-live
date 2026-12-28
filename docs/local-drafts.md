@@ -3,7 +3,8 @@
 This page records the Phase 2B implementation of [#4](https://github.com/mgifford/marp-live/issues/4):
 one local draft, autosave/reload recovery, validated file import/export,
 confirmation and recovery before replacement, in-tab undo/redo and a visible
-multi-tab conflict policy.
+multi-tab conflict policy. The 28 December 2026 stabilization pass below
+confirms and fixes the reliability cases called out in that issue.
 
 The editor remains static and local-first. There is no account, sync,
 telemetry or required server. "Saved on this device" means browser storage on
@@ -32,6 +33,21 @@ interface StoredDraft {
 - IndexedDB is tried first (object store `records` in the namespaced
   database). If opening IndexedDB fails, the same namespaced record is stored
   in `localStorage` keys `<namespace>:draft` and `<namespace>:backup`.
+- A synchronous unload journal may be written to
+  `<namespace>:journal:<clientId>` while text is unsaved. It is a per-tab,
+  same-size (1 MB) last-resort copy, not a second primary draft. It is bounded
+  and omitted from `localStorage` when storage is blocked or the source is over
+  the limit.
+- At startup the primary draft, a localStorage fallback record and per-tab
+  journals are compared by their ISO timestamps. The newest valid copy wins:
+  a newer fallback is written into IndexedDB and then removed, and any older
+  journal/fallback copy is cleared. This prevents an older IndexedDB record
+  from silently replacing newer fallback edits. Equal newer copies prefer the
+  journal; copies with the same Markdown are discarded.
+- While this asynchronous load is unresolved, the editor and draft-related
+  File/Advanced actions are disabled, the app shell has `aria-busy="true"`, and
+  the live status says `Loading saved draft…`. User input cannot be overwritten
+  by the result, and no history reset can race with an early edit.
 - The layout key remains `marp-live:layout:v1`. "Clear all local data" removes
   only keys with the `marp-live:` prefix (and the namespaced records); it leaves
   unrelated origin data alone.
@@ -43,9 +59,31 @@ interface StoredDraft {
   export/retry path; the previously saved draft is not overwritten.
 
 Autosave is debounced by 600 ms. Visible statuses are: loading, starter copy,
-saving, saved, restored, conflict, unavailable and error. Changes in
-`#save-status` are announced via a polite status region. The status and error
-banner say "on this device"; they never claim a cloud or durable backup.
+**dirty** (`Unsaved changes — saving soon`), saving, saved, restored, conflict,
+unavailable and error. Changes in `#save-status` are announced via a polite
+status region. The status and error banner say "on this device"; they never
+claim a cloud or durable backup. The saving state may be too brief to perceive
+when a write completes immediately; it is still represented by the state
+machine and the tests accept either the dirty or saving step before saved.
+
+**Save now** is an explicit header action enabled while text is dirty, saving or
+in error. It bypasses the 600 ms debounce, awaits any in-flight save, and writes
+the current source immediately without performing a duplicate write when that
+source is already persisted.
+
+The 600 ms window is intentionally recoverable. While text is dirty or a write
+is in flight, a `beforeunload` prompt asks before leaving (only for genuine
+unsaved work), and a synchronous best-effort journal is written on
+`beforeunload`, `pagehide`, and `visibilitychange` to hidden. After an
+immediate reload before autosave, the next load finds that journal newer than
+the saved draft, restores the text, shows a `Recovered unsaved text from this
+tab` status banner and saves it, then removes the journal. A normal saved
+reload does not warn.
+
+The journal cannot defeat a hard process kill, an unavailable/full
+`localStorage`, a source over 1 MB, or a browser that suppresses unload events.
+It is not a replacement for **Save now** or Export. There is no server-side
+copy and browser/site-data clearing remains destructive.
 
 Failures are explicit:
 
@@ -90,7 +128,13 @@ Import validation happens before any editor state changes:
 - JSON must be valid JSON, have the `marp-live-deck` format marker, version
   `1`, and a string `markdown` field. Unknown versions and wrong types get
   specific errors. Extra envelope fields are ignored.
-- Files over 1,000,000 bytes and Markdown over the 1 MB limit are rejected.
+- A plain Markdown file is limited to **1,000,000 bytes**, and the decoded
+  `markdown` string must be at most **1,000,000 UTF-8 bytes**.
+- JSON has a separate **16,000,000-byte envelope limit** before parsing. This
+  permits legitimate JSON escaping of a near-limit source (quotes, newlines,
+  control characters) while the decoded Markdown limit stays at 1 MB. The JSON
+  parser also rejects a `markdown` value over 1 MB. The two bounds are exported
+  as `MAX_IMPORT_BYTES`/`MAX_DECK_BYTES` and `MAX_JSON_IMPORT_BYTES`.
 - Any failure leaves the current editor content and saved draft untouched and
   shows an alert. The autosave status is known to be saved before these tests
   start, so no pending change is lost.
@@ -114,6 +158,16 @@ import/export keeps the original line endings.
   action and removed after restore/dismiss. The opt-in legacy conversion applies
   through this same path; its recovery copy says it was saved before the legacy
   deck was converted. See [source tools](source-tools.md).
+- **Restore previous deck** first saves the restored source as the draft. Only
+  after that write succeeds does it replace the editor, clear the recovery copy
+  and clear the backup record. If the write fails, the current draft remains
+  visible, the recovery banner remains and an alert says the backup is still
+  available to retry. `Dismiss previous draft` also clears its state only after
+  the backup record was actually removed.
+- If the backup cannot be written before a replacement, the tab keeps an
+  in-memory recovery copy and shows `This undo copy is only kept until this tab
+  closes` instead of silently proceeding. Reloading then has no backup, as the
+  warning says.
 - The editor keeps up to **50 in-memory history snapshots** for this tab. Typing
   is grouped for 700 ms, while structural actions create their own boundary.
   Toolbar **Undo/Redo** buttons and `Ctrl`/`Cmd`+Z (redo: `Shift`+`Ctrl`/`Cmd`+Z
@@ -137,8 +191,11 @@ fallback performs the same synchronous compare, with the usual lack of a
 cross-process lock noted as a limitation.
 
 A `BroadcastChannel` named from the storage namespace tells other tabs when a
-revision is saved. If the incoming revision differs from the tab's known
-revision:
+revision is saved. It is complemented by `storage` events for the
+`localStorage` fallback and by `window.focus`/visibility rechecks, so a missed
+message or an unavailable BroadcastChannel still reveals a revision change on
+focus without waiting for the next save attempt. If the incoming revision
+differs from the tab's known revision:
 
 1. the tab keeps its current text in the editor;
 2. autosave pauses and `#save-status` says "Changed in another tab — autosave
@@ -152,19 +209,57 @@ revision:
 
 No automatic merge or silent last-writer-wins happens. Tabs that opened after a
 save simply load the stored draft, so the conflict only applies when revisions
-change underneath an open tab.
+change underneath an open tab. If the other tab wrote identical content, focus
+reconciliation aligns the revision rather than showing a spurious conflict.
+`localStorage` fallback still has no atomic cross-tab transaction; the
+synchronous compare narrows the race but cannot promise mutual exclusion the
+way an IndexedDB transaction can.
+
+**Clear all local data** broadcasts `draft-cleared` before reloading. Other tabs
+pause autosave with a banner saying the draft was cleared in another tab. They
+are not offered Load latest (there is no draft), and **Load latest** itself no
+longer re-saves old text when the record is gone. The only way back is an
+explicit **Keep this tab's copy** (a new draft), **Export this tab's Markdown**
+or **Discard this tab's copy**. This prevents a previously open tab from
+resurrecting a cleared draft. New/reset/import use the same revision conflict
+path; an open tab must resolve the newest draft before it can overwrite it.
 
 ## Coverage
 
 Unit tests cover UTF-8/file validation, JSON version/type/format rejection,
+near-limit escaped JSON round-trips, separate envelope/source limits,
 Markdown round-trips, storage revision conflicts, corrupt records, size limits,
-backup round-trips, and namespace-scoped clearing. Browser tests cover autosave
-and reload, byte-exact Markdown/JSON export and import, invalid imports,
-new/reset confirmation and recovery across reload, keyboard and button
-undo/redo, a simulated quota failure with retry, localStorage fallback, a
-real two-tab conflict sequence, and Clear all local data with unrelated-key
-isolation. Both the File menu and confirmation dialog are included in axe
-runs.
+per-tab journals, fallback candidates, backup round-trips, and namespace-scoped
+clearing. Browser tests cover autosave and reload, byte-exact Markdown/JSON
+export and import, invalid imports, a >1 MB valid JSON import, new/reset
+confirmation and recovery across reload, keyboard and button undo/redo, a
+simulated quota failure with retry, localStorage fallback, two-tab conflicts,
+Clear all local data with unrelated-key isolation, and the 28 December
+reliability pass: paused-clock Save now, immediate-reload journal recovery,
+initialization gating, newer fallback reconciliation, cleared-tab conflicts,
+storage/focus rechecks without BroadcastChannel, restore-failure backup
+retention and failed recovery-write visibility. Both the File menu and
+confirmation dialog are included in axe runs.
+
+### Pre-fix reproductions and negative results (28 December 2026)
+
+On pre-fix `main` `c95ca60`, the new `draft-reliability.spec.ts` produced 10
+failures and 2 passes. Direct probes captured the actual silent-loss paths:
+
+- type text, then reload before the 600 ms debounce: the editor returned to
+  the starter deck and the typed source was gone;
+- type during the delayed IndexedDB attempt: the stored fallback draft replaced
+  the early input when initialization resolved;
+- after an IndexedDB-unavailable fallback edit, returning to IndexedDB showed
+  the older IndexedDB draft instead of the newer fallback;
+- a valid JSON export with decoded Markdown under 1 MB but an escaped envelope
+  over 1 MB was rejected; and
+- clear/conflict/focus/restore protections above were absent.
+
+The two pre-existing negative results were preserved, not “fixed”: a normal
+BroadcastChannel tab conflict already prevented a silent new-deck overwrite,
+and a failed previous-draft backup write already showed the in-memory-only
+warning. They remain in the regression suite.
 
 ## Known limits / next steps
 
@@ -175,5 +270,9 @@ runs.
   rewritten during storage or export itself.
 - Clearing site data for the origin removes the draft and recovery copy. Export
   is the durable backup path.
-- Phase 2C will add legacy-source migration and richer notes/metadata; Phase 5A
+- Phase 2C adds legacy-source migration and richer notes/metadata; Phase 5A
   will extend export bundles (ZIP, notes, print/PDF).
+- The unload journal is best-effort parity protection, not a guarantee: hard
+  process kills, unavailable/full localStorage, >1 MB sources and browsers that
+  suppress unload events can bypass it. Save now/Export are the intentional
+  safeguards. `localStorage` fallback has no atomic cross-tab lock.

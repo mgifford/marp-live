@@ -21,6 +21,7 @@
     JSON_FILE_NAME,
     MARKDOWN_FILE_NAME,
     MAX_IMPORT_BYTES,
+    MAX_JSON_IMPORT_BYTES,
     NEW_DECK_MARKDOWN,
     DeckImportError,
     decodeUtf8File,
@@ -31,17 +32,23 @@
   } from '$lib/draft';
   import {
     DRAFT_CHANNEL_NAME,
+    DRAFT_STORAGE_KEY,
     clearAllAppLocalData,
     clearDraftBackup,
+    clearDraftJournal,
+    clearLocalDraftCandidate,
     describeStorageError,
     getStorageBackend,
+    listDraftJournals,
     loadDraft,
     loadDraftBackup,
+    loadLocalDraftCandidate,
     overwriteDraft,
     saveDraftBackup,
     saveDraftIfRevision,
+    saveDraftJournal,
   } from '$lib/draft-storage';
-  import type { StorageBackend, StoredBackup } from '$lib/draft-storage';
+  import type { StorageBackend, StoredBackup, StoredDraft, StoredDraftJournal } from '$lib/draft-storage';
   import { DeckMetadataError, parseDeckMetadataFromSource, updateDeckMetadata } from '$lib/metadata';
   import type { DeckMetadata, DeckMetadataUpdate } from '$lib/metadata';
   import type { LegacyMigrationResult, MigrationDiffLine, MigrationWarning, MigrationWarningKind } from '$lib/legacy-migration';
@@ -63,6 +70,7 @@
   type SaveState =
     | 'loading'
     | 'idle'
+    | 'dirty'
     | 'saving'
     | 'saved'
     | 'restored'
@@ -264,6 +272,7 @@ Your audience is waiting!
   let draftConflict = $state<{ revision: number | null; updatedAt: string | null } | null>(null);
   let recovery = $state<StoredBackup | null>(null);
   let recoveryNote = $state('');
+  let journalRecovered = $state(false);
   let deckMessage = $state('');
   let draftReady = $state(false);
   let autosaveSuspended = $state(false);
@@ -305,6 +314,9 @@ Your audience is waiting!
   let saveInFlight = false;
   let saveInFlightPromise: Promise<void> | null = null;
   let draftChannel: BroadcastChannel | null = null;
+  let recoveredJournal: StoredDraftJournal | null = null;
+  let draftRecheckInFlight = false;
+  let allowUnload = false;
   let undoStack = $state<HistorySnapshot[]>([]);
   let redoStack = $state<HistorySnapshot[]>([]);
   let currentSnapshot: HistorySnapshot = {
@@ -318,24 +330,22 @@ Your audience is waiting!
   const slideCount = $derived(slides.length);
   const deckTitle = $derived(deck?.title || 'Untitled deck');
   const supportOpen = $derived(isCompact ? mobilePane === 'support' : outlineOpen);
-  const saveStatusText = $derived(
-    saveState === 'loading'
-      ? 'Loading saved draft…'
-      : saveState === 'idle'
-        ? 'Starter deck — edits save on this device'
-        : saveState === 'saving'
-          ? 'Saving on this device…'
-          : saveState === 'saved'
-            ? 'Saved on this device'
-            : saveState === 'restored'
-              ? 'Draft restored from this device'
-              : saveState === 'conflict'
-                ? 'Changed in another tab — autosave paused'
-                : saveState === 'unavailable'
-                  ? 'Saving unavailable — export a copy'
-                  : saveState === 'error'
-                    ? 'Could not save on this device'
-                    : '',
+  const saveStatusText = $derived.by(() => {
+    switch (saveState) {
+      case 'loading': return 'Loading saved draft…';
+      case 'idle': return 'Starter deck — edits save on this device';
+      case 'dirty': return 'Unsaved changes — saving soon';
+      case 'saving': return 'Saving on this device…';
+      case 'saved': return 'Saved on this device';
+      case 'restored': return 'Draft restored from this device';
+      case 'conflict': return 'Changed in another tab — autosave paused';
+      case 'unavailable': return 'Saving unavailable — export a copy';
+      case 'error': return 'Could not save on this device';
+    }
+  });
+  const canSaveNow = $derived(
+    draftReady && !autosaveSuspended && !draftConflict
+      && (saveState === 'dirty' || saveState === 'saving' || saveState === 'error'),
   );
 
   const paneDefinitions: { id: WorkspacePane; label: string }[] = [
@@ -376,6 +386,34 @@ Your audience is waiting!
     document.addEventListener('pointerdown', closeMenusOutside);
     document.addEventListener('keydown', closeMenusWithEscape);
 
+    const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!hasUnsavedDraftWork()) return;
+      saveDraftJournal(get(markdown), clientId);
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    const handlePageHide = (): void => {
+      if (hasUnsavedDraftWork()) saveDraftJournal(get(markdown), clientId);
+    };
+    const handleVisibilityChange = (): void => {
+      if (document.visibilityState === 'hidden') {
+        if (hasUnsavedDraftWork()) saveDraftJournal(get(markdown), clientId);
+      } else {
+        void recheckSharedDraft();
+      }
+    };
+    const handleWindowFocus = (): void => {
+      void recheckSharedDraft();
+    };
+    const handleStorage = (event: StorageEvent): void => {
+      if (event.key === DRAFT_STORAGE_KEY) void recheckSharedDraft();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     void import('$components/Preview.svelte').then(module => {
       PreviewComponent = module.default;
     }).catch(error => {
@@ -394,6 +432,11 @@ Your audience is waiting!
       compactMedia?.removeEventListener('change', updateCompact);
       document.removeEventListener('pointerdown', closeMenusOutside);
       document.removeEventListener('keydown', closeMenusWithEscape);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (autosaveTimer) clearTimeout(autosaveTimer);
       draftChannel?.close();
     };
@@ -531,6 +574,7 @@ Your audience is waiting!
   }
 
   function openDeckSettings(): void {
+    if (!draftReady) return;
     const active = document.activeElement;
     const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
     metadataLauncher = parentDetails?.querySelector<HTMLElement>('summary')
@@ -619,6 +663,7 @@ Your audience is waiting!
   }
 
   function openLegacyPicker(): void {
+    if (!draftReady) return;
     const active = document.activeElement;
     const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
     legacyLauncher = parentDetails?.querySelector<HTMLElement>('summary')
@@ -628,6 +673,7 @@ Your audience is waiting!
   }
 
   async function handleLegacyFileChange(event: Event): Promise<void> {
+    if (!draftReady) return;
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -807,9 +853,24 @@ Your audience is waiting!
     lastTypingAt = 0;
   }
 
+  function hasUnsavedDraftWork(): boolean {
+    if (!draftReady || allowUnload) return false;
+    if (pendingSaveMarkdown !== null || saveInFlight) return true;
+    return get(markdown) !== lastPersistedMarkdown;
+  }
+
+  function clearPersistedDraftJournal(): void {
+    clearDraftJournal(clientId);
+    if (recoveredJournal) {
+      clearDraftJournal(recoveredJournal.clientId);
+      recoveredJournal = null;
+    }
+    journalRecovered = false;
+  }
+
   function queueAutosave(content: string): void {
     pendingSaveMarkdown = content;
-    saveState = 'saving';
+    saveState = 'dirty';
     saveErrorMessage = '';
     if (autosaveTimer) clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(() => {
@@ -838,16 +899,12 @@ Your audience is waiting!
       try {
         const result = await saveDraftIfRevision(content, draftRevision, clientId);
         if (result.status === 'conflict') {
-          pendingSaveMarkdown = null;
-          draftConflict = {
-            revision: result.remote?.revision ?? null,
-            updatedAt: result.remote?.updatedAt ?? null,
-          };
-          saveState = 'conflict';
+          pauseForDraftConflict(result.remote?.revision ?? null, result.remote?.updatedAt ?? null);
           return;
         }
         draftRevision = result.draft.revision;
         lastPersistedMarkdown = content;
+        clearPersistedDraftJournal();
         if (pendingSaveMarkdown === null) saveState = 'saved';
         broadcastDraftSaved(result.draft.revision, result.draft.updatedAt);
       } catch (error) {
@@ -870,11 +927,46 @@ Your audience is waiting!
     await task;
   }
 
-  function retrySave(): void {
+  async function saveNow(): Promise<void> {
     if (!draftReady || autosaveSuspended || draftConflict) return;
     saveErrorMessage = '';
-    saveState = 'saving';
-    queueAutosave(get(markdown));
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = undefined;
+    }
+    if (saveInFlightPromise) await saveInFlightPromise;
+    if (autosaveSuspended || draftConflict) return;
+    const latest = get(markdown);
+    if (lastPersistedMarkdown === latest) {
+      pendingSaveMarkdown = null;
+      if (autosaveTimer) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = undefined;
+      }
+      saveState = 'saved';
+      return;
+    }
+    pendingSaveMarkdown = latest;
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = undefined;
+    }
+    await flushAutosave();
+  }
+
+  function retrySave(): void {
+    void saveNow();
+  }
+
+  function pauseForDraftConflict(revision: number | null, updatedAt: string | null): void {
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = undefined;
+    }
+    pendingSaveMarkdown = null;
+    clearPersistedDraftJournal();
+    draftConflict = { revision, updatedAt };
+    saveState = 'conflict';
   }
 
   function handleDraftChannelMessage(event: MessageEvent): void {
@@ -884,18 +976,51 @@ Your audience is waiting!
       updatedAt?: string;
       clientId?: string;
     } | null;
-    if (!data || data.type !== 'draft-saved' || data.clientId === clientId) return;
-    if (!draftReady || data.revision === draftRevision) return;
-    if (autosaveTimer) {
-      clearTimeout(autosaveTimer);
-      autosaveTimer = undefined;
+    if (!data || data.clientId === clientId) return;
+    if (!draftReady) return;
+    if (data.type === 'draft-cleared') {
+      if (draftRevision === null && pendingSaveMarkdown === null && !saveInFlight
+        && get(markdown) === lastPersistedMarkdown) return;
+      pauseForDraftConflict(null, null);
+      return;
     }
-    pendingSaveMarkdown = null;
-    draftConflict = {
-      revision: typeof data.revision === 'number' ? data.revision : null,
-      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
-    };
-    saveState = 'conflict';
+    if (data.type !== 'draft-saved' || data.revision === draftRevision) return;
+    pauseForDraftConflict(
+      typeof data.revision === 'number' ? data.revision : null,
+      typeof data.updatedAt === 'string' ? data.updatedAt : null,
+    );
+  }
+
+  async function recheckSharedDraft(): Promise<void> {
+    if (!draftReady || autosaveSuspended || draftConflict || draftRecheckInFlight) return;
+    draftRecheckInFlight = true;
+    try {
+      const latest = await loadDraft();
+      if (latest) {
+        if (latest.revision === draftRevision) return;
+        if (latest.markdown === get(markdown) && pendingSaveMarkdown === null && !saveInFlight) {
+          draftRevision = latest.revision;
+          lastPersistedMarkdown = latest.markdown;
+          saveState = 'saved';
+          return;
+        }
+        pauseForDraftConflict(latest.revision, latest.updatedAt);
+        return;
+      }
+      if (draftRevision !== null || pendingSaveMarkdown !== null || saveInFlight
+        || get(markdown) !== lastPersistedMarkdown) {
+        pauseForDraftConflict(null, null);
+      }
+    } catch (error) {
+      console.warn('Could not recheck the shared draft:', error);
+    } finally {
+      draftRecheckInFlight = false;
+    }
+  }
+
+  function draftTimestamp(value: string): number {
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) ? timestamp : 0;
   }
 
   async function initialiseDraft(): Promise<void> {
@@ -911,8 +1036,56 @@ Your audience is waiting!
       }
 
       try {
-        const stored = await loadDraft();
-        if (stored) {
+        let stored: StoredDraft | null = await loadDraft();
+        let localFallback: StoredDraft | null = null;
+        if (backend === 'indexeddb') {
+          try {
+            localFallback = loadLocalDraftCandidate();
+          } catch (error) {
+            console.warn('Could not read the localStorage fallback draft:', error);
+            deckMessage = 'A fallback draft could not be read; it was left in place.';
+          }
+        }
+        let journals: StoredDraftJournal[] = [];
+        try {
+          journals = listDraftJournals();
+        } catch (error) {
+          console.warn('Could not read the unload-recovery journal:', error);
+        }
+
+        type Candidate = {
+          kind: 'primary' | 'fallback' | 'journal';
+          markdown: string;
+          time: number;
+          journal?: StoredDraftJournal;
+        };
+        const candidates: Candidate[] = [];
+        if (stored) candidates.push({ kind: 'primary', markdown: stored.markdown, time: draftTimestamp(stored.updatedAt) });
+        if (localFallback) candidates.push({ kind: 'fallback', markdown: localFallback.markdown, time: draftTimestamp(localFallback.updatedAt) });
+        for (const journal of journals) {
+          candidates.push({ kind: 'journal', markdown: journal.markdown, time: draftTimestamp(journal.savedAt), journal });
+        }
+        candidates.sort((left, right) => right.time - left.time || (left.kind === 'journal' ? -1 : right.kind === 'journal' ? 1 : 0));
+        const winner = candidates[0];
+
+        if (winner?.kind === 'journal' && winner.journal) {
+          recoveredJournal = winner.journal;
+          journalRecovered = true;
+          draftRevision = stored?.revision ?? null;
+          lastPersistedMarkdown = stored?.markdown ?? null;
+          resetHistory(winner.markdown);
+          applyHistorySnapshot({ markdown: winner.markdown, selectionStart: 0, selectionEnd: 0 });
+          saveState = 'dirty';
+        } else if (winner?.kind === 'fallback' && localFallback) {
+          const saved = await overwriteDraft(localFallback.markdown, localFallback.clientId);
+          stored = saved;
+          draftRevision = saved.revision;
+          lastPersistedMarkdown = saved.markdown;
+          resetHistory(saved.markdown);
+          applyHistorySnapshot({ markdown: saved.markdown, selectionStart: 0, selectionEnd: 0 });
+          saveState = 'restored';
+          broadcastDraftSaved(saved.revision, saved.updatedAt);
+        } else if (stored) {
           draftRevision = stored.revision;
           lastPersistedMarkdown = stored.markdown;
           resetHistory(stored.markdown);
@@ -922,6 +1095,18 @@ Your audience is waiting!
           lastPersistedMarkdown = get(markdown);
           resetHistory(get(markdown));
           saveState = 'idle';
+        }
+
+        if (localFallback) {
+          try {
+            clearLocalDraftCandidate();
+          } catch (error) {
+            console.warn('Could not remove the superseded fallback draft:', error);
+          }
+        }
+        for (const journal of journals) {
+          if (winner?.kind === 'journal' && journal === winner.journal) continue;
+          clearDraftJournal(journal.clientId);
         }
 
         try {
@@ -985,33 +1170,53 @@ Your audience is waiting!
   }
 
   async function restoreRecovery(): Promise<void> {
-    if (!recovery) return;
+    if (!recovery || !draftReady) return;
+    const restored = recovery.markdown;
+    const previousState = saveState;
     await settlePendingSave();
     if (draftConflict) {
       draftRevision = draftConflict.revision;
       draftConflict = null;
     }
-    const restored = recovery.markdown;
-    pushUndoSnapshot(currentSnapshot);
-    lastTypingAt = 0;
-    recovery = null;
-    recoveryNote = '';
-    applyHistorySnapshot({ markdown: restored, selectionStart: 0, selectionEnd: 0 });
+    saveErrorMessage = '';
+    saveState = 'saving';
     try {
-      await clearDraftBackup();
+      const result = await saveDraftIfRevision(restored, draftRevision, clientId);
+      if (result.status === 'conflict') {
+        pauseForDraftConflict(result.remote?.revision ?? null, result.remote?.updatedAt ?? null);
+        return;
+      }
+      draftRevision = result.draft.revision;
+      lastPersistedMarkdown = restored;
+      broadcastDraftSaved(result.draft.revision, result.draft.updatedAt);
+      pushUndoSnapshot(currentSnapshot);
+      lastTypingAt = 0;
+      applyHistorySnapshot({ markdown: restored, selectionStart: 0, selectionEnd: 0 });
+      clearPersistedDraftJournal();
+      saveState = 'saved';
+      try {
+        await clearDraftBackup();
+        recovery = null;
+        recoveryNote = '';
+      } catch (error) {
+        console.warn('Could not clear the previous draft copy after restoring:', error);
+        recoveryNote = `${describeStorageError(error)} The restored draft is saved, but the previous copy could not be removed yet.`;
+      }
     } catch (error) {
-      console.warn('Could not clear the previous draft copy:', error);
-      deckMessage = describeStorageError(error);
+      console.warn('Could not persist the recovered draft:', error);
+      saveState = previousState;
+      deckMessage = `${describeStorageError(error)} The previous draft copy is still available; choose Restore previous deck to try again.`;
     }
   }
 
   async function dismissRecovery(): Promise<void> {
-    recovery = null;
-    recoveryNote = '';
     try {
       await clearDraftBackup();
+      recovery = null;
+      recoveryNote = '';
     } catch (error) {
-      deckMessage = describeStorageError(error);
+      console.warn('Could not clear the previous draft copy:', error);
+      recoveryNote = `${describeStorageError(error)} The previous draft copy is still available; try dismissing it again.`;
     }
   }
 
@@ -1036,8 +1241,7 @@ Your audience is waiting!
       if (!latest) {
         draftRevision = null;
         lastPersistedMarkdown = null;
-        draftConflict = null;
-        queueAutosave(get(markdown));
+        saveState = 'conflict';
         return;
       }
       if (autosaveTimer) {
@@ -1073,6 +1277,7 @@ Your audience is waiting!
       draftConflict = null;
       saveErrorMessage = '';
       saveState = 'saved';
+      clearPersistedDraftJournal();
       broadcastDraftSaved(saved.revision, saved.updatedAt);
     } catch (error) {
       console.warn('Could not keep this tab\'s copy:', error);
@@ -1082,11 +1287,13 @@ Your audience is waiting!
   }
 
   function openFilePicker(): void {
+    if (!draftReady) return;
     if (fileDetails) fileDetails.open = false;
     fileInput?.click();
   }
 
   async function handleFileChange(event: Event): Promise<void> {
+    if (!draftReady) return;
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -1094,14 +1301,22 @@ Your audience is waiting!
   }
 
   async function importDeckFile(file: File): Promise<void> {
+    if (!draftReady) return;
     deckMessage = '';
     try {
-      if (file.size > MAX_IMPORT_BYTES) {
-        throw new DeckImportError('too-large', 'That file is larger than the 1 MB import limit.');
+      const json = isJsonFile(file);
+      const limit = json ? MAX_JSON_IMPORT_BYTES : MAX_IMPORT_BYTES;
+      if (file.size > limit) {
+        throw new DeckImportError(
+          'too-large',
+          json
+            ? `That JSON file is larger than the ${Math.round(MAX_JSON_IMPORT_BYTES / 1_000_000)} MB JSON import limit.`
+            : 'That file is larger than the 1 MB import limit.',
+        );
       }
       const bytes = await file.arrayBuffer();
-      if (isJsonFile(file)) {
-        const text = decodeUtf8File(bytes);
+      if (json) {
+        const text = decodeUtf8File(bytes, MAX_JSON_IMPORT_BYTES);
         const parsed = parseDeckExportJson(text);
         await replaceDeck(parsed.markdown, 'import');
       } else {
@@ -1114,6 +1329,7 @@ Your audience is waiting!
   }
 
   function openConfirmation(kind: DestructiveKind): void {
+    if (!draftReady) return;
     const active = document.activeElement;
     const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
     confirmLauncher = parentDetails?.querySelector<HTMLElement>('summary')
@@ -1142,11 +1358,23 @@ Your audience is waiting!
     try {
       await settlePendingSave();
       await clearAllAppLocalData();
+      try {
+        draftChannel?.postMessage({ type: 'draft-cleared', clientId });
+      } catch (error) {
+        console.warn('Could not notify other tabs about the data clear:', error);
+      }
+      await new Promise(resolve => setTimeout(resolve, 0));
       window.location.reload();
     } catch (error) {
       autosaveSuspended = wasSuspended;
       throw error;
     }
+  }
+
+  function discardClearedTabCopy(): void {
+    if (!draftConflict || draftConflict.revision !== null) return;
+    allowUnload = true;
+    window.location.reload();
   }
 
   async function confirmDestructive(): Promise<void> {
@@ -1191,7 +1419,7 @@ Your audience is waiting!
 
 <a class="skip-link" href="#markdown-editor">Skip to Markdown source</a>
 
-<div class="app-shell" data-theme={theme} data-storage-backend={storageBackend ?? 'pending'}>
+<div class="app-shell" data-theme={theme} data-storage-backend={storageBackend ?? 'pending'} aria-busy={draftReady ? undefined : 'true'}>
   <input
     bind:this={fileInput}
     type="file"
@@ -1214,17 +1442,25 @@ Your audience is waiting!
 
     <div class="deck-summary">
       <p class="deck-title" title={deckTitle}>{deckTitle}</p>
-      <p class="deck-status">
-        {#if deck}{slideCount} {slideCount === 1 ? 'slide' : 'slides'} · {/if}
-        <span
-          id="save-status"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          data-save-state={saveState}
-          title="Stored in this browser on this device. Export to keep a copy elsewhere."
-        >{saveStatusText}</span>
-      </p>
+      <div class="deck-status-line">
+        <p class="deck-status">
+          {#if deck}{slideCount} {slideCount === 1 ? 'slide' : 'slides'} · {/if}
+          <span
+            id="save-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            data-save-state={saveState}
+            title="Stored in this browser on this device. Export to keep a copy elsewhere."
+          >{saveStatusText}</span>
+        </p>
+        <button
+          type="button"
+          class="button button--small save-now"
+          onclick={() => void saveNow()}
+          disabled={!canSaveNow}
+        >Save now</button>
+      </div>
     </div>
 
     <div class="header-actions">
@@ -1232,14 +1468,14 @@ Your audience is waiting!
         <summary>File</summary>
         <div class="advanced-panel file-panel">
           <p class="menu-note">Drafts stay in this browser on this device. Export to keep another copy.</p>
-          <button type="button" class="menu-item" onclick={() => openConfirmation('new')}>New deck…</button>
-          <button type="button" class="menu-item" onclick={openFilePicker}>Open Markdown or JSON…</button>
-          <button type="button" class="menu-item" onclick={openLegacyPicker}>Convert legacy deck…</button>
-          <button type="button" class="menu-item" onclick={openDeckSettings}>Deck settings…</button>
+          <button type="button" class="menu-item" onclick={() => openConfirmation('new')} disabled={!draftReady}>New deck…</button>
+          <button type="button" class="menu-item" onclick={openFilePicker} disabled={!draftReady}>Open Markdown or JSON…</button>
+          <button type="button" class="menu-item" onclick={openLegacyPicker} disabled={!draftReady}>Convert legacy deck…</button>
+          <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <hr class="menu-divider" />
-          <button type="button" class="menu-item" onclick={exportMarkdown}>Export Markdown (.md)</button>
-          <button type="button" class="menu-item" onclick={exportJson}>Export JSON (.json)</button>
-          <button type="button" class="menu-item" onclick={downloadHTML} disabled={isExporting}>
+          <button type="button" class="menu-item" onclick={exportMarkdown} disabled={!draftReady}>Export Markdown (.md)</button>
+          <button type="button" class="menu-item" onclick={exportJson} disabled={!draftReady}>Export JSON (.json)</button>
+          <button type="button" class="menu-item" onclick={downloadHTML} disabled={isExporting || !draftReady}>
             {isExporting ? 'Exporting HTML…' : 'Export HTML (.html)'}
           </button>
         </div>
@@ -1280,24 +1516,49 @@ Your audience is waiting!
           </p>
           <button type="button" class="button" onclick={resetLayout}>Reset layout</button>
           <hr class="menu-divider" />
-          <button type="button" class="button" onclick={() => openConfirmation('reset')}>Reset to starter deck…</button>
-          <button type="button" class="button" onclick={() => openConfirmation('clear-all')}>Clear all local data…</button>
+          <button type="button" class="button" onclick={() => openConfirmation('reset')} disabled={!draftReady}>Reset to starter deck…</button>
+          <button type="button" class="button" onclick={() => openConfirmation('clear-all')} disabled={!draftReady}>Clear all local data…</button>
         </div>
       </details>
     </div>
   </header>
 
-  {#if draftConflict}
-    <div class="draft-banner draft-banner--conflict" role="alert">
+  {#if journalRecovered}
+    <div class="draft-banner draft-banner--recovery draft-banner--journal" role="status">
       <p>
-        <strong>This draft changed in another tab.</strong>
-        Autosave is paused so neither copy is overwritten. Load the latest draft or keep this
-        tab's copy.
+        <strong>Recovered unsaved text from this tab.</strong>
+        It was kept after the page closed before autosave completed.
       </p>
       <div class="draft-banner__actions">
-        <button type="button" class="button" onclick={loadLatestDraft}>Load latest draft</button>
+        <button type="button" class="button" onclick={() => (journalRecovered = false)}>Dismiss recovered text notice</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if draftConflict}
+    <div class="draft-banner draft-banner--conflict" role="alert">
+      {#if draftConflict.revision === null}
+        <p>
+          <strong>This draft was cleared in another tab.</strong>
+          Autosave is paused so the cleared draft is not recreated without your choice. Keep
+          this tab's copy explicitly if you want it as a new draft.
+        </p>
+      {:else}
+        <p>
+          <strong>This draft changed in another tab.</strong>
+          Autosave is paused so neither copy is overwritten. Load the latest draft or keep this
+          tab's copy.
+        </p>
+      {/if}
+      <div class="draft-banner__actions">
+        {#if draftConflict.revision !== null}
+          <button type="button" class="button" onclick={loadLatestDraft}>Load latest draft</button>
+        {/if}
         <button type="button" class="button" onclick={keepThisCopy}>Keep this tab's copy</button>
         <button type="button" class="button" onclick={exportMarkdown}>Export this tab's Markdown</button>
+        {#if draftConflict.revision === null}
+          <button type="button" class="button" onclick={discardClearedTabCopy}>Discard this tab's copy</button>
+        {/if}
       </div>
     </div>
   {/if}
@@ -1381,12 +1642,13 @@ Your audience is waiting!
         onBeforeEdit={handleBeforeEdit}
         onUndo={undo}
         onRedo={redo}
-        canUndo={undoStack.length > 0}
-        canRedo={redoStack.length > 0}
+        canUndo={draftReady && undoStack.length > 0}
+        canRedo={draftReady && redoStack.length > 0}
         metadata={deck?.metadata ?? {}}
         {deckTitle}
         {spellcheck}
         lang={deck?.metadata.lang ?? ''}
+        disabled={!draftReady}
       />
     </section>
 
@@ -1908,11 +2170,26 @@ Your audience is waiting!
     white-space: nowrap;
   }
 
+  .deck-status-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+  }
+
   .deck-status {
     margin: 0.1rem 0 0;
     color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.4;
+  }
+
+  .deck-status-line .deck-status {
+    flex: 1 1 auto;
+  }
+
+  .save-now {
+    flex: 0 0 auto;
   }
 
   .header-actions {
