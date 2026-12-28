@@ -4,6 +4,7 @@ This project has two distinct accessibility surfaces: the editing interface
 and the presentation generated from an author's Markdown. The criterion-level
 baseline and WCAG 2.2 AA overlay are in [ATAG](ATAG.md); scripts and the
 not-yet-executed session ledger are in [manual accessibility tests](accessibility-manual-tests.md).
+The runtime presentation appearance mode is documented separately in [presentation appearance](presentation-appearance.md); it is a temporary runtime choice, not an authored theme or a claim about author content.
 Marp Core remains
 the source of slide markup, slide boundaries, themes and directives. The
 presentation runtime adds controls around that markup, not a second renderer.

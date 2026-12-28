@@ -166,8 +166,13 @@ focus is on the slide canvas; focused links and buttons retain their normal
 keyboard behavior. Escape or Exit presentation returns to the preview or exported
 document. The editor theme changes the preview surround without reloading slides.
 
-See [presentation accessibility testing](docs/presentation-accessibility.md)
-for the scope of the automated and manual checks.
+A temporary **Presentation appearance** selector offers Original, Light, Dark and
+Enhanced contrast while presenting. It never changes Markdown, authored themes,
+exports or undo history and resets to Original on a page reload. See
+[presentation appearance](docs/presentation-appearance.md) for palettes, limits,
+screenshots and projector guidance, and
+[presentation accessibility testing](docs/presentation-accessibility.md) for the
+scope of the automated and manual checks.
 
 ## Tech Stack
 
@@ -201,6 +206,8 @@ storage model, formats, limits and multi-tab policy,
 criterion-level status, evidence map and unexecuted manual scenarios,
 [the Phase 3 readiness plan](docs/phase-3-readiness.md) for the proposed
 Phase 3A/3B sequence and contracts, and
+[presentation appearance](docs/presentation-appearance.md) for the first Phase 3
+runtime appearance slice, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after

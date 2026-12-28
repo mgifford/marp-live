@@ -114,6 +114,10 @@ it('includes presentation controls outside Marp slide markup', async () => {
   expect(controls?.getAttribute('aria-label')).toBe('Presentation controls');
   expect(controls?.hasAttribute('hidden')).toBe(true);
   expect(controls?.querySelectorAll('button')).toHaveLength(3);
+  const appearance = controls?.querySelector<HTMLSelectElement>('#deck-appearance');
+  expect(appearance?.labels?.[0]?.textContent).toContain('Presentation appearance');
+  expect(Array.from(appearance?.options ?? []).map(option => option.text)).toEqual(['Original', 'Light', 'Dark', 'Enhanced contrast']);
+  expect(doc.body.getAttribute('data-presentation-appearance')).toBe('original');
   expect(controls?.querySelector('[role="status"]')).not.toBeNull();
   expect(doc.querySelector('#deck-start')?.hasAttribute('hidden')).toBe(true);
   expect(doc.querySelector('.marpit #deck-controls')).toBeNull();

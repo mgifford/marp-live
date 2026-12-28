@@ -51,6 +51,7 @@
   import type { StorageBackend, StoredBackup, StoredDraft, StoredDraftJournal } from '$lib/draft-storage';
   import { DeckMetadataError, parseDeckMetadataFromSource, updateDeckMetadata } from '$lib/metadata';
   import type { DeckMetadata, DeckMetadataUpdate } from '$lib/metadata';
+  import type { PresentationAppearance } from '$lib/presentation-appearance';
   import type { LegacyMigrationResult, MigrationDiffLine, MigrationWarning, MigrationWarningKind } from '$lib/legacy-migration';
 
   interface CaretRequest {
@@ -145,6 +146,7 @@
     onDeckChange: (deck: DeckOutline) => void;
     onToggleSupport: () => void;
     canPresent?: boolean;
+    presentationAppearance?: PresentationAppearance;
   }
 
   interface ResizeSession {
@@ -263,6 +265,7 @@ Your audience is waiting!
   let caretRequest = $state<CaretRequest>({ line: 0, nonce: 0, focus: false });
   let presentRequest = $state(0);
   let canPresent = $state(false);
+  let presentationAppearance = $state<PresentationAppearance>('original');
   let previewLoadFailed = $state(false);
   let exportError = $state('');
   let isExporting = $state(false);
@@ -1685,6 +1688,7 @@ Your audience is waiting!
       {#if PreviewComponent}
         <PreviewComponent
           bind:canPresent
+          bind:presentationAppearance
           {markdown}
           {theme}
           {activeSlideIndex}
@@ -1748,6 +1752,11 @@ Your audience is waiting!
           <li>
             <kbd>Escape</kbd> exits fullscreen presentation and returns focus to Present
             fullscreen. <kbd>Escape</kbd> also closes this help.
+          </li>
+          <li>
+            In presentation mode, use the <strong>Presentation appearance</strong> selector for
+            Original, Light, Dark or Enhanced contrast. It changes this tab's show only: your
+            Markdown and exports are unchanged, and a page reload returns to Original.
           </li>
           <li>
             On narrow screens, use the Edit, Preview and Support tabs; arrow keys move between
