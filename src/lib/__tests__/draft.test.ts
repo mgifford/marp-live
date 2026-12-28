@@ -4,6 +4,7 @@ import {
   DECK_EXPORT_VERSION,
   DeckImportError,
   MAX_IMPORT_BYTES,
+  MAX_JSON_IMPORT_BYTES,
   createDeckExport,
   decodeUtf8File,
   parseDeckExportJson,
@@ -56,6 +57,26 @@ describe('deck import validation', () => {
     } catch (error) {
       expect((error as DeckImportError).code).toBe('unsupported-format');
     }
+  });
+
+  it('round-trips a near-limit escaped Markdown source in a JSON envelope larger than the file limit', () => {
+    const prefix = '---\r\nmarp: true\r\nunknownDirective: keep-me\r\n---\r\n\r\n\uFEFF# Large "quoted" deck\r\n\r\n';
+    const unit = '"quoted" \\\\ caf\u00e9 \ud83d\ude80\n';
+    const repetitions = Math.floor((MAX_IMPORT_BYTES - utf8ByteLength(prefix) - 10) / utf8ByteLength(unit));
+    const markdown = `${prefix}${unit.repeat(repetitions)}`;
+    expect(utf8ByteLength(markdown)).toBeGreaterThan(900_000);
+    const json = stringifyDeckExport(markdown, 'Large test');
+    expect(utf8ByteLength(markdown)).toBeLessThanOrEqual(MAX_IMPORT_BYTES);
+    expect(utf8ByteLength(json)).toBeGreaterThan(MAX_IMPORT_BYTES);
+    expect(utf8ByteLength(json)).toBeLessThanOrEqual(MAX_JSON_IMPORT_BYTES);
+    expect(parseDeckExportJson(json).markdown).toBe(markdown);
+  });
+
+  it('bounds the serialized JSON envelope separately from the decoded source', () => {
+    const giant = ' '.repeat(MAX_JSON_IMPORT_BYTES + 1);
+    expect(() => parseDeckExportJson(giant)).toThrow(/JSON import limit/);
+    expect(() => decodeUtf8File(new ArrayBuffer(MAX_JSON_IMPORT_BYTES + 1), MAX_JSON_IMPORT_BYTES)).toThrow(/16 MB/);
+    expect(MAX_JSON_IMPORT_BYTES).toBeGreaterThan(MAX_IMPORT_BYTES);
   });
 
   it('rejects unsupported versions, missing Markdown, wrong types and oversized Markdown', () => {

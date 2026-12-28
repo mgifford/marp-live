@@ -44,6 +44,7 @@
     deckTitle,
     spellcheck,
     lang,
+    disabled,
   }: {
     markdown: Writable<string>;
     onCaretLine: (line: number) => void;
@@ -58,6 +59,7 @@
     deckTitle: string;
     spellcheck: boolean;
     lang: string;
+    disabled: boolean;
   } = $props();
 
   let editorElement: HTMLTextAreaElement | undefined = $state();
@@ -115,7 +117,7 @@
 
   async function applyInsertion(result: InsertionResult): Promise<void> {
     const textarea = editorElement;
-    if (!textarea) return;
+    if (!textarea || disabled) return;
     onBeforeEdit('structural');
     markdown.set(result.markdown);
     await tick();
@@ -130,7 +132,7 @@
 
   function runInsertion(transform: InsertionTransform): void {
     const textarea = editorElement;
-    if (!textarea) return;
+    if (!textarea || disabled) return;
     void applyInsertion(transform(textarea.value, textarea.selectionStart, textarea.selectionEnd));
   }
 
@@ -154,13 +156,13 @@
 
   function applyTitleSlide(): void {
     const textarea = editorElement;
-    if (!textarea) return;
+    if (!textarea || disabled) return;
     void applyInsertion(insertTitleSlide(textarea.value, metadata, deckTitle));
   }
 
   function applyClosingSlide(): void {
     const textarea = editorElement;
-    if (!textarea) return;
+    if (!textarea || disabled) return;
     void applyInsertion(insertClosingSlide(textarea.value, metadata));
   }
 
@@ -210,61 +212,61 @@
   });
 </script>
 
-<div class="editor-panel" bind:this={editorPanelElement}>
+<div class="editor-panel" bind:this={editorPanelElement} aria-busy={disabled ? 'true' : undefined}>
   <header class="editor-header">
     <h2 id="source-heading"><label for="markdown-editor">Markdown source</label></h2>
     <p id="source-hint" class="editor-hint">Marp Markdown with optional Mermaid fences and math.</p>
   </header>
-  <div class="editor-toolbar" role="toolbar" aria-label="Markdown editing tools" tabindex="-1" onkeydown={handleToolbarKeydown}>
+  <div class="editor-toolbar" role="toolbar" aria-label="Markdown editing tools" tabindex="-1" onkeydown={handleToolbarKeydown} inert={disabled ? true : undefined}>
     <button
       class="tool-button"
       type="button"
       onclick={onUndo}
-      disabled={!canUndo}
+      disabled={disabled || !canUndo}
       aria-keyshortcuts="Control+Z Meta+Z"
     >Undo</button>
     <button
       class="tool-button"
       type="button"
       onclick={onRedo}
-      disabled={!canRedo}
+      disabled={disabled || !canRedo}
       aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
     >Redo</button>
     <span class="toolbar-divider" aria-hidden="true"></span>
-    <button class="tool-button" type="button" onclick={() => runInsertion(insertSlideBreakText)}>
+    <button class="tool-button" type="button" onclick={() => runInsertion(insertSlideBreakText)} disabled={disabled}>
       Insert slide break
     </button>
 
     <details class="editor-menu">
-      <summary class="tool-button">Format</summary>
+      <summary class="tool-button" aria-disabled={disabled ? 'true' : undefined} onclick={(event) => { if (disabled) event.preventDefault(); }}>Format</summary>
       <div class="editor-menu-panel">
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(applyHeading)}>Heading 2</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(wrapBold)}>Bold</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(wrapItalic)}>Italic</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(applyBulletList)}>Bullet list</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertLink)}>Link</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertImage)}>Image with alt text</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(applyHeading)}>Heading 2</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(wrapBold)}>Bold</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(wrapItalic)}>Italic</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(applyBulletList)}>Bullet list</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertLink)}>Link</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertImage)}>Image with alt text</button>
       </div>
     </details>
 
     <details class="editor-menu">
-      <summary class="tool-button">Insert</summary>
+      <summary class="tool-button" aria-disabled={disabled ? 'true' : undefined} onclick={(event) => { if (disabled) event.preventDefault(); }}>Insert</summary>
       <div class="editor-menu-panel">
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertCodeBlock)}>Code block</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertInlineMath)}>Inline math</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertMermaidDiagram)}>Mermaid diagram</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertSpeakerNotes)}>Speaker notes</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertResources)}>Resources</button>
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertScript)}>Script</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertCodeBlock)}>Code block</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertInlineMath)}>Inline math</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertMermaidDiagram)}>Mermaid diagram</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertSpeakerNotes)}>Speaker notes</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertResources)}>Resources</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertScript)}>Script</button>
       </div>
     </details>
 
     <details class="editor-menu">
-      <summary class="tool-button">Templates</summary>
+      <summary class="tool-button" aria-disabled={disabled ? 'true' : undefined} onclick={(event) => { if (disabled) event.preventDefault(); }}>Templates</summary>
       <div class="editor-menu-panel">
-        <button type="button" class="editor-menu-item" onclick={() => runInsertion(insertLayoutTemplate)}>Two-column layout</button>
-        <button type="button" class="editor-menu-item" onclick={applyTitleSlide}>Title slide</button>
-        <button type="button" class="editor-menu-item" onclick={applyClosingSlide}>Closing slide</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={() => runInsertion(insertLayoutTemplate)}>Two-column layout</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={applyTitleSlide}>Title slide</button>
+        <button type="button" class="editor-menu-item" disabled={disabled} onclick={applyClosingSlide}>Closing slide</button>
       </div>
     </details>
   </div>
@@ -280,6 +282,7 @@
     onfocus={reportCaret}
     aria-describedby="source-hint"
     class="editor"
+    disabled={disabled}
     placeholder="Write your slides in Markdown…"
     spellcheck={spellcheck ? 'true' : 'false'}
     lang={lang || undefined}
@@ -410,6 +413,12 @@
 
   .editor-menu-item:hover {
     background-color: var(--surface-hover);
+  }
+
+  .editor:disabled {
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    cursor: wait;
   }
 
   .editor {

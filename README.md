@@ -129,11 +129,15 @@ Help documents the keyboard model, and Advanced offers an editor-width range,
 layout reset, starter-deck reset and Clear all local data.
 
 Edits autosave as one local draft in IndexedDB (localStorage fallback) under
-deployment/version namespaced keys, with a visible "Saved on this device"
-status. The File menu provides New deck, Open Markdown or JSON, and exact
-Markdown / versioned JSON / HTML exports. New/reset/import keep a recovery copy
-of the previous draft; Undo/Redo covers typing and structure actions. A newer
-draft from another tab pauses autosave and asks which copy to keep. See
+deployment/version namespaced keys, with truthful dirty/saving/saved states
+and an explicit **Save now** action. A synchronous unload journal recovers text
+after an immediate reload; initialization gates draft actions until loading
+finishes and reconciles newer fallback data instead of preferring a stale copy.
+The File menu provides New deck, Open Markdown or JSON, and exact Markdown /
+versioned JSON / HTML exports. New/reset/import keep a recovery copy of the
+previous draft; Undo/Redo covers typing and structure actions. A newer draft
+from another tab pauses autosave and asks which copy to keep; cleared drafts
+cannot be resurrected without an explicit choice. See
 [local drafts, files and recovery](docs/local-drafts.md) for the formats,
 limits, failure handling and conflict policy, and
 [workspace design and accessibility](docs/workspace-design.md) for screenshots

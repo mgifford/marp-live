@@ -20,7 +20,7 @@ async function fillMarkdown(page: Page, markdown: string): Promise<void> {
 }
 
 async function waitForNextSave(page: Page): Promise<void> {
-  await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', 'saving', { timeout: 5000 });
+  await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', /^(dirty|saving)$/, { timeout: 5000 });
   await expect(page.locator('#save-status')).toHaveAttribute('data-save-state', 'saved', { timeout: 10000 });
 }
 

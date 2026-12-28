@@ -136,7 +136,9 @@ test('the Marp-derived outline ignores fences and jumps to slide and heading sou
 
 test('keyboard resizing persists layout preferences separately from Markdown', async ({ page }) => {
   await waitForDeck(page);
-  await fillMarkdown(page, '# Layout-only sentinel\n\nDeck text must not enter localStorage.');
+  const sentinel = '# Layout-only sentinel\n\nDeck text must not enter localStorage.';
+  await fillMarkdown(page, sentinel);
+  await expect(page.locator('#save-status')).toHaveText('Saved on this device', { timeout: 10000 });
 
   const separator = page.getByRole('separator', { name: 'Resize editor and preview' });
   await expect(separator).toHaveAttribute('aria-valuenow', '50');
@@ -175,7 +177,7 @@ test('keyboard resizing persists layout preferences separately from Markdown', a
   await expect(page.getByRole('separator', { name: 'Resize editor and preview' })).toHaveAttribute('aria-valuenow', '35');
   await expect(page.locator('#support-pane')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hide outline', exact: true })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('textbox', { name: 'Markdown source' })).not.toHaveValue(/Layout-only sentinel/);
+  await expect(page.getByRole('textbox', { name: 'Markdown source' })).toHaveValue(sentinel);
 });
 
 test('the splitter also resizes by pointer drag and resets on double-click', async ({ page }) => {

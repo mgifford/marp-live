@@ -128,7 +128,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 60 unit tests and 38
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 64 unit tests and 50
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,
@@ -152,7 +152,12 @@ Workspace browser coverage includes:
 - Phase 2C: metadata settings save/undo/reload and unknown-YAML retention,
   language/spellcheck attributes, selection-preserving insertions and support
   panel sections, explicit template slides, legacy preview/warnings/diff and
-  opt-in apply/recovery; and
+  opt-in apply/recovery;
+- Phase 2B reliability: paused-clock Save now, immediate-reload journal
+  recovery, delayed-initialization gating, newer localStorage fallback
+  reconciliation, cleared-draft tabs, storage/focus rechecks, failed restore
+  backup retention, large escaped JSON import and failed recovery-write
+  visibility; and
 - axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) with outline
   open, Help dialog, File menu, confirmation dialog, Deck settings, legacy
   migration preview, Format/Insert/Templates menus and narrow tabs visible (the
