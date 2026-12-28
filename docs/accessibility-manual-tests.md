@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 66 Vitest tests and 58 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 67 Vitest tests and 63 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -117,6 +117,15 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 3. Deny fullscreen permission or use a browser without the API: confirm the `Fullscreen is unavailable in this browser.` alert is announced and the control can retry (ACC automates the injected rejection; record the real-browser path).
 4. Repeat with NVDA/VoiceOver: slide position announcements should occur on real slide changes but not spam on every key up. Check the live region and that inactive slides are not exposed in presentation mode.
 5. Open standalone exported HTML directly (M-EXPORT-01) and repeat: Present slides button is keyboard reachable, Next/Previous/Exit work, exit returns focus, and it works without the editor or a server.
+
+## M-APPEAR-01 — Presentation appearance with assistive technology and a projector
+
+1. Enter Present fullscreen and Tab to **Presentation appearance**. Confirm the accessible name, role, the four options (Original/Light/Dark/Enhanced contrast), and that the value starts Original. Change it using native keyboard controls and again with touch; confirm the slide position and focus are preserved and the change is immediate.
+2. Run through the modes on a heading/body/link/slide, table, code block, blockquote, image, Mermaid and math slide. Check with actual room light/projector for legibility, clipping and colour-only meaning. Also check `prefers-contrast`/forced colors and reduced-motion settings; forced colors should remain authoritative.
+3. Compare **Editor theme** changes: they affect the workspace chrome, not the runtime slide palette. Switch editor theme and confirm runtime selection remains; change authored `theme`/`style` in a fresh source and confirm appearance remains separate. Check the exact #23 gradient example: Marp's `backgroundColor` directive can mask the `style` gradient in Original (see `presentation-appearance.md`).
+4. Use a slide with `![bg]` background image. Confirm the media keeps its colour and is not inverted. Record whether its authored colours remain readable in the chosen mode; the override deliberately excludes these slides.
+5. Exit and re-enter presentation: the explicit choice stays for this page. Reload the page: it resets to Original. Export HTML while a mode is selected and open it: it starts Original and its own selector works without the editor. Source text and undo state must be unchanged by all of this.
+6. Record the actual projector/brightness, OS/browser/AT versions, chosen mode, slide samples and any contrast or media limitation. Read [presentation appearance](presentation-appearance.md) for guidance. No pass is claimed from the computed contrast samples alone.
 
 ## M-DRAFT-01 — Drafts, errors, recovery and multi-tab with AT
 

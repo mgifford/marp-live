@@ -129,7 +129,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 66 unit tests and 58
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 67 unit tests and 63
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,
@@ -164,6 +164,10 @@ Workspace browser coverage includes:
   render-error recovery, prefers-contrast/reduced-motion tokens, document
   language, exported template axe scans in normal/presentation modes, and a
   dark-theme axe scan; and
+- presentation appearance: four runtime modes, keyboard type-ahead/focus,
+  source/export/layout invariants, computed contrast across built-in themes and
+  gradient fixtures, advanced background-image preservation, standalone HTML
+  control; and
 - axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) with outline
   open, Help dialog, File menu, confirmation dialog, Deck settings, legacy
   migration preview, Format/Insert/Templates menus and narrow tabs visible (the

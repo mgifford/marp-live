@@ -6,6 +6,8 @@
 import { buildDeckOutline } from './deck';
 import type { DeckOutline, DeckToken } from './deck';
 import { parseDeckMetadataFromSource } from './metadata';
+import { DEFAULT_PRESENTATION_APPEARANCE, isPresentationAppearance } from './presentation-appearance';
+import type { PresentationAppearance } from './presentation-appearance';
 
 type MarpCore = typeof import('@marp-team/marp-core').default;
 
@@ -129,11 +131,104 @@ function documentLanguage(lang: string | undefined): string {
   }
 }
 
+const PRESENTATION_APPEARANCE_SELECTOR = 'body.presentation-mode:is([data-presentation-appearance="light"], [data-presentation-appearance="dark"], [data-presentation-appearance="enhanced"]) .marpit > svg > foreignObject > section:not([data-marpit-advanced-background])';
+
+function presentationAppearanceStyles(): string {
+  return `
+    /* Runtime-only presentation appearance. Source, exports and editor preference are separate. */
+    body.presentation-mode[data-presentation-appearance="light"] {
+      --ml-pa-scheme: light; --ml-pa-bg: #ffffff; --ml-pa-fg: #17212b;
+      --ml-pa-muted: #374151; --ml-pa-heading: #0b3b6f; --ml-pa-link: #0b4fa8;
+      --ml-pa-code: #eef2f6; --ml-pa-cell: #e8eef5; --ml-pa-border: #64748b;
+      --ml-pa-focus: #0a4a9e;
+    }
+    body.presentation-mode[data-presentation-appearance="dark"] {
+      --ml-pa-scheme: dark; --ml-pa-bg: #0b1220; --ml-pa-fg: #f8fafc;
+      --ml-pa-muted: #cbd5e1; --ml-pa-heading: #ffffff; --ml-pa-link: #7dd3fc;
+      --ml-pa-code: #1e293b; --ml-pa-cell: #172033; --ml-pa-border: #94a3b8;
+      --ml-pa-focus: #9ed4ff;
+    }
+    body.presentation-mode[data-presentation-appearance="enhanced"] {
+      --ml-pa-scheme: dark; --ml-pa-bg: #000000; --ml-pa-fg: #ffffff;
+      --ml-pa-muted: #f2f2f2; --ml-pa-heading: #ffffff; --ml-pa-link: #ffff00;
+      --ml-pa-code: #111111; --ml-pa-cell: #111111; --ml-pa-border: #ffffff;
+      --ml-pa-focus: #00ffff;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} {
+      color-scheme: var(--ml-pa-scheme) !important;
+      background-color: var(--ml-pa-bg) !important;
+      background-image: none !important;
+      color: var(--ml-pa-fg) !important;
+      --bgColor-default: var(--ml-pa-bg) !important;
+      --fgColor-default: var(--ml-pa-fg) !important;
+      --fgColor-muted: var(--ml-pa-muted) !important;
+      --fgColor-accent: var(--ml-pa-link) !important;
+      --borderColor-default: var(--ml-pa-border) !important;
+      --borderColor-muted: var(--ml-pa-border) !important;
+      --bgColor-muted: var(--ml-pa-code) !important;
+      --bgColor-neutral-muted: var(--ml-pa-code) !important;
+      --color-background: var(--ml-pa-bg) !important;
+      --color-foreground: var(--ml-pa-fg) !important;
+      --color-dimmed: var(--ml-pa-muted) !important;
+      --color-highlight: var(--ml-pa-link) !important;
+      --color-highlight-heading: var(--ml-pa-heading) !important;
+      --color-background-code: var(--ml-pa-code) !important;
+      --h1-color: var(--ml-pa-heading) !important;
+      --heading-strong-color: var(--ml-pa-heading) !important;
+      --header-footer-color: var(--ml-pa-muted) !important;
+      --paginate-color: var(--ml-pa-muted) !important;
+      --focus-outlineColor: var(--ml-pa-focus) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} * {
+      color: inherit !important;
+      -webkit-text-fill-color: currentColor !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} :is(h1, h2, h3, h4, h5, h6) {
+      color: var(--ml-pa-heading) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} a {
+      color: var(--ml-pa-link) !important;
+      text-decoration: underline !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} :is(blockquote, figcaption, small) {
+      color: var(--ml-pa-muted) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} :is(pre, code, kbd, samp) {
+      color: var(--ml-pa-fg) !important;
+      background-color: var(--ml-pa-code) !important;
+      border-color: var(--ml-pa-border) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} pre code {
+      background-color: transparent !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} :is(table th, table td) {
+      color: var(--ml-pa-fg) !important;
+      background-color: transparent !important;
+      border-color: var(--ml-pa-border) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} table th {
+      background-color: var(--ml-pa-cell) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} blockquote {
+      background-color: transparent !important;
+      border-color: var(--ml-pa-border) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} hr {
+      background-color: var(--ml-pa-border) !important;
+    }
+    ${PRESENTATION_APPEARANCE_SELECTOR} :is(a, button, input, select, [tabindex]):focus-visible {
+      outline-color: var(--ml-pa-focus) !important;
+    }
+    /* Marp advanced background images keep their media layers; they are not recoloured here. */
+  `;
+}
+
 function wrapInHtmlDocument(
   htmlContent: string,
   cssContent: string,
   theme: 'light' | 'dark',
   language = 'en',
+  appearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
 ): string {
     const bgColor = theme === 'dark' ? '#1e1e1e' : '#e0e0e0';
     const textColor = theme === 'dark' ? '#e0e0e0' : '#333';
@@ -162,15 +257,17 @@ function wrapInHtmlDocument(
     body.preview-mode .marpit > svg:not(.active) { display: none; }
 
     /* Keep presentation controls outside the fixed-aspect slide canvas. */
-    #deck-start, #deck-controls button {
+    #deck-start, #deck-controls button, #deck-controls select {
       font: inherit; min-height: 2.75rem; padding: 0.4rem 0.75rem;
       background: ButtonFace; color: ButtonText; border: 1px solid ButtonText;
       border-radius: 0.25rem; cursor: pointer;
     }
+    #deck-controls label { display: inline-flex; align-items: center; gap: 0.4rem; }
+    #deck-controls select { cursor: default; }
     #deck-start { margin-bottom: 1rem; }
     #deck-start, #deck-controls { color-scheme: ${theme}; }
     #deck-controls button[aria-disabled="true"] { color: GrayText; cursor: default; }
-    #deck-start:focus-visible, #deck-controls button:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    #deck-start:focus-visible, #deck-controls button:focus-visible, #deck-controls select:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
     #deck-controls { background: Canvas; color: CanvasText; padding: 0.5rem; border-top: 1px solid CanvasText; }
     #deck-controls:not([hidden]) { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.75rem; }
     #deck-position { min-width: 6rem; text-align: center; }
@@ -184,9 +281,10 @@ function wrapInHtmlDocument(
     @media (forced-colors: active) {
       #deck-controls { border-color: CanvasText; }
     }
+    ${presentationAppearanceStyles()}
   </style>
 </head>
-<body>
+<body data-presentation-appearance="${isPresentationAppearance(appearance) ? appearance : DEFAULT_PRESENTATION_APPEARANCE}">
   <button id="deck-start" type="button" hidden>Present slides</button>
   <main id="deck-content" aria-label="Slides" tabindex="-1">
     ${htmlContent}
@@ -195,6 +293,14 @@ function wrapInHtmlDocument(
     <button id="deck-previous" type="button">Previous slide</button>
     <span id="deck-position" role="status" aria-atomic="true"></span>
     <button id="deck-next" type="button">Next slide</button>
+    <label for="deck-appearance">Presentation appearance
+      <select id="deck-appearance">
+        <option value="original">Original</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="enhanced">Enhanced contrast</option>
+      </select>
+    </label>
     <button id="deck-exit" type="button">Exit presentation</button>
   </nav>
   <script nonce="${nonce}">
@@ -208,6 +314,8 @@ function wrapInHtmlDocument(
       const next = document.getElementById('deck-next');
       const position = document.getElementById('deck-position');
       const exit = document.getElementById('deck-exit');
+      const appearanceSelect = document.getElementById('deck-appearance');
+      const appearanceValues = ['original', 'light', 'dark', 'enhanced'];
       let currentSlideIndex = 0;
       let isPresentation = false;
 
@@ -269,6 +377,21 @@ function wrapInHtmlDocument(
         else leavePresentation();
       }
 
+      function setPresentationAppearance(value) {
+        const appearance = appearanceValues.includes(value) ? value : 'original';
+        document.body.dataset.presentationAppearance = appearance;
+        appearanceSelect.value = appearance;
+      }
+
+      appearanceSelect.value = document.body.dataset.presentationAppearance || 'original';
+      appearanceSelect.addEventListener('change', () => {
+        setPresentationAppearance(appearanceSelect.value);
+        if (isEmbedded) window.parent.postMessage({
+          type: 'presentation-appearance',
+          appearance: document.body.dataset.presentationAppearance,
+        }, '*');
+      });
+
       start.addEventListener('click', enterPresentation);
       previous.addEventListener('click', () => goTo(currentSlideIndex - 1));
       next.addEventListener('click', () => goTo(currentSlideIndex + 1));
@@ -285,6 +408,9 @@ function wrapInHtmlDocument(
           currentSlideIndex = Math.max(0, Math.min(svgs.length - 1, Math.trunc(requested)));
           updateSlides();
           if (!isPresentation) window.scrollTo(0, 0);
+        }
+        else if (e.data?.type === 'preview-presentation-appearance') {
+          if (appearanceValues.includes(e.data.appearance)) setPresentationAppearance(e.data.appearance);
         }
         else if (e.data?.type === 'preview-theme') {
           if (e.data.theme === 'dark') {
@@ -346,7 +472,8 @@ export interface RenderedDeck {
  */
 export function renderDeck(
   markdown: string,
-  theme: 'light' | 'dark' = 'light'
+  theme: 'light' | 'dark' = 'light',
+  presentationAppearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
 ): Promise<RenderedDeck> {
   return new Promise((resolve, reject) => {
     const render = async (): Promise<void> => {
@@ -374,7 +501,7 @@ export function renderDeck(
         const customStyles = extractCustomStyles(template.content);
         await renderMermaidDiagrams(template.content);
         resolve({
-          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang)),
+          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance),
           deck,
         });
       } catch (error) {

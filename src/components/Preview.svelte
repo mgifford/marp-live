@@ -3,6 +3,8 @@
   import { onMount } from 'svelte';
   import type { DeckOutline } from '$lib/deck';
   import { renderDeck } from '$lib/marp';
+  import { isPresentationAppearance } from '$lib/presentation-appearance';
+  import type { PresentationAppearance } from '$lib/presentation-appearance';
 
   let {
     markdown,
@@ -14,6 +16,7 @@
     onDeckChange,
     onToggleSupport,
     canPresent = $bindable(false),
+    presentationAppearance = $bindable<PresentationAppearance>('original'),
   }: {
     markdown: Writable<string>;
     theme: 'light' | 'dark';
@@ -24,6 +27,7 @@
     onDeckChange: (deck: DeckOutline) => void;
     onToggleSupport: () => void;
     canPresent?: boolean;
+    presentationAppearance?: PresentationAppearance;
   } = $props();
 
   let iframeContent = $state('');
@@ -48,7 +52,7 @@
     version: number,
   ): Promise<void> {
     try {
-      const { html, deck } = await renderDeck(content, renderTheme);
+      const { html, deck } = await renderDeck(content, renderTheme, presentationAppearance);
       if (version !== renderVersion) return;
       isFrameReady = false;
       slideCount = deck.slides.length;
@@ -110,10 +114,18 @@
     iframeElement?.contentWindow?.postMessage({ type: 'preview-theme', theme: currentTheme }, '*');
   }
 
+  function synchronizePresentationAppearance(appearance: PresentationAppearance): void {
+    iframeElement?.contentWindow?.postMessage(
+      { type: 'preview-presentation-appearance', appearance },
+      '*',
+    );
+  }
+
   function handleFrameLoad(): void {
     if (!iframeContent) return;
     isFrameReady = true;
     synchronizeTheme(theme);
+    synchronizePresentationAppearance(presentationAppearance);
     synchronizeFullscreen();
     postSlideSelection(safeActiveSlide);
   }
@@ -122,6 +134,8 @@
     if (event.source !== iframeElement?.contentWindow || event.origin !== 'null') return;
     if (event.data?.type === 'exit-fullscreen-request' && document.fullscreenElement === iframeElement) {
       void document.exitFullscreen().catch(error => console.warn('Fullscreen exit failed:', error));
+    } else if (event.data?.type === 'presentation-appearance' && isPresentationAppearance(event.data.appearance)) {
+      presentationAppearance = event.data.appearance;
     }
   }
 
@@ -142,6 +156,10 @@
 
   $effect(() => {
     synchronizeTheme(theme);
+  });
+
+  $effect(() => {
+    synchronizePresentationAppearance(presentationAppearance);
   });
 
   $effect(() => {

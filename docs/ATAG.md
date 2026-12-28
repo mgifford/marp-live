@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29).
+**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29), updated for the Phase 3.1 presentation-appearance slice on this branch.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
@@ -16,11 +16,12 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **EDIT** — `tests/browser/editor.spec.ts`: axe, theme/forced-colors/reflow, Marp/Mermaid/math/sandbox/export, presentation controls.
 - **WORK** — `tests/browser/workspace.spec.ts`: caret/preview/outline sync, splitter, pane tabs, help dialog and axe states.
 - **TOOLS** — `tests/browser/source-tools.spec.ts`: settings, toolbar/menus, support comments, templates, legacy conversion and axe.
+- **PRESENT** — `tests/browser/presentation-appearance.spec.ts`: runtime appearance control, keyboard/source/lifecycle, palette contrast, gradient and media preservation, standalone output.
 - **DRAFT** — `tests/browser/draft.spec.ts` and `tests/browser/draft-reliability.spec.ts`: save/recovery/undo, imports, conflict, storage failures and multi-tab behaviour.
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **66 unit tests and 58 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include this acceptance PR. Automated results are indicators, not conformance.
+- At this snapshot: **67 unit tests and 63 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include this Phase 3.1 branch. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 
@@ -49,7 +50,7 @@ ATAG Part A success criteria. Levels come from ATAG 2.0; an asterisk means the c
 | [A.3.4.1 Navigate By Structure](https://www.w3.org/TR/ATAG20/#sc_a341) | AA | met (scoped) — Marp-derived slide/heading outline supports selection and source jumps; heading, untitled-slide, fence and front-matter mapping is tested. | WORK outline and untitled tests; UNIT deck. Manual M-KB-03. |
 | [A.3.4.2 Navigate by Programmatic Relationships](https://www.w3.org/TR/ATAG20/#sc_a342) | AAA | not evaluated — AAA; navigation between programmatic relationships beyond slide/heading structure is not formally assessed. | No AAA claim; Manual M-KB-03. |
 | [A.3.5.1 Text Search](https://www.w3.org/TR/ATAG20/#sc_a351) | AA | partial — The textarea supports the browser user-agent Find/Find Next feature; no in-app search, match focus or no-match report was tested. | Browser Find is a UA feature under the ATAG web note; manual M-KB-01. |
-| [A.3.6.1 Independence of Display](https://www.w3.org/TR/ATAG20/#sc_a361) | A | met (scoped) — Theme and layout changes do not rewrite Markdown; a sentinel remains absent from layout storage. | WORK layout sentinel; EDIT theme-preserves-document test. |
+| [A.3.6.1 Independence of Display](https://www.w3.org/TR/ATAG20/#sc_a361) | A | met (scoped) — Theme and layout changes do not rewrite Markdown; a sentinel remains absent from layout storage. The Phase 3.1 presentation appearance is separately runtime-only and leaves source, export defaults and layout storage untouched. | WORK layout sentinel; EDIT theme-preserves-document test; PRESENT. |
 | [A.3.6.2 Save Settings](https://www.w3.org/TR/ATAG20/#sc_a362) | AA | met (scoped) — Editor width, outline, mobile pane, theme and spellcheck preferences persist separately from the draft. | WORK layout persistence and reload; layout unit tests. |
 | [A.3.6.3 Apply Platform Settings](https://www.w3.org/TR/ATAG20/#sc_a363) | AA | partial — System color scheme, forced-colors, reduced-motion and prefers-contrast CSS is emulated and passes scoped tests; a real OS-settings pass is outstanding. | ACC, EDIT; Manual M-FC-01 and M-PREF-01. |
 | [A.3.7.1 Preview (Minimum)](https://www.w3.org/TR/ATAG20/#sc_a371) | A | met (scoped) — Preview is an iframe using the running browser engine; Marp, Mermaid and math render in it. This is not a UAAG audit. | EDIT rendering tests; ACC; Manual M-PRES-01/M-EXPORT-01. |
@@ -124,7 +125,7 @@ The following criterion-level overlay is the project’s current WCAG 2.2 AA tar
 | [1.3.5 Identify Input Purpose](https://www.w3.org/TR/WCAG22/#x1-3-5-identify-input-purpose) | AA | not applicable — Inputs set deck metadata rather than collecting the user’s personal data; no autocomplete purpose applies. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
 | [1.4.1 Use of Color](https://www.w3.org/TR/WCAG22/#x1-4-1-use-of-color) | A | partial — Controls use text and borders/native affordances as well as colour; selected/outline states need manual verification. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
 | [1.4.2 Audio Control](https://www.w3.org/TR/WCAG22/#x1-4-2-audio-control) | A | not applicable — No audio plays automatically. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
-| [1.4.3 Contrast (Minimum)](https://www.w3.org/TR/WCAG22/#x1-4-3-contrast-minimum) | AA | met (scoped) — Axe finds no contrast violations in tested light/dark chrome; measured token pairs meet 4.5:1 for normal text. Authored colours excluded. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
+| [1.4.3 Contrast (Minimum)](https://www.w3.org/TR/WCAG22/#x1-4-3-contrast-minimum) | AA | met (scoped) — Axe finds no contrast violations in tested light/dark chrome; measured token pairs meet 4.5:1. The new runtime presentation palettes sampled at least 7.78:1 (light), 11.23:1 (dark) and 18.76:1 (enhanced) across three built-in themes and gradient fixtures. Authored colours excluded. | Automated: axe/Playwright; PRESENT and `docs/presentation-appearance.md`. Manual: M-AT-01/02/03 and M-APPEAR-01. |
 | [1.4.4 Resize Text](https://www.w3.org/TR/WCAG22/#x1-4-4-resize-text) | AA | not evaluated — Actual 200% browser zoom and OS magnification require manual evidence (M-ZOOM-01). Viewport reflow is not a substitute. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
 | [1.4.5 Images of Text](https://www.w3.org/TR/WCAG22/#x1-4-5-images-of-text) | AA | met (scoped) — Authoring chrome uses no images of text; authored slide images are author content. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
 | [1.4.10 Reflow](https://www.w3.org/TR/WCAG22/#x1-4-10-reflow) | AA | met (scoped) — 320 CSS px and narrow pane tests show no horizontal page scroll; fixed-aspect slide canvas is a documented presentation exception. Actual 400% zoom is manual. | Automated: axe/Playwright where scoped; Manual: M-AT-01/02/03 and relevant scenario. |
@@ -188,6 +189,10 @@ These are calculated ratios for the named design tokens, not a replacement for s
 | dark focus #9ed4ff on #18212b | 10.31:1 |
 | border-strong #64748b on white | 4.76:1 |
 | dark border-strong #8ea1b5 on #18212b | 6.13:1 |
+
+## Phase 3.1 update — presentation appearance (#23)
+
+The runtime appearance selector (Original/Light/Dark/Enhanced contrast) is integrated in the in-page and standalone presentation; see [presentation appearance](presentation-appearance.md) for the three-layer state model, palettes, contrast samples, lifecycle, tested 44 px control and limitations. It does not alter Markdown, authored themes, export defaults or undo history. The original baseline statuses above are not a conformance claim; manual projector/bright-room and AT evidence for this new control remains in the unexecuted `M-APPEAR-01` ledger.
 
 ## What is still not established
 
