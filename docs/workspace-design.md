@@ -39,12 +39,9 @@ presenter support rail open. The numbered badges are the annotation:
    Insert slide break, the Format, Insert and Templates menus, and the native
    textarea. The source is never replaced by an editor abstraction.
 3. **Preview** — one Marp-rendered slide at a time, Previous/Next, an
-   `aria-live="polite"` position (`Slide 2 of 6`) and the outline toggle. The
+   `aria-live="polite"` position (`Slide 2 of 5`) and the outline toggle. The
    outline selection has moved the source caret to the second slide.
-4. **Outline and presenter support** — a Marp-derived slide outline with
-   subheadings and the current slide marked with `aria-current="true"`, plus
-   current slide, next slide and speaker notes. This capture shows the empty
-   speaker-notes state.
+4. **Outline, review and support** — the visible review summary/entry opens the support pane; the pane holds Review findings, a Marp-derived slide outline with subheadings and `aria-current="true"`, plus current slide, next slide and speaker notes. This capture shows a clean review and the empty speaker-notes state.
 5. **Window splitter** — a focusable separator between editor and preview.
    Arrow keys resize, Shift+Arrow moves faster, Home/End reach the limits and
    double-click resets. Its 44 px hit area is wider than its visual thumb; the
@@ -129,7 +126,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 120 unit tests and 91
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 123 unit tests and 94
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,

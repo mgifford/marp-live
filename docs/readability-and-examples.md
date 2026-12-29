@@ -33,6 +33,8 @@ Load any file from [docs/examples](examples/README.md) via **File → Open Markd
 | Example | Purpose |
 | --- | --- |
 | [accessible-workshop.md](examples/accessible-workshop.md) | Four-slide accessible baseline: headings, native table, link, Mermaid with `accTitle`/`accDescr`, math and labelled speaker notes. |
+| [design-showcase.md](examples/design-showcase.md) | More sophisticated local design: `gaia` theme with a scoped solid palette, table, code, link and closing slide. No remote assets. |
+| [editorial-review.md](examples/editorial-review.md) | Intentional learning example with exactly three review findings: H2→H4 jump, generic link text and an image with no text alternative. |
 | [custom-theme.md](examples/custom-theme.md) | Scoped local `style` customization demonstrating the supported authored-CSS path; not a theme upload or remote import. |
 | [overflow-warning.md](examples/overflow-warning.md) | Deliberately overfull deck for the geometry check. It should show an overflow finding, never a silent edit. |
 
@@ -57,7 +59,7 @@ The new screenshot script is `scripts/capture-layout-examples.mjs` (run after `p
 
 ## Evidence summary
 
-- Current unit/browser totals on this branch: **120 unit / 91 browser tests**. This slice added 4 `layout-check.test.ts` cases and 2 browser dialog tests; the print assertion extends an existing browser test. Later review/repair/contrast tests are included in the current total.
+- Current unit/browser totals on this branch: **123 unit / 94 browser tests**. This slice added 4 `layout-check.test.ts` cases and 2 browser dialog tests; the print assertion extends an existing browser test. Later review/repair/contrast tests are included in the current total.
 - `tests/browser/layout-check.spec.ts`: clean deck → no warnings, overflow deck → measured warning, `Show slide 1` focus/caret, dialog axe scan, no source edits, Escape/focus restoration.
 - `src/lib/__tests__/layout-check.test.ts`: no warning for normal metrics, height/width overflow, explicitly heuristic near-edge/dense labels, malformed message validation.
 - The current `docs/design-system.md` and [ATAG baseline](ATAG.md) link here for the remaining #10 readability/example work.

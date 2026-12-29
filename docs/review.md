@@ -6,7 +6,7 @@ Snapshot: 28 December 2026, after merged #33 (`a66121f`). This covers the first 
 
 ## Using the panel
 
-Open **Show outline** (the control opens the support pane; the heading now reads **Outline, review and presenter support**). **Review findings** is at the top of that pane.
+The header **Review** button keeps a visible summary of active counts without opening support. Choose it to open the support pane at **Review findings** (focus moves to that heading). **Show outline** opens the same support pane at its existing toggle; the pane heading is **Outline, review and presenter support**.
 
 - Each finding has a text **severity** (Error or Warning) and an explicit **basis**: **Detected pattern** for a deterministic source fact, or **Heuristic — needs review** where author intent matters.
 - Findings are grouped into **Deck-wide** and per **Slide N: title** groups, with a count for each group. The status line reports active totals, number of slides, errors, warnings, heuristics and ignored count.
@@ -14,7 +14,7 @@ Open **Show outline** (the control opens the support pane; the heading now reads
 - **Ignore** moves a finding to the local **Ignored on this device** list; **Restore** brings it back. Focus moves to that finding's Restore/ignore counterpart after either action instead of being lost. Ignored ids and order are stored in `localStorage` under `marp-live:review-ignored:v1`, normalized and capped at 500. They are not synced, exported or sent anywhere. A finding id combines its rule, slide/line and a hash of its source context, so an edit that changes that context makes it a new finding.
 - While the preview has not provided a report the section says “Preparing review findings…” with `aria-busy`. If review analysis fails without breaking preview, it shows a role="alert" error and keeps preview/editing working. A clean report says “No active review findings for this render” and explicitly says that this does not mean the deck is accessible.
 
-The visible summary is a stable `role="status"` node (polite announcements on changes); error/load messages do not interrupt primary focus. The panel is inside the existing scrollable support pane, works in the compact **Support** tab, and wraps at 320px. Axe checks run with the panel open in desktop and narrow states; automated checks are not an AT pass.
+The visible review summary is intentionally **not** a live region, to avoid announcements on every edit/render while typing. Error/load messages use role=alert/status and do not interrupt primary focus. The compact header summary is also plain visible text, not a live region. The panel is inside the existing scrollable support pane, works in the compact **Support** tab, and wraps at 320px. Axe checks run with the panel open in desktop and narrow states; automated checks are not an AT pass.
 
 ## Rules in this slice
 
@@ -60,7 +60,7 @@ The review treats the whole deck as one heading outline in source order; it does
 
 - Unit (`src/lib/__tests__/review.test.ts`, `review-rules.test.ts`): decorative convention, counts, normalization, clean deck, missing/decorative alt, heading/link heuristic labels and line maps, deck-wide first-heading/skip rules, missing-space hashes kept as paragraph text, language missing/invalid/non-text, malformed YAML, literal raw-HTML text not misread, no-source-map fallback.
 - Browser (`tests/browser/review-panel.spec.ts`): grouped per-slide counts and severity/basis labels, source navigation line/caret and source equality, ignore→Restore focus and reload persistence, clean and malformed states, desktop/narrow axe, compact Support-tab flow, and the exact heading-order/missing-space-hash fixture with preview-only repair.
-- At the 3.5 snapshot: **98 unit / 79 browser**; after the 4A audience slice: **104 unit / 84 browser**. Current totals after the Phase 4B and heading-order follow-up are **120 unit / 91 browser**. The new screenshot is reproducible with `pnpm build && node scripts/capture-review-panel.mjs`.
+- At the 3.5 snapshot: **98 unit / 79 browser**; after the 4A audience slice: **104 unit / 84 browser**. Current totals after the Phase 4B and heading-order follow-up are **123 unit / 94 browser**. The new screenshot is reproducible with `pnpm build && node scripts/capture-review-panel.mjs`.
 - New manual scenario: **M-REVIEW-01 — Not executed** in the [manual ledger](accessibility-manual-tests.md). No ATAG/WCAG conformance claim follows from these automated checks.
 
 ## 3.5 extension and still deferred

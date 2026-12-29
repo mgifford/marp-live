@@ -8,9 +8,9 @@ Snapshot: 29 December 2026, on top of merged #36 (`4d29fb1`). A clean, read-only
 
 For the related presenter workspace, native current/next previews and two-way session-scoped synchronization, see [presenter view](presenter-view.md).
 
-Use **File → Open audience view**. This stores a snapshot of the current Markdown and opens `/marp-live/audience/?session=<id>#slide=N` in a new window. The URL uses the deployment base path, so it works under GitHub Pages and on reload. The current active slide is included; the current presentation appearance is included when it is not Original.
+Use **Open audience view** in the header presentation group. This stores a snapshot of the current Markdown and opens `/marp-live/audience/?session=<id>#slide=N` in a new window. The URL uses the deployment base path, so it works under GitHub Pages and on reload. The current active slide is included; the current presentation appearance is included when it is not Original.
 
-The snapshot is independent of later source edits: editing the deck does not mutate an open audience window or its saved link. Choose **File → Open audience view** again for a new snapshot. Presenter notes are not rendered in the audience document and the editor, outline and review controls do not exist there.
+The snapshot is independent of later source edits: editing the deck does not mutate an open audience window or its saved link. Choose **Open audience view** again for a new snapshot. Presenter notes are not rendered in the audience document and the editor, outline and review controls do not exist there.
 
 If the browser blocks the new window, the editor shows an alert and tells the author to allow pop-ups and try again. The snapshot was saved locally before the window was requested.
 
@@ -47,7 +47,7 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 - Unit: `src/lib/__tests__/audience.test.ts` (snapshot validation, base-path URL builder, hash/query parsing, appearance and invalid-state fallback, local bounded storage); `src/lib/__tests__/marp.test.ts` (audience-only runtime chrome and slide messages).
 - Browser: `tests/browser/audience-view.spec.ts` — launcher/popup route, base path, clean canvas/no editor/notes, source-edit independence, keyboard navigation from parent and iframe, hash deep link + reload, appearance link persistence, TOC focus restoration, invalid-state recovery, compact reflow/axe, missing-session error and popup-blocked alert.
 - The production verifier checks the `/audience/` entry/assets and runs the launcher → audience → keyboard → TOC smoke path after deployment.
-- Totals at this branch: **120 unit / 91 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
+- Totals at this branch: **123 unit / 94 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
 
 ## Limitations and deferred work
 
@@ -55,5 +55,5 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 - **Presenter view/synchronized windows (#9, Phase 4B) are not implemented.** The data model is a versioned immutable audience snapshot with a stable session id, ready for authorized same-origin windows; no timing/progress sharing or presenter controls exist here. This is not a substitute for #9.
 - **Caption area is not implemented** (#17); reserved for a later phase and not claimed as a pass.
 - Audience view is same-browser/same-origin only. It is not a portable exported handout/PDF or a substitute for #14. Offline caching (#13), printing handouts, and URL shortening are out of scope.
-- The `File → Open audience view` action intentionally opens a new window; the live app and automated tooling do not do so otherwise. Tests use one browser context per test for isolation.
+- The header `Open audience view` action intentionally opens a new window; the live app and automated tooling do not do so otherwise. Tests use one browser context per test for isolation.
 - Manual screen-reader, physical touch, 200%/400% zoom, OS forced-colors/projector and multi-window presenter review are tracked as **M-AUDIENCE-01 — Not executed** in the [manual ledger](accessibility-manual-tests.md). Automated axe is not a conformance claim.

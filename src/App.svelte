@@ -11,7 +11,7 @@
   import { buildAudienceUrl, buildPresenterUrl, createAudienceSession, saveAudienceSession } from '$lib/audience';
   import { contrastFindings } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
-  import { reviewRepairCandidate } from '$lib/review';
+  import { countReviewFindings, reviewRepairCandidate } from '$lib/review';
   import type { ReviewFinding, ReviewReport } from '$lib/review';
   import { loadIgnoredReviewIds, saveIgnoredReviewIds } from '$lib/review-preferences';
   import {
@@ -182,81 +182,59 @@
   const defaultMarkdown = `---
 marp: true
 theme: default
-class: lead
+lang: en
+title: Marp Live
 paginate: true
-backgroundColor: #f0f4f8
-style: |
-  section {
-    background: linear-gradient(135deg, #f0f4f8 0%, #dbeafe 100%);
-    --h1-color: #0284c7;
-    --h2-color: #0369a1;
-    --h3-color: #0c4a6e;
-    --color-foreground: #1e293b;
-    font-family: 'Inter', -apple-system, sans-serif;
-  }
-  section.invert {
-    background: #0f172a !important;
-  }
-  h1 {
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
-  }
-  .highlight {
-    color: #e11d48;
-    font-weight: bold;
-  }
 ---
 
-# 🚀 **Marp Live Experience**
+<!-- _class: lead -->
 
-Create *mind-blowing* presentations directly in your browser.
+# Marp Live
+
+Write slides in Markdown and present them in your browser.
 
 ---
 
-## 🎨 **Unleash Your Creativity**
+## Start with the source
 
-- **Real-time Preview:** See your slides instantly as you type.
-- **Markdown Power:** Focus on content, not formatting.
-- **Beautiful Themes:** Use built-in themes or create your own with CSS.
+- Write one slide at a time.
+- Separate slides with three hyphens on their own line.
+- Select Preview to check the rendered slide.
 
----
+Read the [Marp documentation](https://marp.app/) for the full syntax.
 
-## 🧩 **Native Marp**
-
-Use Marp front matter, themes and pagination.
-
-Add a Mermaid code fence when you need a diagram.
+<!-- notes:
+Welcome the group, then ask what they want to present.
+-->
 
 ---
 
-<!-- _class: invert -->
+## Make it readable
 
-# 🌙 **Dark Mode Support**
+- Keep one idea per slide.
+- Use link text that names its destination.
+- Describe what each image contributes.
 
-Switch the editor theme without changing the slide design.
-
-> "A well-designed presentation is the best way to share your vision."
-
----
-
-## 💻 **Code Blocks that Pop**
-
-${'```'}js
-// Render slides seamlessly
-async function renderMarp(markdown) {
-  const marp = new Marp({ html: false });
-  const { html, css } = marp.render(markdown);
-  return { html, css };
-}
-${'```'}
-
-*Syntax highlighting included!*
+![A three-step path: Write, Review, Present](data:image/png;base64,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)
 
 ---
 
-# 🎯 **Ready to present?**
+<!-- _class: lead -->
 
-Start writing your markdown on the left.
-Your audience is waiting!
+## Review before you share
+
+Check headings, links, images and contrast with **Review**. Preview every fix before accepting it.
+
+---
+
+## Your turn
+
+- **Present fullscreen** starts the slide show here.
+- **Open presenter view** shows notes, the next slide and a timer.
+- **Open audience view** opens a clean, slide-only window.
+- Use the **File** menu to export Markdown, JSON or HTML.
+
+Replace this starter text with your first slide.
 `;
 
   const markdown: Writable<string> = writable(defaultMarkdown);
@@ -592,6 +570,19 @@ Your audience is waiting!
     }
   }
 
+  async function openReview(): Promise<void> {
+    if (isCompact) {
+      if (mobilePane !== 'support') {
+        previousPane = mobilePane;
+        mobilePane = 'support';
+      }
+    } else {
+      outlineOpen = true;
+    }
+    await tick();
+    document.getElementById('review-heading')?.focus();
+  }
+
   function handleTabKeydown(event: KeyboardEvent, index: number): void {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -637,6 +628,18 @@ Your audience is waiting!
         ...(contrastReport && deck ? contrastFindings(contrastReport, deck) : []),
       ],
     };
+  });
+
+  const activeReviewFindings = $derived(
+    (combinedReviewReport?.findings ?? []).filter(finding => !ignoredReviewIds.includes(finding.id)),
+  );
+  const activeReviewCounts = $derived(countReviewFindings(activeReviewFindings));
+  const reviewEntrySummary = $derived.by(() => {
+    if (reviewError) return 'Review unavailable';
+    if (!combinedReviewReport) return 'Checking findings…';
+    if (activeReviewCounts.total === 0) return 'No active findings';
+    const { total, errors, warnings, heuristics } = activeReviewCounts;
+    return `${total} active · ${errors} error${errors === 1 ? '' : 's'} · ${warnings} warning${warnings === 1 ? '' : 's'} · ${heuristics} heuristic${heuristics === 1 ? '' : 's'}`;
   });
 
   function selectReviewFinding(finding: ReviewFinding): void {
@@ -1871,8 +1874,6 @@ Your audience is waiting!
           <button type="button" class="menu-item" onclick={openLegacyPicker} disabled={!draftReady}>Convert legacy deck…</button>
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>
-          <button type="button" class="menu-item" onclick={openAudienceView} disabled={!draftReady}>Open audience view</button>
-          <button type="button" class="menu-item" onclick={openPresenterView} disabled={!draftReady}>Open presenter view</button>
           <hr class="menu-divider" />
           <button type="button" class="menu-item" onclick={exportMarkdown} disabled={!draftReady}>Export Markdown (.md)</button>
           <button type="button" class="menu-item" onclick={exportJson} disabled={!draftReady}>Export JSON (.json)</button>
@@ -1891,8 +1892,23 @@ Your audience is waiting!
         </select>
       </div>
 
-      <button type="button" class="button button--primary" onclick={requestPresent} disabled={!canPresent}>
-        Present fullscreen
+      <div class="presentation-actions" role="group" aria-label="Presentation actions">
+        <button type="button" class="button button--primary" onclick={requestPresent} disabled={!canPresent}>
+          Present fullscreen
+        </button>
+        <button type="button" class="button" onclick={openPresenterView} disabled={!draftReady}>Open presenter view</button>
+        <button type="button" class="button" onclick={openAudienceView} disabled={!draftReady}>Open audience view</button>
+      </div>
+
+      <button
+        type="button"
+        class="button review-entry"
+        onclick={() => void openReview()}
+        aria-controls="support-pane"
+        aria-expanded={supportOpen}
+      >
+        <span class="review-entry-label">Review</span>
+        <span class="review-entry-summary">{reviewEntrySummary}</span>
       </button>
       <button type="button" class="button" onclick={openHelp} aria-haspopup="dialog">Help</button>
 
@@ -2151,21 +2167,24 @@ Your audience is waiting!
           at a time; use Previous and Next to move through the deck.
         </p>
         <p>
-          <strong>Show outline</strong> opens the support pane with <strong>Review findings</strong>
-          above the outline and presenter support. Findings come from Marp tokens, say whether
-          they are detected patterns or heuristics, and link to source without editing. Ignored
-          findings are stored only in this browser. The review is a limited aid, not an
-          accessibility guarantee; use <strong>Advanced → Check slide layout…</strong> separately
-          for rendered geometry.
+          The header <strong>Review</strong> summary reports active findings without opening a pane.
+          Choose it to open the support pane at <strong>Review findings</strong>, above the outline and
+          presenter support. Findings come from Marp tokens, say whether they are detected patterns or
+          heuristics, and link to source. They never change source automatically; only an accepted
+          <strong>Preview fix</strong> applies. Ignored findings are stored only in this browser. The review
+          is a limited aid, not an accessibility guarantee; use <strong>Advanced → Check slide layout…</strong>
+          separately for rendered geometry. <strong>Show outline</strong> opens the same support pane.
         </p>
         <p>
-          <strong>File → Open audience view</strong> opens a clean snapshot of the slides in a new window,
+          The header <strong>Presentation actions</strong> group puts <strong>Present fullscreen</strong>,
+          <strong>Open presenter view</strong> and <strong>Open audience view</strong> together.
+          <strong>Open audience view</strong> opens a clean snapshot of the slides in a new window,
           without the editor or presenter notes. That window has its own slide controls, contents dialog,
           appearance selector, deep links and fullscreen fallback. This editor's slide position is included;
           later source edits do not change the snapshot until you open it again.
         </p>
         <p>
-          <strong>File → Open presenter view</strong> opens a presenter workspace for the same kind of snapshot,
+          <strong>Open presenter view</strong> opens a presenter workspace for the same kind of snapshot,
           with current and next native previews, notes, outline, timer and layout controls. Use its
           <strong>Open audience window</strong> button to start a synchronized same-browser audience window.
           Slide and appearance navigation is shared both ways and validated per session; the timer is presenter-only.
@@ -2843,6 +2862,34 @@ Your audience is waiting!
     justify-content: flex-end;
     gap: 0.45rem;
     margin-inline-start: auto;
+  }
+
+  .presentation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .review-entry {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: start;
+    max-width: min(24rem, 100%);
+    padding-block: 0.3rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .review-entry-label {
+    font-weight: 700;
+  }
+
+  .review-entry-summary {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
   }
 
   .field-inline {

@@ -306,7 +306,7 @@ test('Clear all local data resets the draft and layout but keeps unrelated origi
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Clear all local data', exact: true }).click();
 
-  await expect(await editor(page)).toHaveValue(/Marp Live Experience/, { timeout: 15000 });
+  await expect(await editor(page)).toHaveValue(/^# Marp Live$/m, { timeout: 15000 });
   await waitForDeck(page);
   await expect(page.locator('#save-status')).toHaveText('Starter deck — edits save on this device');
   await expect(page.getByRole('separator', { name: 'Resize editor and preview' })).toHaveAttribute('aria-valuenow', '50');
@@ -326,7 +326,7 @@ test('Reset to starter deck uses confirmation and can be restored from recovery'
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Reset deck' }).click();
   await expect(dialog).toBeHidden();
-  await expect(await editor(page)).toHaveValue(/Marp Live Experience/);
+  await expect(await editor(page)).toHaveValue(/^# Marp Live$/m);
 
   await page.getByRole('button', { name: 'Restore previous deck' }).click();
   await expect(await editor(page)).toHaveValue(custom);

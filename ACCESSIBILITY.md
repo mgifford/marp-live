@@ -46,7 +46,7 @@ Accessibility is not a single checklist result. Automated review catches some so
 
 ## In-app review and repair
 
-Open **Show outline** and use **Review findings** at the top of the support pane. It reports deck-wide and per-slide counts with written severity and basis labels (never colour alone), an explanation, a suggestion, and **Go to source**.
+Use the header **Review** summary (or **Show outline**) and read **Review findings** at the top of the support pane. It reports deck-wide and per-slide counts with written severity and basis labels (never colour alone), an explanation, a suggestion, and **Go to source**.
 
 **Preview fix** appears only when a rule can point to a unique, safe source range:
 

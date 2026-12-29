@@ -27,7 +27,7 @@ pnpm measure --check --json artifacts/load-measurements.json
   the Phase 2 accessibility acceptance changes and the Phase 3.1 presentation
   appearance, the Phase 3.2 theme/template foundation, the Phase 3.3
   readability/geometry slice, the Phase 3.4 deterministic review and the Phase
-  3.5 repair/editorial slice, the Phase 4A shared-entry audience route, the #38 reload-race hotfix, the Phase 4B presenter workspace and the deck-wide heading-order review. The opt-in legacy converter is a separate lazy chunk and is not in the cold plain load.
+  3.5 repair/editorial slice, the Phase 4A shared-entry audience route, the #38 reload-race hotfix, the Phase 4B presenter workspace, the deck-wide heading-order review and the discoverability/starter/example refinement. The opt-in legacy converter is a separate lazy chunk and is not in the cold plain load.
 - Values below are the median of three consecutive local runs on the same
   machine (macOS arm64, Node 22.23.5). This is a regression signal, not a
   cross-device performance claim. CI enforces bytes/requests, not timings,
@@ -41,23 +41,23 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 6 | 1,351,186 → 1,287,640 | 1,081 → 1,183 |
-| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 923 |
-| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,872 | 931 → 902 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 386 |
-| 60-slide update | 0 → 0 | 0 → 0 | 954 → 517 |
+| Plain deck, cold load | 8 → 6 | 1,351,186 → 1,291,496 | 1,081 → 1,037 |
+| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 916 |
+| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,888 | 931 → 910 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 378 |
+| 60-slide update | 0 → 0 | 0 → 0 | 954 → 537 |
 
-The cold plain load saves **63,546 encoded bytes** and two requests.
+The cold plain load saves **59,690 encoded bytes** and two requests.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(6 requests, 1,287,640 bytes), still below baseline. The legacy migration
+(6 requests, 1,291,496 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
 upgrade, Mermaid is split into on-demand chunks: the diagram column therefore
 looks larger by itself, while the total diagram page is still lower
-(1,418,742 → 1,427,512 encoded bytes) and the plain page no longer pays for
+(1,418,742 → 1,431,384 encoded bytes) and the plain page no longer pays for
 Mermaid. The long-deck timing median was lower after the change, but it is
 noticeably noisy (one later local run was close to the baseline value), which
 is why timings are recorded rather than gated.
@@ -94,8 +94,8 @@ readability/geometry slice adds 2,396; and the Phase 3.4 deterministic review
 adds 5,287; the Phase 3.5 repair/editorial slice adds 5,984; and the Phase 4A
 audience route adds 3,648 while consolidating startup chunks from 8 requests to
 6; the #38 reload-race hotfix adds 27; and the Phase 4B presenter workspace adds
-7,261; the deck-wide heading-order review adds 213. All remain within the unchanged cap, so no second budget increase is
-needed. The cap leaves about 1.0% headroom over 1,287,640 and is still 63,546
+7,261; the deck-wide heading-order review adds 213; the workspace discoverability, starter and example refinement adds 3,856. All remain within the unchanged cap, so no second budget increase is
+needed. The cap leaves about 1.0% headroom over 1,291,496 and is still 59,690
 bytes below the original 1,351,186 baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table

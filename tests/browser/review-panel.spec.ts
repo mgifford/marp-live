@@ -55,6 +55,36 @@ test.beforeEach(async ({ page }) => {
   await waitForDeck(page);
 });
 
+
+test('Review header summary is visible before opening support and opens focused review content', async ({ page }) => {
+  const entry = page.getByRole('button', { name: /^Review / });
+  await expect(entry).toContainText('No active findings', { timeout: 10000 });
+  await expect(page.locator('#support-pane')).toBeHidden();
+  expect(await entry.getAttribute('aria-live')).toBeNull();
+  await expect(entry).toHaveAttribute('aria-expanded', 'false');
+
+  const input = await editor(page);
+  await input.fill(REVIEW_DECK);
+  await expect(page.locator('#slide-position')).toHaveText('Slide 2 of 2', { timeout: 20000 });
+  await expect(entry).toContainText('3 active · 0 errors · 3 warnings · 2 heuristics', { timeout: 10000 });
+  await expect(page.locator('#support-pane')).toBeHidden();
+  await entry.click();
+  await expect(page.locator('#support-pane')).toBeVisible();
+  const heading = page.getByRole('heading', { name: 'Review findings', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(entry).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#support-pane .review-summary')).not.toHaveAttribute('role');
+});
+
+test('Review header summary opens the focused review heading at a narrow viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const entry = page.getByRole('button', { name: /^Review / });
+  await entry.click();
+  await expect(page.getByRole('heading', { name: 'Review findings', exact: true })).toBeFocused();
+  await expect(page.locator('#support-pane')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('Review panel shows grouped per-slide counts, visible basis/severity and navigates to exact source without edits', async ({ page }) => {
   const input = await editor(page);
   await input.fill(REVIEW_DECK);
@@ -300,14 +330,30 @@ test('Contrast heuristic reports gradient/image uncertainty instead of claiming 
 });
 
 
-test('Starter deck invert slide has readable contrast after its scoped dark background fix', async ({ page }) => {
+test('Starter deck is a clean five-slide native example with language, notes and an accessible image', async ({ page }) => {
+  await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 5');
+  const input = await editor(page);
+  const starter = await input.inputValue();
+  expect(starter).toContain('lang: en');
+  expect(starter).toContain('theme: default');
+  expect(starter).toContain('paginate: true');
+  expect(starter).not.toContain('style: |');
+  await expect(page.getByRole('button', { name: /^Review No active findings/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#support-pane')).toBeHidden();
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#slide-position')).toHaveText('Slide 3 of 5');
+  const image = frame.locator('svg.active img');
+  await expect(image).toHaveCount(1);
+  await expect(image).toHaveAttribute('alt', 'A three-step path: Write, Review, Present');
+  await expect(frame.locator('html')).toHaveAttribute('lang', 'en');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.locator('#slide-position')).toHaveText('Slide 4 of 6');
+  await expect(page.locator('#slide-position')).toHaveText('Slide 4 of 5');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#slide-position')).toHaveText('Slide 5 of 5');
   const review = await showSupport(page);
-  await expect(review.locator('.review-finding').filter({ hasText: 'Text contrast may be too low' })).toHaveCount(0);
-  await expect(review.locator('.review-finding').filter({ hasText: 'Contrast cannot be verified automatically' })).toHaveCount(0);
+  await expect(review.locator('.review-summary')).toContainText('No active review findings for this render.', { timeout: 10000 });
 });
 
 test('Heading order starts at H1 and leaves missing-space hashes as plain text', async ({ page }) => {

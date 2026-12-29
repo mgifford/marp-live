@@ -25,7 +25,6 @@ async function fillSource(page: Page, source: string): Promise<void> {
 }
 
 async function openAudienceFromEditor(page: Page): Promise<Page> {
-  await page.locator('details.file-menu > summary').click();
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('button', { name: 'Open audience view', exact: true }).click(),
@@ -40,7 +39,7 @@ test.beforeEach(async ({ page }) => {
   await waitForDeck(page);
 });
 
-test('File → Open audience view opens a clean snapshot at the base path with no editor or private notes', async ({ page }) => {
+test('Header Open audience view opens a clean snapshot at the base path with no editor or private notes', async ({ page }) => {
   await fillSource(page, DECK);
   await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 3', { timeout: 20000 });
   const popup = await openAudienceFromEditor(page);
@@ -148,7 +147,6 @@ test('A blocked audience pop-up shows an actionable local message', async ({ pag
   await page.evaluate(() => { window.open = () => null; });
   await fillSource(page, DECK);
   await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 3', { timeout: 20000 });
-  await page.locator('details.file-menu > summary').click();
   await page.getByRole('button', { name: 'Open audience view', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('audience window was blocked');
 });
