@@ -8,6 +8,8 @@
   import './styles.css';
   import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
   import type { DeckOutline } from '$lib/deck';
+  import type { ReviewFinding, ReviewReport } from '$lib/review';
+  import { loadIgnoredReviewIds, saveIgnoredReviewIds } from '$lib/review-preferences';
   import {
     DEFAULT_LAYOUT,
     EDITOR_WIDTH_MAX,
@@ -150,7 +152,7 @@
     presentRequest: number;
     supportOpen: boolean;
     onSlideChange: (index: number) => void;
-    onDeckChange: (deck: DeckOutline) => void;
+    onDeckChange: (deck: DeckOutline, review: ReviewReport | null, reviewError: string) => void;
     onToggleSupport: () => void;
     canPresent?: boolean;
     presentationAppearance?: PresentationAppearance;
@@ -269,6 +271,9 @@ Your audience is waiting!
 
   let PreviewComponent = $state<Component<PreviewProps> | null>(null);
   let deck = $state<DeckOutline | null>(null);
+  let reviewReport = $state<ReviewReport | null>(null);
+  let reviewError = $state('');
+  let ignoredReviewIds = $state<string[]>(loadIgnoredReviewIds());
   let activeSlideIndex = $state(0);
   let lastCaretLine = $state<number | null>(null);
   let caretRequest = $state<CaretRequest>({ line: 0, nonce: 0, focus: false });
@@ -484,6 +489,10 @@ Your audience is waiting!
   });
 
   $effect(() => {
+    saveIgnoredReviewIds(ignoredReviewIds);
+  });
+
+  $effect(() => {
     document.documentElement.dataset.storageBackend = storageBackend ?? 'pending';
   });
 
@@ -561,11 +570,25 @@ Your audience is waiting!
     activeSlideIndex = getSlideIndexForLine(deck, line);
   }
 
-  function handleDeckChange(nextDeck: DeckOutline): void {
+  function handleDeckChange(nextDeck: DeckOutline, nextReview: ReviewReport | null, nextReviewError: string): void {
     deck = nextDeck;
+    reviewReport = nextReview;
+    reviewError = nextReviewError;
     let nextIndex = activeSlideIndex;
     if (lastCaretLine !== null) nextIndex = getSlideIndexForLine(nextDeck, lastCaretLine);
     activeSlideIndex = Math.max(0, Math.min(nextIndex, Math.max(0, nextDeck.slides.length - 1)));
+  }
+
+  function selectReviewFinding(finding: ReviewFinding): void {
+    goToSlide(finding.slideIndex ?? 0, true, finding.line);
+  }
+
+  function ignoreReviewFinding(id: string): void {
+    if (!ignoredReviewIds.includes(id)) ignoredReviewIds = [...ignoredReviewIds, id];
+  }
+
+  function restoreReviewFinding(id: string): void {
+    ignoredReviewIds = ignoredReviewIds.filter(item => item !== id);
   }
 
   function goToSlide(index: number, focusEditor = false, line?: number): void {
@@ -1947,8 +1970,14 @@ Your audience is waiting!
       <SupportPanel
         {deck}
         {activeSlideIndex}
+        reviewReport={reviewReport}
+        {reviewError}
+        {ignoredReviewIds}
         onSelectSlide={selectOutlineSlide}
         onSelectHeading={selectOutlineHeading}
+        onSelectReviewFinding={selectReviewFinding}
+        onIgnoreReviewFinding={ignoreReviewFinding}
+        onRestoreReviewFinding={restoreReviewFinding}
       />
     </aside>
   </main>
@@ -1971,6 +2000,14 @@ Your audience is waiting!
         <p>
           Write Marp Markdown in the editor. The preview follows your caret and shows one slide
           at a time; use Previous and Next to move through the deck.
+        </p>
+        <p>
+          <strong>Show outline</strong> opens the support pane with <strong>Review findings</strong>
+          above the outline and presenter support. Findings come from Marp tokens, say whether
+          they are detected patterns or heuristics, and link to source without editing. Ignored
+          findings are stored only in this browser. The review is a limited aid, not an
+          accessibility guarantee; use <strong>Advanced → Check slide layout…</strong> separately
+          for rendered geometry.
         </p>
         <h3>Keyboard</h3>
         <ul>

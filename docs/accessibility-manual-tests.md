@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 77 Vitest tests and 68 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 88 Vitest tests and 73 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -117,6 +117,14 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 3. Deny fullscreen permission or use a browser without the API: confirm the `Fullscreen is unavailable in this browser.` alert is announced and the control can retry (ACC automates the injected rejection; record the real-browser path).
 4. Repeat with NVDA/VoiceOver: slide position announcements should occur on real slide changes but not spam on every key up. Check the live region and that inactive slides are not exposed in presentation mode.
 5. Open standalone exported HTML directly (M-EXPORT-01) and repeat: Present slides button is keyboard reachable, Next/Previous/Exit work, exit returns focus, and it works without the editor or a server.
+
+## M-REVIEW-01 — Review findings panel
+
+1. Load a deck with a missing `lang`, a generic link, an empty image alt, a heading jump and an invalid language tag (or construct a representative fixture). Open **Show outline**; verify the Review findings heading, counts, per-slide groups, severity and basis text, and the clean-state disclaimer.
+2. Tab through each finding's **Go to source** and **Ignore** button. Confirm focus order, visible focus, status announcements and source navigation (caret line, active slide, editor focus, source unchanged). Check both desktop and the compact **Support** tab at 390px/320px and 200%/400% zoom; check no horizontal page overflow.
+3. Ignore a finding: confirm it moves to the local ignored list, focus reaches Restore, the summary/counts update, and reload retains the suppression. Restore it: confirm it returns, focus reaches Ignore, and the source is unchanged. Simulate unavailable localStorage if possible and verify review still works without persistence.
+4. Exercise a malformed `title: [broken` front matter. Confirm the error finding says Error/Detected pattern, explains the consequence, links to source, and the disclosure remains usable. Trigger a loading state (slow preview) and inspect its role=status; check the error fallback if review analysis fails.
+5. With NVDA/VoiceOver, confirm the review section heading, counts/status, list structure, labels, source-jump focus and ignore/restore announcements. Check forced colors, dark/enhanced contrast and reduced motion. Record false positives (e.g. intentional heading jumps/generic link context) and whether wording is actionable. This is not a pass based on axe.
 
 ## M-LAYOUT-01 — Slide layout check, examples and print
 

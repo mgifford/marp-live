@@ -6,8 +6,10 @@
 import { buildDeckOutline } from './deck';
 import type { DeckOutline, DeckToken } from './deck';
 import { parseDeckMetadataFromSource } from './metadata';
+import { reviewDeck } from './review';
 import { DEFAULT_PRESENTATION_APPEARANCE, isPresentationAppearance } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
+import type { ReviewReport } from './review';
 
 type MarpCore = typeof import('@marp-team/marp-core').default;
 
@@ -535,6 +537,8 @@ function wrapInHtmlDocument(
 export interface RenderedDeck {
   html: string;
   deck: DeckOutline;
+  review: ReviewReport | null;
+  reviewError: string;
 }
 
 /**
@@ -565,6 +569,14 @@ export function renderDeck(
           markdown.split(/\r\n|\r|\n/).length,
           metadata,
         );
+        let review: ReviewReport | null = null;
+        let reviewError = '';
+        try {
+          review = reviewDeck(markdown, slideTokens, deck);
+        } catch (error) {
+          console.warn('Review analysis failed for this render:', error);
+          reviewError = 'The review could not analyse this render. Preview and editing still work.';
+        }
         const template = document.createElement('template');
         template.innerHTML = result.html;
         labelMathJax(template.content, slideTokens);
@@ -573,6 +585,8 @@ export function renderDeck(
         resolve({
           html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance),
           deck,
+          review,
+          reviewError,
         });
       } catch (error) {
         reject(error);
