@@ -10,11 +10,13 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Caret sync**: Moving the source caret follows the slide; Previous, Next and outline navigation move the caret
 - **Mermaid Support**: Render diagrams directly from code blocks
 - **Theme Support**: System, light and dark editor themes (slide themes stay independent)
-- **Presentation**: Fullscreen slide navigation with named controls, keyboard shortcuts and slide position
+- **Presentation**: Fullscreen slide navigation, runtime light/dark/enhanced appearance and keyboard shortcuts
 - **Local drafts**: Autosave, reload recovery, file import, and confirmed new/reset/clear flows
 - **Export**: Exact Markdown, versioned JSON or standalone HTML from the File menu
 - **Undo/recovery**: In-tab undo/redo plus a previous-draft recovery copy across reloads
-- **Marp-native source tools**: Format, Insert and Templates menus for selection-aware Markdown, notes/resources/script, math, Mermaid and explicit title/closing slides
+- **Marp-native source tools**: Format, Insert and Templates menus, renderer-derived theme/size chooser and native diagram/math/template insertions
+- **Review and repair**: Marp-token review findings with source links, local ignore/restore and previewed accessibility fixes
+- **Readability checks**: rendered slide-geometry overflow heuristics and sampled contrast with explicit uncertainty
 - **Metadata and spelling**: Optional deck metadata in Deck settings, a BCP 47 language field and persisted spellcheck control
 - **Legacy migration**: Opt-in old-editor conversion with a warning list and line diff before applying
 - **Responsive**: Adapts to different screen sizes
@@ -204,8 +206,9 @@ storage model, formats, limits and multi-tab policy,
 [the ATAG/WCAG baseline](docs/ATAG.md) and
 [manual accessibility test plan](docs/accessibility-manual-tests.md) for the
 criterion-level status, evidence map and unexecuted manual scenarios,
-[the Phase 3 readiness plan](docs/phase-3-readiness.md) for the proposed
-Phase 3A/3B sequence and contracts,
+[the Phase 3 readiness plan](docs/phase-3-readiness.md) for the accepted
+Phase 3A/3B sequencing, and [the Phase 3 handoff](docs/phase-3-handoff.md) for the
+delivered scope, parity decisions, omissions and remaining manual checks,
 [presentation appearance](docs/presentation-appearance.md) for the first Phase 3
 runtime appearance slice, and
 [design system](docs/design-system.md) for the theme chooser, template

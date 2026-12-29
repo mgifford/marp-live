@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 28 December 2026, based on main `02c4828a0e8e96af0ed7fff5028a850e1f808d19` plus this acceptance PR.
+Snapshot: 29 December 2026, merged main `040de15544b754616799891684d4abc24add4d28` after PR #35; the test plan was first added on the earlier acceptance branch.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.

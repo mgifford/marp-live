@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29), updated for the Phase 3.1 presentation-appearance, Phase 3.2 theme/template, Phase 3.3 readability/examples, Phase 3.4 deterministic review and Phase 3.5 repair/editorial slices on this branch.
+**Evaluation snapshot:** 29 December 2026, merged main `040de15544b754616799891684d4abc24add4d28` (after PR #35), updated for the Phase 3.1 presentation-appearance, Phase 3.2 theme/template, Phase 3.3 readability/examples, Phase 3.4 deterministic review, Phase 3.5 repair/editorial and Phase 3.6 evidence/handoff slices.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
