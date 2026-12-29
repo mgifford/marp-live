@@ -281,6 +281,9 @@ function wrapInHtmlDocument(
     @media (forced-colors: active) {
       #deck-controls { border-color: CanvasText; }
     }
+    @media print {
+      #deck-start, #deck-controls { display: none !important; }
+    }
     ${presentationAppearanceStyles()}
   </style>
 </head>
@@ -321,6 +324,68 @@ function wrapInHtmlDocument(
 
       start.hidden = isEmbedded || !svgs.length;
       document.body.classList.toggle('preview-mode', isEmbedded);
+
+      function contentSection(svg) {
+        const sections = Array.from(svg.querySelectorAll('foreignObject > section'));
+        return sections.find(section => {
+          const mode = section.getAttribute('data-marpit-advanced-background');
+          return mode !== 'background' && mode !== 'pseudo';
+        }) || sections[0];
+      }
+
+      function measureSlideGeometry(svg, index) {
+        const section = contentSection(svg);
+        if (!section) return null;
+        const rect = section.getBoundingClientRect();
+        let minLeft = Infinity, minTop = Infinity, maxRight = -Infinity, maxBottom = -Infinity;
+        const include = box => {
+          if (!box || !box.width || !box.height) return;
+          minLeft = Math.min(minLeft, box.left);
+          minTop = Math.min(minTop, box.top);
+          maxRight = Math.max(maxRight, box.right);
+          maxBottom = Math.max(maxBottom, box.bottom);
+        };
+        for (const child of Array.from(section.children)) {
+          const style = getComputedStyle(child);
+          if (style.display === 'none' || style.visibility === 'hidden') continue;
+          include(child.getBoundingClientRect());
+        }
+        const range = document.createRange();
+        for (const node of Array.from(section.childNodes)) {
+          if (node.nodeType === Node.TEXT_NODE && (node.textContent || '').trim()) {
+            range.selectNodeContents(node);
+            include(range.getBoundingClientRect());
+          }
+        }
+        const width = rect.width || 1;
+        const height = rect.height || 1;
+        const clampRatio = value => Math.max(0, Math.min(2, value));
+        return {
+          slideIndex: index,
+          scrollWidth: section.scrollWidth,
+          scrollHeight: section.scrollHeight,
+          clientWidth: section.clientWidth,
+          clientHeight: section.clientHeight,
+          contentBottomRatio: Number.isFinite(maxBottom) ? clampRatio((maxBottom - rect.top) / height) : 0,
+          contentRightRatio: Number.isFinite(maxRight) ? clampRatio((maxRight - rect.left) / width) : 0,
+          contentHeightRatio: Number.isFinite(maxBottom) ? clampRatio((maxBottom - minTop) / height) : 0,
+        };
+      }
+
+      function measureAllSlides() {
+        const preview = document.body.classList.contains('preview-mode');
+        const presenting = document.body.classList.contains('presentation-mode');
+        if (preview) document.body.classList.remove('preview-mode');
+        if (presenting) document.body.classList.remove('presentation-mode');
+        let measurements;
+        try {
+          measurements = svgs.map((svg, index) => measureSlideGeometry(svg, index)).filter(Boolean);
+        } finally {
+          if (preview) document.body.classList.add('preview-mode');
+          if (presenting) document.body.classList.add('presentation-mode');
+        }
+        return measurements;
+      }
 
       function updateSlides() {
         svgs.forEach((svg, index) => {
@@ -411,6 +476,11 @@ function wrapInHtmlDocument(
         }
         else if (e.data?.type === 'preview-presentation-appearance') {
           if (appearanceValues.includes(e.data.appearance)) setPresentationAppearance(e.data.appearance);
+        }
+        else if (e.data?.type === 'request-layout-report') {
+          const requestId = Number(e.data.requestId);
+          if (!Number.isFinite(requestId)) return;
+          window.parent.postMessage({ type: 'layout-report', requestId, measurements: measureAllSlides() }, '*');
         }
         else if (e.data?.type === 'preview-theme') {
           if (e.data.theme === 'dark') {

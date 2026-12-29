@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 73 Vitest tests and 66 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 77 Vitest tests and 68 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -117,6 +117,14 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 3. Deny fullscreen permission or use a browser without the API: confirm the `Fullscreen is unavailable in this browser.` alert is announced and the control can retry (ACC automates the injected rejection; record the real-browser path).
 4. Repeat with NVDA/VoiceOver: slide position announcements should occur on real slide changes but not spam on every key up. Check the live region and that inactive slides are not exposed in presentation mode.
 5. Open standalone exported HTML directly (M-EXPORT-01) and repeat: Present slides button is keyboard reachable, Next/Previous/Exit work, exit returns focus, and it works without the editor or a server.
+
+## M-LAYOUT-01 — Slide layout check, examples and print
+
+1. Load each deck in `docs/examples/`. With `accessible-workshop.md`, open **Advanced → Check slide layout…** and confirm the reading/loading status, labels, dialog name, and that a clean report says no warnings without implying a conformance result.
+2. Load `overflow-warning.md`, rerun the check and confirm the overflow finding names the slide, shows measured pixel sizes and a heuristic limit note. Use **Show slide N**: dialog closes, focus/caret moves to the slide, and source text is unchanged. Repeat at 320px, 200%/400% zoom and with actual projector/brightness; check dialog scrolling and focus.
+3. Open `custom-theme.md`; verify the scoped style colours/backgrounds in preview, presentation and exported HTML. Use the appearance modes (Light/Dark/Enhanced) and forced colors; record contrast/uncertainty and whether any authored CSS makes geometry reports misleading. Check the three built-in-theme screenshots against actual rendering.
+4. Print the exported custom-theme HTML (or use browser print preview) in Chrome/Firefox. Confirm **Present slides** and the presentation control bar are absent, slide content is not clipped, and page breaks/pagination are sensible; this is a print-media check, not a PDF/handout conformance claim (#14 remains).
+5. With NVDA/VoiceOver, check dialog heading/status/finding/navigate button and focus restoration. Check the six screenshot states in `readability-and-examples.md` for forced colors, narrow/reduced motion and built-in/custom themes. Record platform/browser/AT/version, result and any geometry false positive/negative; never treat no warnings as accessibility success.
 
 ## M-DESIGN-01 — Deck design dialog and template menu
 

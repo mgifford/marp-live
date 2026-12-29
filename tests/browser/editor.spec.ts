@@ -234,4 +234,7 @@ test('presentation controls fit a narrow viewport and forced-colors mode', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(next).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Exit presentation' })).toBeInViewport();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('button', { name: 'Exit presentation' })).toBeHidden();
+  await expect(page.locator('#deck-controls')).toBeHidden();
 });

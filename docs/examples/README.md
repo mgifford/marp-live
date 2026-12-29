@@ -1,0 +1,9 @@
+# Example decks
+
+These are ordinary Marp Markdown files: load one with **File → Open Markdown or JSON…** in Marp Live. They contain no script, tracking or required remote assets.
+
+- [accessible-workshop.md](accessible-workshop.md) — a small accessible, native Marp deck with heading structure, a native table, an accessible Mermaid diagram (`accTitle`/`accDescr`), math and presenter notes.
+- [custom-theme.md](custom-theme.md) — a local, scoped `style` customisation; see [theme and template foundation](../design-system.md) for the sandbox/CSP and uncertainty limits.
+- [overflow-warning.md](overflow-warning.md) — intentionally overfull: **Advanced → Check slide layout…** should report rendered overflow. Use it to review the heuristic, not as a template to ship.
+
+The geometry check is a heuristic from actual rendered slide boxes. It never rewrites, shrinks or clips source, and it cannot judge contrast, meaning, overlap or whether a diagram is understandable. See [readability and examples](../readability-and-examples.md) for the screenshots and review guidance.
