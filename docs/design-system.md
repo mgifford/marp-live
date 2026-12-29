@@ -1,6 +1,6 @@
 # Theme and template foundation (Phase 3.2 / #10)
 
-Snapshot: 28 December 2026, after merged main `c4d16c1` (PR #31, presentation appearance). This is the first part of #10 required by [the Phase 3 readiness plan](phase-3-readiness.md): a renderer-derived theme chooser, a native-Markdown template registry and the safety boundaries for custom CSS. Readability/overflow measurement and optional QR remain later slices (3.3) and are not implemented here.
+Snapshot: 28 December 2026, after merged main `eb7b676` (PR #32), plus the 3.3 readability/example slice on this branch. This is the second part of #10 required by [the Phase 3 readiness plan](phase-3-readiness.md): a renderer-derived theme chooser, a native-Markdown template registry and the safety boundaries for custom CSS. The rendered geometry check, example decks and screenshots are in [readability and examples](readability-and-examples.md); optional QR remains deferred.
 
 ## Deck design dialog
 
@@ -62,8 +62,8 @@ The Templates menu is scrollable on short/narrow viewports and keeps its keyboar
 
 - `tests/browser/design-system.spec.ts`: dialog theme/size/pagination options, changed-lines preview, Cancel/Escape focus, axe, Apply→Undo→Redo, autosave/reload, invalid YAML refusal, unknown-theme retention, template-menu order and Quote/Chart insertion.
 - Unit: `design.test.ts` (read/diff/update, comments/unknown keys/CRLF/BOM, malformed/non-scalar refusal), `marp.test.ts` catalog discovery, `insertions.test.ts` every template. Shared diff regression remains in `legacy-migration.test.ts`.
-- Totals: **73 unit / 66 browser tests** on this branch; lint/type, base-path build, audit and budget pass. No dependency was added.
-- The layout/overflow measurement, template thumbnails/live preview, per-template examples and optional QR are the remaining 3.3+ work described in the readiness plan. They must not be claimed from this slice.
+- Totals: **77 unit / 68 browser tests** on this branch; lint/type, base-path build, audit and budget pass. No dependency was added.
+- The rendered geometry check, example decks and screenshots are documented in [readability and examples](readability-and-examples.md). Template thumbnails/live preview and optional QR are deferred; they must not be claimed from this slice.
 - Manual keyboard/screen-reader review of the new Design dialog and expanded Templates menu is recorded as **Not executed** in the manual ledger (`M-DESIGN-01`); automated axe/keyboard tests are evidence, not a manual pass or ATAG/WCAG conformance claim.
 
 ![Deck design dialog showing source change preview](screenshots/design-dialog.png)

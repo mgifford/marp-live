@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29), updated for the Phase 3.1 presentation-appearance and Phase 3.2 theme/template slices on this branch.
+**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29), updated for the Phase 3.1 presentation-appearance, Phase 3.2 theme/template and Phase 3.3 readability/examples slices on this branch.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
@@ -18,11 +18,12 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **TOOLS** — `tests/browser/source-tools.spec.ts`: settings, toolbar/menus, support comments, templates, legacy conversion and axe.
 - **PRESENT** — `tests/browser/presentation-appearance.spec.ts`: runtime appearance control, keyboard/source/lifecycle, palette contrast, gradient and media preservation, standalone output.
 - **DESIGN** — `tests/browser/design-system.spec.ts`: Deck design dialog theme/size/pagination options, changed-lines preview, axe, Cancel/Apply/undo, malformed YAML, unknown theme retention, template menu insertion.
+- **LAYOUT** — `tests/browser/layout-check.spec.ts` and `src/lib/__tests__/layout-check.test.ts`: rendered geometry overflow/near-edge warnings, dialog axe/focus/navigation, no source changes; `docs/readability-and-examples.md` records the limits and example evidence.
 - **DRAFT** — `tests/browser/draft.spec.ts` and `tests/browser/draft-reliability.spec.ts`: save/recovery/undo, imports, conflict, storage failures and multi-tab behaviour.
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **73 unit tests and 66 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1 and 3.2 slices. Automated results are indicators, not conformance.
+- At this snapshot: **77 unit tests and 68 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1, 3.2 and 3.3 slices. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 
@@ -198,6 +199,10 @@ The runtime appearance selector (Original/Light/Dark/Enhanced contrast) is integ
 ## Phase 3.2 update — theme and template foundation (#10)
 
 The renderer-backed theme/size catalog, Deck design dialog and expanded template registry are documented in [design system](design-system.md). They add explicit, previewed and undoable YAML front-matter edits and native Markdown templates; unknown YAML, comments and front matter are preserved. These changes do not alter the scoped statuses above. Manual review of the new dialog/menu is recorded in the still-unexecuted `M-DESIGN-01` ledger.
+
+## Phase 3.3 update — readability and examples (#10)
+
+The rendered-geometry slide layout check, print-control fix, example decks and screenshots are documented in [readability and examples](readability-and-examples.md). It is a heuristic from rendered boxes, not a correctness or conformance result and never edits/shrinks source. Manual review is tracked as `M-LAYOUT-01` (not executed).
 
 ## What is still not established
 

@@ -53,6 +53,8 @@
   import type { DeckMetadata, DeckMetadataUpdate } from '$lib/metadata';
   import { DeckDesignError, diffDeckDesign, readDeckDesign, updateDeckDesign } from '$lib/design';
   import type { DeckDesignSelection, DeckPagination } from '$lib/design';
+  import { classifyLayout } from '$lib/layout-check';
+  import type { SlideLayoutMeasurement } from '$lib/layout-check';
   import { diffLines } from '$lib/line-diff';
   import type { LineDiffLine } from '$lib/line-diff';
   import type { MarpThemeSummary } from '$lib/marp';
@@ -152,6 +154,8 @@
     onToggleSupport: () => void;
     canPresent?: boolean;
     presentationAppearance?: PresentationAppearance;
+    layoutRequest: number;
+    onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
   }
 
   interface ResizeSession {
@@ -312,6 +316,15 @@ Your audience is waiting!
   let designDiff = $state<LineDiffLine[]>([]);
   let designChanged = $state(false);
   let designError = $state('');
+  let layoutDialog: HTMLDialogElement | undefined = $state();
+  let layoutLauncher: HTMLElement | null = null;
+  let layoutRequest = $state(0);
+  let layoutMeasurements = $state<SlideLayoutMeasurement[]>([]);
+  let layoutLoading = $state(false);
+  let layoutError = $state('');
+  let layoutFocusSlide: number | null = null;
+  let layoutTimeout: ReturnType<typeof setTimeout> | undefined;
+  const layoutWarnings = $derived(classifyLayout(layoutMeasurements));
   let legacyDialog: HTMLDialogElement | undefined = $state();
   let legacyInput: HTMLInputElement | undefined = $state();
   let legacyLauncher: HTMLElement | null = null;
@@ -819,6 +832,64 @@ Your audience is waiting!
     lastTypingAt = 0;
     applyHistorySnapshot({ markdown: candidate, selectionStart, selectionEnd });
     designDialog?.close();
+  }
+
+  function handleLayoutReport(requestId: number, measurements: SlideLayoutMeasurement[]): void {
+    if (requestId !== layoutRequest) return;
+    if (layoutTimeout) {
+      clearTimeout(layoutTimeout);
+      layoutTimeout = undefined;
+    }
+    layoutMeasurements = measurements;
+    layoutLoading = false;
+    layoutError = '';
+  }
+
+  function openSlideLayoutCheck(): void {
+    if (!draftReady || !canPresent) return;
+    const active = document.activeElement;
+    const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
+    layoutLauncher = parentDetails?.querySelector<HTMLElement>('summary')
+      ?? (active instanceof HTMLElement ? active : null);
+    layoutMeasurements = [];
+    layoutLoading = true;
+    layoutError = '';
+    layoutRequest += 1;
+    if (advancedDetails) advancedDetails.open = false;
+    layoutDialog?.showModal();
+    queueMicrotask(() => layoutDialog?.querySelector<HTMLElement>('#layout-heading')?.focus());
+    if (layoutTimeout) clearTimeout(layoutTimeout);
+    const requested = layoutRequest;
+    layoutTimeout = setTimeout(() => {
+      if (requested !== layoutRequest || !layoutLoading) return;
+      layoutLoading = false;
+      layoutError = 'The slide layout check did not finish. The preview may still be loading; try again.';
+    }, 8000);
+  }
+
+  function handleLayoutClosed(): void {
+    if (layoutTimeout) {
+      clearTimeout(layoutTimeout);
+      layoutTimeout = undefined;
+    }
+    layoutLoading = false;
+    if (layoutFocusSlide !== null) {
+      const slideIndex = layoutFocusSlide;
+      layoutFocusSlide = null;
+      goToSlide(slideIndex, true);
+      return;
+    }
+    layoutLauncher?.focus();
+    layoutLauncher = null;
+  }
+
+  function handleLayoutBackdrop(event: MouseEvent): void {
+    if (event.target === layoutDialog) layoutDialog?.close();
+  }
+
+  function showLayoutWarning(slideIndex: number): void {
+    layoutFocusSlide = slideIndex;
+    layoutDialog?.close();
   }
 
   function openLegacyPicker(): void {
@@ -1674,6 +1745,7 @@ Your audience is waiting!
           <p id="editor-width-help">
             Drag the divider or use its arrow keys to resize. Layout preferences stay on this device.
           </p>
+          <button type="button" class="button" onclick={openSlideLayoutCheck} disabled={!draftReady || !canPresent}>Check slide layout…</button>
           <button type="button" class="button" onclick={resetLayout}>Reset layout</button>
           <hr class="menu-divider" />
           <button type="button" class="button" onclick={() => openConfirmation('reset')} disabled={!draftReady}>Reset to starter deck…</button>
@@ -1846,6 +1918,8 @@ Your audience is waiting!
         <PreviewComponent
           bind:canPresent
           bind:presentationAppearance
+          {layoutRequest}
+          onLayoutReport={handleLayoutReport}
           {markdown}
           {theme}
           {activeSlideIndex}
@@ -2178,6 +2252,68 @@ Your audience is waiting!
         </div>
       </div>
     </form>
+  </dialog>
+
+  <dialog
+    bind:this={layoutDialog}
+    class="help-dialog settings-dialog layout-dialog"
+    aria-labelledby="layout-heading"
+    aria-describedby="layout-description"
+    aria-busy={layoutLoading ? 'true' : undefined}
+    onclose={handleLayoutClosed}
+    onclick={handleLayoutBackdrop}
+  >
+    <div class="help-form">
+      <header class="help-header">
+        <h2 id="layout-heading" tabindex="-1">Slide layout check</h2>
+        <button type="button" class="button" onclick={() => layoutDialog?.close()}>Close</button>
+      </header>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="layout-description">
+          A heuristic check of the rendered Marp slide geometry. It measures actual scroll and
+          content-box bounds and never changes, shrinks or clips your source.
+        </p>
+        {#if layoutLoading}
+          <p role="status">Measuring rendered slide geometry…</p>
+        {:else if layoutError}
+          <div class="metadata-error" role="alert"><p>{layoutError}</p></div>
+        {:else}
+          <p role="status">
+            {#if layoutWarnings.length === 0}
+              No geometry warnings found in {layoutMeasurements.length} measured slides.
+            {:else}
+              {layoutWarnings.length} geometry warning{layoutWarnings.length === 1 ? '' : 's'} across
+              {new Set(layoutWarnings.map(warning => warning.slideIndex)).size} slide{new Set(layoutWarnings.map(warning => warning.slideIndex)).size === 1 ? '' : 's'}.
+            {/if}
+          </p>
+          {#if layoutWarnings.length > 0}
+            <ul class="layout-warnings">
+              {#each layoutWarnings as warning (warning.slideIndex + warning.kind)}
+                <li>
+                  <h3>
+                    Slide {warning.slideIndex + 1}: {deck?.slides[warning.slideIndex]?.title || 'Untitled slide'}
+                    — {warning.kind === 'overflow' ? 'Overflow' : 'Near edge / dense'}
+                  </h3>
+                  <p>{warning.detail}</p>
+                  <button type="button" class="button" onclick={() => showLayoutWarning(warning.slideIndex)}>
+                    Show slide {warning.slideIndex + 1}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/if}
+        <p class="settings-hint">
+          This is a layout heuristic, not a correctness check: it cannot judge overlap, reading
+          order, contrast, diagrams or projection. Review flagged slides in the preview and in
+          presentation mode; do not rely on it as a conformance result.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="button" onclick={() => layoutDialog?.close()}>Close</button>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <dialog
@@ -2931,8 +3067,38 @@ Your audience is waiting!
     font-weight: 600;
   }
 
-  .design-dialog {
+  .design-dialog,
+  .layout-dialog {
     width: min(54rem, calc(100vw - 2rem));
+  }
+
+  .layout-warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 0.65rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .layout-warnings li {
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background-color: var(--surface-subtle);
+  }
+
+  .layout-warnings h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  .layout-warnings p {
+    margin: 0.3rem 0 0;
+  }
+
+  .layout-warnings .button {
+    margin-top: 0.45rem;
   }
 
   .design-preview {

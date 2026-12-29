@@ -5,6 +5,8 @@
   import { renderDeck } from '$lib/marp';
   import { isPresentationAppearance } from '$lib/presentation-appearance';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
+  import { isSlideLayoutMeasurement } from '$lib/layout-check';
+  import type { SlideLayoutMeasurement } from '$lib/layout-check';
 
   let {
     markdown,
@@ -17,6 +19,8 @@
     onToggleSupport,
     canPresent = $bindable(false),
     presentationAppearance = $bindable<PresentationAppearance>('original'),
+    layoutRequest,
+    onLayoutReport,
   }: {
     markdown: Writable<string>;
     theme: 'light' | 'dark';
@@ -28,6 +32,8 @@
     onToggleSupport: () => void;
     canPresent?: boolean;
     presentationAppearance?: PresentationAppearance;
+    layoutRequest: number;
+    onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
   } = $props();
 
   let iframeContent = $state('');
@@ -41,6 +47,7 @@
   let slideCount = $state(0);
   let fullscreenLauncher: HTMLElement | null = null;
   let lastPresentRequest = 0;
+  let lastLayoutRequest = 0;
 
   const safeActiveSlide = $derived(
     slideCount > 0 ? Math.min(Math.max(activeSlideIndex, 0), slideCount - 1) : 0,
@@ -136,6 +143,11 @@
       void document.exitFullscreen().catch(error => console.warn('Fullscreen exit failed:', error));
     } else if (event.data?.type === 'presentation-appearance' && isPresentationAppearance(event.data.appearance)) {
       presentationAppearance = event.data.appearance;
+    } else if (event.data?.type === 'layout-report'
+      && Number.isFinite(event.data.requestId)
+      && Array.isArray(event.data.measurements)
+      && event.data.measurements.every(isSlideLayoutMeasurement)) {
+      onLayoutReport(Number(event.data.requestId), event.data.measurements);
     }
   }
 
@@ -160,6 +172,13 @@
 
   $effect(() => {
     synchronizePresentationAppearance(presentationAppearance);
+  });
+
+  $effect(() => {
+    const request = layoutRequest;
+    if (request === lastLayoutRequest || !isFrameReady) return;
+    lastLayoutRequest = request;
+    iframeElement?.contentWindow?.postMessage({ type: 'request-layout-report', requestId: request }, '*');
   });
 
   $effect(() => {
