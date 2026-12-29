@@ -73,13 +73,13 @@ test('imports Markdown byte-for-byte and round-trips Markdown and JSON exports',
   const markdownDownloadPromise = page.waitForEvent('download');
   await chooseFileAction(page, 'Export Markdown (.md)');
   const markdownDownload = await markdownDownloadPromise;
-  expect(markdownDownload.suggestedFilename()).toBe('slides.md');
+  expect(markdownDownload.suggestedFilename()).toMatch(/\.md$/);
   expect(await readFile(await markdownDownload.path())).toEqual(markdownBuffer);
 
   const jsonDownloadPromise = page.waitForEvent('download');
   await chooseFileAction(page, 'Export JSON (.json)');
   const jsonDownload = await jsonDownloadPromise;
-  expect(jsonDownload.suggestedFilename()).toBe('slides.json');
+  expect(jsonDownload.suggestedFilename()).toMatch(/\.json$/);
   const jsonText = await readFile(await jsonDownload.path(), 'utf8');
   const parsed = JSON.parse(jsonText);
   expect(parsed).toMatchObject({ format: 'marp-live-deck', version: 1, markdown });

@@ -20,7 +20,7 @@ The feature is intentionally a **runtime** choice. It does not change Markdown, 
 2. Tab or tap to the labelled **Presentation appearance** native select near Previous/Next/Exit. It provides **Original**, **Light**, **Dark** and **Enhanced contrast**.
 3. Changing the value applies immediately and leaves the current slide position and focus intact. Choose Original again to restore the authored design. In Light/Dark/Enhanced the surrounding letterbox canvas follows the mode colour, including 4:3 slides; authored content and geometry are not changed. The mode is shared across synchronized presenter/audience windows.
 4. Leaving presentation does not erase the explicit tab-session choice; re-entering uses it. Reloading the page returns to Original. An editor theme change does not alter it. Source edits that re-render the preview also keep it in this tab.
-5. Export HTML remains authored/Original by default even if the current tab has another runtime appearance selected. See `presentation-appearance.spec.ts` for the source-byte, layout-storage, export and lifecycle assertions.
+5. Export audience HTML remains authored/Original by default even if the current tab has another runtime appearance selected. See `presentation-appearance.spec.ts` for the source-byte, layout-storage, export and lifecycle assertions.
 
 The selector is a native labelled `<select>` with a 44 px minimum height. Keyboard users can Tab to it and use the browser's select type-ahead/popup (for example type `l` for Light), then Tab away; Escape inside the presentation still exits back to the editor. The document-level slide shortcuts ignore focused `select` controls so arrow keys do not change both the slide and appearance accidentally.
 

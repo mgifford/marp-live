@@ -16,7 +16,7 @@ If the browser blocks the new window, the editor shows an alert and tells the au
 
 ## State, deep links and reload
 
-- **Session:** a random UUID identifies one immutable snapshot in `localStorage` under `marp-live:audience-sessions:v1`. Up to the eight most recent snapshots are kept on this origin. Clearing all local app data removes them because they use the `marp-live:` prefix. They are not uploaded, synced or exported.
+- **Session:** a random UUID identifies one immutable snapshot in `localStorage` under `marp-live:audience-sessions:v1`. This same-browser presenter/audience snapshot intentionally keeps the complete Markdown because the presenter window needs speaker support; it is not a portable export. Its visual audience view never renders notes, but only a downloaded audience HTML artifact is projected to remove speaker-only comments (see [export inventory](export-inventory.md)). Up to the eight most recent snapshots are kept on this origin. Clearing all local app data removes them because they use the `marp-live:` prefix. They are not uploaded, synced or exported.
 - **Slide:** the canonical hash is `#slide=3` (one-based for people). It is kept in place on navigation with `history.replaceState`, so Back does not walk through every slide and reload restores the same slide. The parser also accepts `?slide=3` and a bare `#3` index for copied links.
 - **Appearance:** a non-Original runtime choice is carried as `?appearance=dark` (or `light` / `enhanced`). It applies only to the rendered audience runtime; it does not change the source or exported HTML. Reload and copied links retain it.
 - **Invalid state:** a malformed slide link, a slide outside the deck, or an unknown appearance falls back to a valid state and shows a polite status notice. Missing session storage or a session from another browser produces a clear error page and a **Return to the editor** link. After reload, the runtime does not announce its initial slide until the parent has selected the restored index, so a deep link cannot be overwritten by an early slide-1 message.
@@ -47,7 +47,7 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 - Unit: `src/lib/__tests__/audience.test.ts` (snapshot validation, base-path URL builder, hash/query parsing, appearance and invalid-state fallback, local bounded storage); `src/lib/__tests__/marp.test.ts` (audience-only runtime chrome and slide messages).
 - Browser: `tests/browser/audience-view.spec.ts` — launcher/popup route, base path, clean canvas/no editor/notes, source-edit independence, keyboard navigation from parent and iframe, hash deep link + reload, appearance link persistence, TOC focus restoration, invalid-state recovery, compact reflow/axe, missing-session error and popup-blocked alert.
 - The production verifier checks the `/audience/` entry/assets and runs the launcher → audience → keyboard → TOC smoke path after deployment.
-- Totals at this branch: **125 unit / 96 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
+- Totals at this branch: **132 unit / 97 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
 
 ## Limitations and deferred work
 

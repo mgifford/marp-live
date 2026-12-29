@@ -13,7 +13,7 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Theme Support**: System, light and dark editor themes (slide themes stay independent)
 - **Presentation**: Fullscreen slide navigation, runtime light/dark/enhanced appearance and keyboard shortcuts
 - **Local drafts**: Autosave, reload recovery, file import, and confirmed new/reset/clear flows
-- **Export**: Exact Markdown, versioned JSON or standalone HTML from the File menu
+- **Export**: exact Markdown and versioned JSON plus a privacy-bounded standalone audience HTML from the File menu; title/date-safe filenames
 - **Clean audience view**: separate `audience/` route with snapshot, deep links, TOC, keyboard/touch controls and runtime appearance
 - **Presenter view**: `presenter/` workspace with native current/next previews, speaker support, outline, local timer, persisted layout controls and two-way session-scoped audience sync
 - **Undo/recovery**: In-tab undo/redo plus a previous-draft recovery copy across reloads
@@ -227,7 +227,8 @@ registry and custom-CSS boundaries,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after
 audit, the tightly scoped overrides and their removal conditions, and the
-weekly/Dependabot follow-up. See [load budget](docs/load-budget.md) for the
+weekly/Dependabot follow-up. See [export inventory](docs/export-inventory.md) for current formats, filenames and the audience/speaker privacy boundary,
+[load budget](docs/load-budget.md) for the
 repeatable Playwright method, measured transfers and enforced budgets.
 
 ## GitHub Pages deployment (this fork)

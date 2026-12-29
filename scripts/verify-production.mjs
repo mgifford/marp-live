@@ -192,7 +192,7 @@ async function checkBrowserSmoke(revision) {
       'Deck settings…',
       'Export Markdown (.md)',
       'Export JSON (.json)',
-      'Export HTML (.html)',
+      'Export audience HTML (.html)',
     ]) {
       await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
