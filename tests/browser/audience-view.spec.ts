@@ -91,6 +91,8 @@ test('Audience keyboard, deep links, TOC and appearance stay synchronized and re
   await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
   await popup.reload();
   await expect(popup.locator('.audience-status')).toHaveText('Slide 3 of 3 — Third slide', { timeout: 30000 });
+  await popup.waitForTimeout(300);
+  await expect(popup.locator('.audience-status')).toHaveText('Slide 3 of 3 — Third slide');
   await popup.locator('.audience-button', { hasText: 'Show controls' }).click();
   await expect(popup.locator('#audience-controls')).toBeVisible();
   await popup.getByRole('button', { name: 'Slide contents', exact: true }).click();

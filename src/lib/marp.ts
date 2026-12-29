@@ -325,6 +325,7 @@ function wrapInHtmlDocument(
       const appearanceValues = ['original', 'light', 'dark', 'enhanced'];
       let currentSlideIndex = 0;
       let isPresentation = false;
+      let audienceSlideReady = false;
 
       start.hidden = isEmbedded || !svgs.length;
       document.body.classList.toggle('preview-mode', isEmbedded);
@@ -511,7 +512,7 @@ function wrapInHtmlDocument(
         previous.setAttribute('aria-disabled', String(currentSlideIndex === 0 || !svgs.length));
         next.setAttribute('aria-disabled', String(currentSlideIndex >= svgs.length - 1));
         position.textContent = 'Slide ' + (currentSlideIndex + 1) + ' of ' + svgs.length;
-        if (isEmbedded && document.body.classList.contains('audience-mode')) {
+        if (audienceSlideReady && isEmbedded && document.body.classList.contains('audience-mode')) {
           window.parent.postMessage({ type: 'audience-slide', index: currentSlideIndex }, '*');
         }
       }
@@ -591,6 +592,7 @@ function wrapInHtmlDocument(
           const requested = Number(e.data.index);
           if (!Number.isFinite(requested)) return;
           currentSlideIndex = Math.max(0, Math.min(svgs.length - 1, Math.trunc(requested)));
+          audienceSlideReady = true;
           updateSlides();
           if (!isPresentation) window.scrollTo(0, 0);
         }
