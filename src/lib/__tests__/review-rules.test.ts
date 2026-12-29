@@ -149,3 +149,43 @@ describe('Phase 3.5 editorial heuristics and repair candidates', () => {
     expect(reviewRepairCandidate(source, { ...repair, start: -1 }, 'guide')).toBeNull();
   });
 });
+
+describe('deck-wide heading order and first-heading accessibility', () => {
+  it('flags a non-H1 first heading and the user-reported H1→H4 jump without treating missing-space hashes as a heading', async () => {
+    const source = '---\nmarp: true\nlang: en\n---\nwhat will happen here\n## testing\nfishing fly\n# bigger\n#### jumping\n#####asdfewf';
+    const rendered = await renderDeck(source);
+    expect(rendered.deck.slides[0].headings.map(heading => heading.level)).toEqual([2, 1, 4]);
+    const headingFindings = rendered.review?.findings.filter(finding => finding.rule === 'heading-level') ?? [];
+    expect(headingFindings).toHaveLength(2);
+    expect(headingFindings[0]).toEqual(expect.objectContaining({
+      severity: 'warning', basis: 'heuristic', slideIndex: 0, line: 5,
+      title: 'First heading is H2 instead of H1',
+      suggestion: expect.stringContaining('Change this heading from H2 to H1'),
+    }));
+    expect(headingFindings[0].repair).toMatchObject({ kind: 'heading-level', label: 'Change this heading from H2 to H1', replacement: '#' });
+    expect(headingFindings[1]).toEqual(expect.objectContaining({
+      severity: 'warning', basis: 'heuristic', slideIndex: 0, line: 8,
+      title: 'Heading jumps from H1 to H4',
+    }));
+    expect(headingFindings[1].repair).toMatchObject({ replacement: '##' });
+    expect(rendered.review?.findings.some(finding => finding.title.includes('asdfewf') || finding.why.includes('asdfewf'))).toBe(false);
+    expect(rendered.html).toContain('<p>#####asdfewf</p>');
+
+    const fixed = source.replace('## testing', '# testing').replace('#### jumping', '## jumping');
+    expect((await review(fixed))?.findings.filter(finding => finding.rule === 'heading-level')).toEqual([]);
+  });
+
+  it('continues heading order across slides, but allows upward jumps that close subsections', async () => {
+    const crossSlide = await review('---\nmarp: true\nlang: en\n---\n# First slide\n\n---\n\n### New slide starts too deep');
+    expect(crossSlide?.findings).toEqual([
+      expect.objectContaining({ rule: 'heading-level', slideIndex: 1, title: 'Heading jumps from H1 to H3', basis: 'heuristic' }),
+    ]);
+    const resets = await review('---\nmarp: true\nlang: en\n---\n# Top\n\n## Section\n\n### Detail\n\n#### Deeper\n\n## Next section\n\n# Another top-level section\n\n## Its subsection');
+    expect(resets?.findings).toEqual([]);
+  });
+
+  it('only checks the first heading in deck order, not a repeated H1 or later H2 sections', async () => {
+    const result = await review('---\nmarp: true\nlang: en\n---\n# First\n\n## Subsection\n\n# Next section\n\n## Another subsection');
+    expect(result?.findings).toEqual([]);
+  });
+});
