@@ -309,3 +309,35 @@ test('Starter deck invert slide has readable contrast after its scoped dark back
   await expect(review.locator('.review-finding').filter({ hasText: 'Text contrast may be too low' })).toHaveCount(0);
   await expect(review.locator('.review-finding').filter({ hasText: 'Contrast cannot be verified automatically' })).toHaveCount(0);
 });
+
+test('Heading order starts at H1 and leaves missing-space hashes as plain text', async ({ page }) => {
+  const input = await editor(page);
+  const source = '---\nmarp: true\nlang: en\n---\nwhat will happen here\n## testing\nfishing fly\n# bigger\n#### jumping\n#####asdfewf';
+  await input.fill(source);
+  const review = await showSupport(page);
+  await expect(review.locator('.review-summary')).toContainText('2 active findings', { timeout: 10000 });
+  await expect(review.locator('.review-summary')).toContainText('2 heuristics');
+  const firstFinding = review.locator('.review-finding').filter({ hasText: 'First heading is H2 instead of H1' });
+  await expect(firstFinding).toContainText('Heuristic — needs review');
+  await expect(firstFinding).toContainText('Warning');
+  await expect(review.locator('.review-finding').filter({ hasText: 'Heading jumps from H1 to H4' })).toBeVisible();
+  await expect(review.locator('.review-finding').filter({ hasText: 'asdfewf' })).toHaveCount(0);
+
+  const preview = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(preview.locator('p').filter({ hasText: '#####asdfewf' })).toHaveCount(1);
+  await expect(preview.locator('h5')).toHaveCount(0);
+
+  await firstFinding.getByRole('button', { name: /Preview fix/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Preview suggested fix' });
+  await expect(dialog).toContainText('Change this heading from H2 to H1');
+  await expect(dialog.locator('.migration-diff')).toContainText('- ## testing');
+  await expect(dialog.locator('.migration-diff')).toContainText('+ # testing');
+  await dialog.getByRole('button', { name: 'Apply fix', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(source.replace('## testing', '# testing'));
+  await expect(review.locator('.review-summary')).toContainText('1 active finding', { timeout: 10000 });
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(input).toHaveValue(source);
+});

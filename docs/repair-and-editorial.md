@@ -10,7 +10,7 @@ A finding gets **Preview fix** only when the review engine can identify an unamb
 
 | Rule | Default proposal | Editable? | Source replaced |
 | --- | --- | --- | --- |
-| Heading-level jump | Change the heading marker to the intervening level (e.g. H3 → H2) | No | Leading `#` characters only |
+| Heading order: non-H1 first heading or level jump | Change the heading marker to H1 (first heading) or the intervening level (e.g. H4 → H2) | No | Leading `#` characters only |
 | Generic link text | A URL-derived phrase such as “Read the guide” | Yes | Link text inside `[]` only |
 | Missing image alt | Empty — the author must write it | Yes | Empty alt between `![]` |
 | Plain-language phrase (finite local list) | Case-preserving shorter phrase | No | Matched phrase only |
@@ -50,7 +50,7 @@ The new sampling surfaced a real starter-deck issue: the `_class: invert` slide 
 - `src/lib/__tests__/contrast.test.ts`: ratio formula values, low-contrast finding text/line/threshold, gradient uncertainty and payload validation.
 - `src/lib/__tests__/review-rules.test.ts`: extra heuristics, source repair ranges for heading/link/image/plain-language, bracket escaping and invalid-target guards.
 - `tests/browser/review-panel.spec.ts`: heading preview/cancel/apply/undo/redo + autosave/reload, editable link-text validation and apply, editable alt input, rendered low-contrast + heading source line, gradient uncertainty, starter-deck regression.
-- At the 3.5 snapshot: **98 unit / 79 browser tests**; after the 4A audience slice: **104 / 84**. Current Phase 4B totals are **117 / 90**. Lint/type, base-path build, audit and the unchanged 1.30 MB budget pass.
+- At the 3.5 snapshot: **98 unit / 79 browser tests**; after the 4A audience slice: **104 / 84**. Current totals after the Phase 4B and heading-order follow-up are **120 / 91**. Lint/type, base-path build, audit and the unchanged 1.30 MB budget pass.
 - Manual ledger: **M-REPAIR-01** and **M-HEUR-01 — Not executed**. Actual screen-reader/zoom/forced-colors/print review remains outstanding. The review is not an accessibility guarantee.
 
 ## Still manual / deferred

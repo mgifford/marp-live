@@ -368,28 +368,42 @@ export function reviewDeck(
     });
   }
 
+  let previousHeading: DeckHeading | null = null;
   for (let slideIndex = 0; slideIndex < slideTokens.length; slideIndex += 1) {
     const tokens = slideTokens[slideIndex] ?? [];
     const slide = deck.slides[slideIndex];
 
-    let previousHeading: DeckHeading | null = null;
     for (const heading of slide?.headings ?? []) {
-      if (previousHeading && heading.level > previousHeading.level + 1) {
+      const headingStart = lineStart(heading.line);
+      const headingLineEnd = markdown.indexOf('\n', headingStart);
+      const headingLine = markdown.slice(headingStart, headingLineEnd === -1 ? markdown.length : headingLineEnd);
+      const marker = /^(\s{0,3})(#{1,6})(?=\s|$)/.exec(headingLine);
+      const headingRepair = (desiredLevel: number, description: string): ReviewRepair | undefined => marker && desiredLevel < heading.level
+        ? {
+          kind: 'heading-level',
+          label: `Change this heading from H${heading.level} to H${desiredLevel}`,
+          description,
+          start: headingStart + marker[1].length,
+          end: headingStart + marker[1].length + marker[2].length,
+          replacement: '#'.repeat(desiredLevel),
+        }
+        : undefined;
+      if (!previousHeading && heading.level !== 1) {
+        const repair = headingRepair(1, 'This changes only the leading hashes on this heading so the deck outline starts at H1.');
+        add('heading-level', {
+          severity: 'warning',
+          basis: 'heuristic',
+          slideIndex,
+          line: heading.line,
+          title: `First heading is H${heading.level} instead of H1`,
+          why: `This is the first heading in the deck. Starting the outline at H${heading.level} can make it look like a parent heading is missing when someone navigates by heading. A top-level H1 is a general best practice, not an absolute WCAG requirement; use judgment.`,
+          suggestion: `Change this heading from H${heading.level} to H1, or add an H1 heading before it if this heading is meant to be a subsection.`,
+          context: `heading-first:${heading.level}:${heading.text}`,
+          ...(repair ? { repair } : {}),
+        });
+      } else if (previousHeading && heading.level > previousHeading.level + 1) {
         const desiredLevel = Math.min(6, previousHeading.level + 1);
-        const headingStart = lineStart(heading.line);
-        const headingLineEnd = markdown.indexOf('\n', headingStart);
-        const headingLine = markdown.slice(headingStart, headingLineEnd === -1 ? markdown.length : headingLineEnd);
-        const marker = /^(\s{0,3})(#{1,6})(?=\s|$)/.exec(headingLine);
-        const repair: ReviewRepair | undefined = marker && desiredLevel < heading.level
-          ? {
-            kind: 'heading-level',
-            label: `Change this heading from H${heading.level} to H${desiredLevel}`,
-            description: 'This changes only the leading hashes on this heading so the outline no longer skips a level.',
-            start: headingStart + marker[1].length,
-            end: headingStart + marker[1].length + marker[2].length,
-            replacement: '#'.repeat(desiredLevel),
-          }
-          : undefined;
+        const repair = headingRepair(desiredLevel, 'This changes only the leading hashes on this heading so the outline no longer skips a level.');
         add('heading-level', {
           severity: 'warning',
           basis: 'heuristic',
@@ -397,7 +411,7 @@ export function reviewDeck(
           line: heading.line,
           title: `Heading jumps from H${previousHeading.level} to H${heading.level}`,
           why: `“${short(heading.text)}” follows “${short(previousHeading.text)}” two or more heading levels deeper. Screen-reader heading navigation and the document outline may feel like a level was skipped; this can also be intentional.`,
-          suggestion: `Use an intermediate heading level, or make this an H${previousHeading.level + 1} heading if it is subordinate to “${short(previousHeading.text, 50)}”.`,
+          suggestion: `Use an intermediate heading level, or make this an H${desiredLevel} heading if it is subordinate to “${short(previousHeading.text, 50)}”.`,
           context: `heading:${previousHeading.level}:${previousHeading.text}>${heading.level}:${heading.text}`,
           ...(repair ? { repair } : {}),
         });

@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 29 December 2026, merged main `80411d42e25abb0567c9937b03d4538a83e90f35` after PR #37, the audience-race hotfix #38 and the Phase 4B presenter branch.
+Snapshot: 29 December 2026, merged main `c797aa6` after PR #38, the Phase 4B presenter branch and the heading-order review follow-up.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -27,7 +27,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-AUDIENCE-01 | Audience snapshot window | Chrome + NVDA or Safari + VoiceOver [versions]; optional physical touch | **Not executed** |
 | M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
 
-Automated evidence on this revision: 117 Vitest tests and 90 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 120 Vitest tests and 91 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -143,7 +143,7 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 
 ## M-REVIEW-01 — Review findings panel
 
-1. Load a deck with a missing `lang`, a generic link, an empty image alt, a heading jump and an invalid language tag (or construct a representative fixture). Open **Show outline**; verify the Review findings heading, counts, per-slide groups, severity and basis text, and the clean-state disclaimer.
+1. Load a deck with a missing `lang`, a generic link, an empty image alt, a non-H1 first heading, a heading jump and an invalid language tag (or construct a representative fixture). Open **Show outline**; verify the Review findings heading, counts, per-slide groups, severity and basis text, and the clean-state disclaimer.
 2. Tab through each finding's **Go to source** and **Ignore** button. Confirm focus order, visible focus, status announcements and source navigation (caret line, active slide, editor focus, source unchanged). Check both desktop and the compact **Support** tab at 390px/320px and 200%/400% zoom; check no horizontal page overflow.
 3. Ignore a finding: confirm it moves to the local ignored list, focus reaches Restore, the summary/counts update, and reload retains the suppression. Restore it: confirm it returns, focus reaches Ignore, and the source is unchanged. Simulate unavailable localStorage if possible and verify review still works without persistence.
 4. Exercise a malformed `title: [broken` front matter. Confirm the error finding says Error/Detected pattern, explains the consequence, links to source, and the disclosure remains usable. Trigger a loading state (slow preview) and inspect its role=status; check the error fallback if review analysis fails.

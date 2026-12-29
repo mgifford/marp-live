@@ -14,7 +14,8 @@ Accessibility is not a single checklist result. Automated review catches some so
 
 ### Slide structure and wording
 
-- [ ] Give each slide a clear heading. Use real Markdown heading levels (not bold text used as a heading) and avoid jumping from H1 to H3; the review panel flags level jumps as a heuristic, not a failure.
+- [ ] Give each slide a clear heading. Use real Markdown heading levels (not bold text used as a heading). Start the deck’s first heading at H1 and avoid jumping more than one level deeper across the deck; upward jumps that close a subsection are fine. The review panel flags these as heuristics, not failures.
+- [ ] Markdown needs a space after the hashes: `## Heading`, not `##Heading`. Without it the line is ordinary paragraph text, not a heading; the review panel does not promote or repair it.
 - [ ] Use real Markdown lists and tables rather than typing bullet characters in paragraphs. Check table header semantics and keep one idea per slide.
 - [ ] Keep essential information on the slide itself. Speaker notes are presenter support; a slide with notes but no visible content is flagged as a possible notes-only problem.
 - [ ] Prefer plain, direct wording. The review panel includes a small optional local phrase list (for example “in order to” → “to”); it is not a grammar checker and makes no spelling or language-quality guarantee.
@@ -51,7 +52,7 @@ Open **Show outline** and use **Review findings** at the top of the support pane
 
 | Finding | Proposed repair | Human judgment needed |
 | --- | --- | --- |
-| Heading jumps to a deeper level | Change only the leading hashes to the intervening level | The deeper level may be intentional. |
+| First heading isn’t H1 or a heading jumps to a deeper level | Change only the leading hashes to H1 or the intervening level | The heading may be intentional or part of a larger hierarchy; preview and judge it. |
 | Generic link text | Replace only the words inside the link brackets with a URL-derived suggestion you can edit | The destination or page title may be clearer. |
 | Image has no alt text | Fill the empty brackets with text you write | This cannot invent a meaningful alternative. |
 | Optional plain-language phrase | Replace that phrase with a shorter form | Check the sentence still means the same thing. |
