@@ -2,13 +2,16 @@ import type { DeckOutline, DeckSlide } from './deck';
 import { renderDeck } from './marp';
 import { presentationDocumentTitle } from './presentation-title';
 
+export type HandoutLayout = 'one-up' | 'four-up';
+
 export interface HandoutOptions {
   notes: boolean;
   resources: boolean;
   script: boolean;
+  layout: HandoutLayout;
 }
 
-export const DEFAULT_HANDOUT_OPTIONS: HandoutOptions = { notes: false, resources: false, script: false };
+export const DEFAULT_HANDOUT_OPTIONS: HandoutOptions = { notes: false, resources: false, script: false, layout: 'one-up' };
 
 export function normalizeHandoutOptions(value: unknown): HandoutOptions {
   const candidate = value && typeof value === 'object' ? value as Partial<HandoutOptions> : {};
@@ -16,6 +19,7 @@ export function normalizeHandoutOptions(value: unknown): HandoutOptions {
     notes: candidate.notes === true,
     resources: candidate.resources === true,
     script: candidate.script === true,
+    layout: candidate.layout === 'four-up' ? 'four-up' : 'one-up',
   };
 }
 
@@ -132,11 +136,31 @@ const HANDOUT_CSS = `
   @media print {
     body { background: #ffffff; color: #000000; }
     .handout-page { max-width: none; padding: 0; }
-    .handout-actions { display: none !important; }
-    .handout-slide { border: 0; border-radius: 0; padding: 0; margin: 0 0 1.5rem; break-after: page; page-break-after: always; }
-    .handout-slide:last-of-type { break-after: auto; page-break-after: auto; }
+    .handout-actions, .handout-toc, .handout-footer { display: none !important; }
+    .handout-header { display: none !important; }
+    .handout-slide { border: 0; border-radius: 0; padding: 0; }
+    body { font-family: Georgia, "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; }
+    p, li, td, th { orphans: 3; widows: 3; }
+    h1, h2, h3, h4, h5, h6 { break-after: avoid; page-break-after: avoid; }
+    figure, img, svg, table, pre, blockquote { max-width: 100%; break-inside: avoid; page-break-inside: avoid; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
     .handout-slide-content a, .handout-toc a { color: inherit; }
-    .handout-support { break-inside: avoid; }
+    .handout-slide-content a[href]:not([href^="#"]):not([href^="javascript:"])::after {
+      content: " (" attr(href) ")"; font-size: 0.85em; overflow-wrap: anywhere; word-break: break-word;
+    }
+    .handout-support { break-inside: avoid; page-break-inside: avoid; }
+    .handout-sheet { break-after: page; page-break-after: always; }
+    .handout-sheet:last-of-type { break-after: auto; page-break-after: auto; }
+    .handout-layout-one-up .handout-slide { margin: 0; break-inside: auto; font-size: 12pt; }
+    .handout-layout-four-up .handout-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6mm; align-items: start; }
+    .handout-layout-four-up .handout-slide { margin: 0; padding: 3mm; border: 1px solid #64748b; break-inside: avoid; font-size: 8.5pt; }
+    .handout-layout-four-up .handout-slide-number { margin-bottom: 1mm; font-size: 7pt; }
+    .handout-layout-four-up .handout-slide-content :is(h1, h2, h3, h4, h5, h6) { margin-block: 0.25em; }
+    .handout-layout-four-up .handout-slide-content img { max-height: 28mm; width: auto; max-width: 100%; object-fit: contain; }
+    .handout-layout-four-up .handout-support { margin-top: 2mm; padding: 1mm 2mm; font-size: 7.5pt; }
+    .handout-layout-four-up .handout-support h3 { margin: 0.2em 0; font-size: 8pt; }
+    .handout-layout-four-up .handout-support p { margin: 0.2em 0; }
   }
 `;
 
@@ -171,6 +195,11 @@ export async function buildHandoutDocument(markdown: string, rawOptions: unknown
     `<li><a href="#handout-slide-${index + 1}">Slide ${index + 1}: ${escapeHtml(slideTitle(slide, index))}</a></li>`,
   ).join('');
   const headingId = 'handout-title';
+  const perSheet = options.layout === 'four-up' ? 4 : 1;
+  const sheets: string[] = [];
+  for (let start = 0; start < slideHtml.length; start += perSheet) {
+    sheets.push(`<section class="handout-sheet" aria-label="Handout page ${sheets.length + 1}">${slideHtml.slice(start, start + perSheet).join('')}</section>`);
+  }
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(language)}">
 <head>
@@ -178,10 +207,13 @@ export async function buildHandoutDocument(markdown: string, rawOptions: unknown
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src https: data: blob:; font-src https: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>${escapeHtml(presentationDocumentTitle('Handout', title))}</title>
-  <style>${HANDOUT_CSS}</style>
+  <style>
+    @page { ${options.layout === 'four-up' ? 'size: landscape; ' : ''}margin: 20mm; }
+    ${HANDOUT_CSS}
+  </style>
 </head>
-<body>
-  <div class="handout-page">
+<body class="handout-layout-${options.layout}">
+  <div class="handout-page handout-page--${options.layout}">
     <header class="handout-header">
       <p class="handout-kicker">Accessible handout</p>
       <h1 id="${headingId}">${escapeHtml(title)}</h1>
@@ -191,8 +223,8 @@ export async function buildHandoutDocument(markdown: string, rawOptions: unknown
       <button id="handout-print" type="button">Print or save as PDF</button>
     </div>
     <nav class="handout-toc" aria-label="Handout contents"><h2>Contents</h2><ol>${toc}</ol></nav>
-    <main aria-labelledby="${headingId}">
-      ${slideHtml.join('\n')}
+    <main class="handout-main handout-layout-${options.layout}" aria-labelledby="${headingId}">
+      ${sheets.join('\n')}
     </main>
     <footer class="handout-footer">Generated by Marp Live from the current snapshot. Slide content remains authored; check links, images and complex diagrams in this printed context.</footer>
   </div>
