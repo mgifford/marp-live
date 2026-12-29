@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 29 December 2026, merged main `040de15544b754616799891684d4abc24add4d28` (after PR #35), updated for the Phase 3.1 presentation-appearance, Phase 3.2 theme/template, Phase 3.3 readability/examples, Phase 3.4 deterministic review, Phase 3.5 repair/editorial and Phase 3.6 evidence/handoff slices.
+**Evaluation snapshot:** 29 December 2026, merged main `4d29fb16e7ca5c2768596c9340205c0f8717bc32` (after PR #36), updated for Phase 3.1–3.6 and the Phase 4A audience-view slice on this branch.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
@@ -20,12 +20,13 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **DESIGN** — `tests/browser/design-system.spec.ts`: Deck design dialog theme/size/pagination options, changed-lines preview, axe, Cancel/Apply/undo, malformed YAML, unknown theme retention, template menu insertion.
 - **LAYOUT** — `tests/browser/layout-check.spec.ts` and `src/lib/__tests__/layout-check.test.ts`: rendered geometry overflow/near-edge warnings, dialog axe/focus/navigation, no source changes; `docs/readability-and-examples.md` records the limits and example evidence.
 - **REVIEW** — `tests/browser/review-panel.spec.ts`, `src/lib/__tests__/review-rules.test.ts` and `review.test.ts`: Marp-token-derived language/metadata/heading/image/link findings, counts/basis labels, source navigation, local ignore/restore, clean/malformed and compact states; `docs/review.md` records limits.
+- **AUDIENCE** — `tests/browser/audience-view.spec.ts` and `src/lib/__tests__/audience.test.ts`: clean snapshot route, base-path deep links/reload, keyboard + iframe sync, TOC/focus, appearance persistence, invalid-state recovery and missing-session error; [audience view](audience-view.md) records limits.
 - **EDITORIAL** — `tests/browser/review-panel.spec.ts`, `src/lib/__tests__/review-rules.test.ts`, `contrast.test.ts` and `review.test.ts`: preview-fix dialogs, editable repairs with autosave/undo, broader heuristics, computed contrast and uncertainty; [repair and editorial aid](repair-and-editorial.md) and [ACCESSIBILITY.md](../ACCESSIBILITY.md) record the practical checklist and limits.
 - **DRAFT** — `tests/browser/draft.spec.ts` and `tests/browser/draft-reliability.spec.ts`: save/recovery/undo, imports, conflict, storage failures and multi-tab behaviour.
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **98 unit tests and 79 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.5 slices. Automated results are indicators, not conformance.
+- At this snapshot: **104 unit tests and 83 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6 and Phase 4A audience slices. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 
@@ -213,6 +214,10 @@ The support pane now includes the Marp-token-derived review findings documented 
 ## Phase 3.5 update — repair preview and broader editorial aid (#11)
 
 Preview→accept/cancel fixes, editable alt/link proposals, heading and plain-language repairs, Mermaid/alt-quality/notes-only/plain-language heuristics and computed contrast/uncertainty sampling are documented in [repair and editorial aid](repair-and-editorial.md). The starter invert slide contrast defect was fixed. [ACCESSIBILITY.md](../ACCESSIBILITY.md) now gives the practical author checklist. Manual rows `M-REPAIR-01` and `M-HEUR-01` remain **Not executed**; this is not conformance.
+
+## Phase 4A update — clean audience view (#12)
+
+The standalone audience snapshot route is documented in [audience view](audience-view.md). It has its own file entry, local session snapshot, deep links, keyboard/touch controls, TOC dialog, runtime appearance and fullscreen fallback. No editor or presenter notes are rendered. Progressive disclosure/reveal remains intentionally unimplemented, and presenter sync is still #9/#12 Phase 4B. Manual `M-AUDIENCE-01` remains Not executed.
 
 ## What is still not established
 

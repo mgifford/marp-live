@@ -16,6 +16,10 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 500,
     rollupOptions: {
+      input: {
+        main: path.resolve('./index.html'),
+        audience: path.resolve('./audience/index.html'),
+      },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',

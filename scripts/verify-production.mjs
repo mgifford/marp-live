@@ -112,19 +112,18 @@ function assetUrlsFromIndex(html) {
   return [...urls].filter(url => !url.startsWith('data:'));
 }
 
-async function checkIndexAndAssets() {
-  const indexUrl = productionUrl.href;
-  const html = await (await request(indexUrl, 'index.html')).text();
+async function checkDocumentAndAssets(documentUrl, label) {
+  const html = await (await request(documentUrl.href, label)).text();
   const assets = assetUrlsFromIndex(html);
-  if (assets.length < 2) throw new Error('index.html did not expose the expected script and stylesheet assets.');
+  if (assets.length < 2) throw new Error(`${label} did not expose the expected script and stylesheet assets.`);
 
   for (const asset of assets) {
-    const assetUrl = new URL(asset, productionUrl);
+    const assetUrl = new URL(asset, documentUrl);
     if (assetUrl.origin !== productionUrl.origin) {
-      throw new Error(`index.html references an off-origin asset: ${assetUrl.href}`);
+      throw new Error(`${label} references an off-origin asset: ${assetUrl.href}`);
     }
     if (!assetUrl.pathname.startsWith(basePath)) {
-      throw new Error(`index.html asset is outside the deployed base path ${basePath}: ${assetUrl.pathname}`);
+      throw new Error(`${label} asset is outside the deployed base path ${basePath}: ${assetUrl.pathname}`);
     }
     const response = await request(assetUrl.href, assetUrl.pathname);
     const bytes = (await response.arrayBuffer()).byteLength;
@@ -137,7 +136,12 @@ async function checkIndexAndAssets() {
       throw new Error(`${assetUrl.pathname} did not have a CSS content type (${contentType}).`);
     }
   }
-  console.log(`✓ index.html references ${assets.length} same-origin assets under ${basePath}; all returned content.`);
+  console.log(`✓ ${label} references ${assets.length} same-origin assets under ${basePath}; all returned content.`);
+}
+
+async function checkIndexAndAssets() {
+  await checkDocumentAndAssets(productionUrl, 'index.html');
+  await checkDocumentAndAssets(new URL('audience/', productionUrl), 'audience/index.html');
 }
 
 async function checkBrowserSmoke(revision) {
@@ -274,10 +278,48 @@ async function checkBrowserSmoke(revision) {
     await expect(frame.locator('body')).not.toHaveClass(/presentation-mode/);
     await expect(present).toBeFocused();
 
+    // Clean audience snapshot route: base path, keyboard/status, deep-link hash and TOC.
+    const audienceMarkdown = '# Audience smoke\n\nAudience body.\n\n---\n\n## Second audience slide\n\nSecond body.';
+    await editor.fill(audienceMarkdown);
+    await editor.evaluate(element => {
+      const textarea = element;
+      textarea.focus();
+      textarea.setSelectionRange(0, 0);
+      textarea.dispatchEvent(new KeyboardEvent('keyup', { key: 'Home', bubbles: true }));
+    });
+    await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 2', { timeout: 20_000 });
+    await page.locator('details.file-menu summary').click();
+    const popupPromise = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Open audience view', exact: true }).click();
+    const audiencePage = await popupPromise;
+    const audienceErrors = [];
+    audiencePage.on('pageerror', error => audienceErrors.push(error.message || String(error)));
+    await expect(audiencePage.locator('.audience-status')).toHaveText('Slide 1 of 2 — Audience smoke', { timeout: 30_000 });
+    const audienceUrl = new URL(audiencePage.url());
+    if (audienceUrl.pathname !== `${basePath}audience/`) {
+      throw new Error(`Audience route did not use the deployed base path: ${audienceUrl.pathname}`);
+    }
+    if (!audienceUrl.searchParams.get('session') || audienceUrl.hash !== '#slide=1') {
+      throw new Error(`Audience deep link was not canonical: ${audiencePage.url()}`);
+    }
+    await expect(audiencePage.locator('main.audience-stage')).toBeFocused();
+    await audiencePage.keyboard.press('ArrowRight');
+    await expect(audiencePage.locator('.audience-status')).toHaveText('Slide 2 of 2 — Second audience slide');
+    await expect(audiencePage.locator('.audience-button', { hasText: 'Show controls' })).toBeVisible();
+    await audiencePage.locator('.audience-button', { hasText: 'Show controls' }).click();
+    await audiencePage.getByRole('button', { name: 'Slide contents', exact: true }).click();
+    const audienceToc = audiencePage.getByRole('dialog', { name: 'Slides' });
+    await expect(audienceToc).toBeVisible();
+    await audienceToc.getByRole('button', { name: /Audience smoke/ }).click();
+    await expect(audienceToc).toBeHidden();
+    await expect(audiencePage.locator('.audience-status')).toHaveText('Slide 1 of 2 — Audience smoke');
+    if (audienceErrors.length > 0) throw new Error(`Audience page errors during smoke: ${audienceErrors.join(' | ')}`);
+    await audiencePage.close();
+
     if (pageErrors.length > 0) throw new Error(`Page errors during smoke: ${pageErrors.join(' | ')}`);
     if (failedResponses.length > 0) throw new Error(`Failed same-origin responses during smoke: ${failedResponses.join(' | ')}`);
     if (externalRequests.length > 0) throw new Error(`The smoke flow made third-party requests: ${externalRequests.join(' | ')}`);
-    console.log('✓ workspace outline, File menu, local draft save/reload, source tool/undo, legacy migration/recovery and presentation controls work.');
+    console.log('✓ workspace outline, File menu, local draft save/reload, source tool/undo, legacy migration/recovery, presentation controls and audience route work.');
     await context.close();
   } finally {
     await browser.close();

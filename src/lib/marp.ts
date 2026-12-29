@@ -231,6 +231,7 @@ function wrapInHtmlDocument(
   theme: 'light' | 'dark',
   language = 'en',
   appearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
+  audienceMode = false,
 ): string {
     const bgColor = theme === 'dark' ? '#1e1e1e' : '#e0e0e0';
     const textColor = theme === 'dark' ? '#e0e0e0' : '#333';
@@ -280,6 +281,7 @@ function wrapInHtmlDocument(
     body.presentation-mode .marpit { display: block; height: 100%; width: 100%; gap: 0; }
     body.presentation-mode .marpit > svg { display: none; width: 100%; height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
     body.presentation-mode .marpit > svg.active { display: block; }
+    body.audience-mode #deck-controls { display: none !important; }
     @media (forced-colors: active) {
       #deck-controls { border-color: CanvasText; }
     }
@@ -289,7 +291,7 @@ function wrapInHtmlDocument(
     ${presentationAppearanceStyles()}
   </style>
 </head>
-<body data-presentation-appearance="${isPresentationAppearance(appearance) ? appearance : DEFAULT_PRESENTATION_APPEARANCE}">
+<body data-presentation-appearance="${isPresentationAppearance(appearance) ? appearance : DEFAULT_PRESENTATION_APPEARANCE}"${audienceMode ? ' class="audience-mode"' : ''}>
   <button id="deck-start" type="button" hidden>Present slides</button>
   <main id="deck-content" aria-label="Slides" tabindex="-1">
     ${htmlContent}
@@ -509,6 +511,9 @@ function wrapInHtmlDocument(
         previous.setAttribute('aria-disabled', String(currentSlideIndex === 0 || !svgs.length));
         next.setAttribute('aria-disabled', String(currentSlideIndex >= svgs.length - 1));
         position.textContent = 'Slide ' + (currentSlideIndex + 1) + ' of ' + svgs.length;
+        if (isEmbedded && document.body.classList.contains('audience-mode')) {
+          window.parent.postMessage({ type: 'audience-slide', index: currentSlideIndex }, '*');
+        }
       }
 
       function goTo(index) {
@@ -646,6 +651,10 @@ function wrapInHtmlDocument(
       });
 
       updateSlides();
+      if (isEmbedded && document.body.classList.contains('audience-mode')) {
+        enterPresentation();
+        window.parent.postMessage({ type: 'audience-ready' }, '*');
+      }
     })();
   </script>
 </body>
@@ -666,6 +675,7 @@ export function renderDeck(
   markdown: string,
   theme: 'light' | 'dark' = 'light',
   presentationAppearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
+  audienceMode = false,
 ): Promise<RenderedDeck> {
   return new Promise((resolve, reject) => {
     const render = async (): Promise<void> => {
@@ -701,7 +711,7 @@ export function renderDeck(
         const customStyles = extractCustomStyles(template.content);
         await renderMermaidDiagrams(template.content);
         resolve({
-          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance),
+          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance, audienceMode),
           deck,
           review,
           reviewError,

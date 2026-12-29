@@ -67,6 +67,10 @@ No upstream contribution or licensing conclusion is made here; #16 remains the c
 4. Address deferred Phase 3 quality items in small reviewable slices: template thumbnails/live previews, optional local QR, broader custom-theme review, reading-order and language-sensitive spelling/plain-language analysis.
 5. Re-run the same gate and production verification for every subsequent PR; do not raise the load budget without explicit review.
 
+## Post-handoff update
+
+After this record merged, Phase 4A started: **#12 clean audience view** is implemented separately in [audience view](audience-view.md). Phase 4B presenter synchronization (#9) has not started. The Phase 3 handoff records the snapshot at #35; it does not imply acceptance of later slices.
+
 ## Evidence index
 
 - [Phase 3 readiness plan](phase-3-readiness.md)
