@@ -1,4 +1,4 @@
-export type PresentationDocumentRole = 'Audience' | 'Presenter';
+export type PresentationDocumentRole = 'Audience' | 'Presenter' | 'Handout' | 'Notes';
 
 /**
  * Keep the browser tab concise: role — deck — slide, omitting a duplicate

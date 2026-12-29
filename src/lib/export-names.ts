@@ -22,7 +22,8 @@ export function safeExportStem(title: string, date = ''): string {
   return stem;
 }
 
-export function exportFileName(title: string, date: string, extension: string): string {
+export function exportFileName(title: string, date: string, extension: string, suffix = ''): string {
   const cleanExtension = extension.replace(/^\./, '').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'txt';
-  return `${safeExportStem(title, date)}.${cleanExtension}`;
+  const cleanSuffix = cleanPart(suffix);
+  return `${safeExportStem(title, date)}${cleanSuffix ? `-${cleanSuffix}` : ''}.${cleanExtension}`;
 }

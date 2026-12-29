@@ -1,0 +1,227 @@
+import type { DeckOutline, DeckSlide } from './deck';
+import { renderDeck } from './marp';
+import { presentationDocumentTitle } from './presentation-title';
+
+export interface HandoutOptions {
+  notes: boolean;
+  resources: boolean;
+  script: boolean;
+}
+
+export const DEFAULT_HANDOUT_OPTIONS: HandoutOptions = { notes: false, resources: false, script: false };
+
+export function normalizeHandoutOptions(value: unknown): HandoutOptions {
+  const candidate = value && typeof value === 'object' ? value as Partial<HandoutOptions> : {};
+  return {
+    notes: candidate.notes === true,
+    resources: candidate.resources === true,
+    script: candidate.script === true,
+  };
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character] ?? character);
+}
+
+function block(text: string): string {
+  return escapeHtml(text).replace(/\r\n|\r|\n/g, '<br>');
+}
+
+function slideTitle(slide: DeckSlide, index: number): string {
+  return slide.title?.trim() || `Untitled slide ${index + 1}`;
+}
+
+function supportSection(label: string, items: string[], empty: string): string {
+  const content = items.length > 0
+    ? items.map(item => `<p>${block(item)}</p>`).join('')
+    : `<p>${escapeHtml(empty)}</p>`;
+  return `<section class="handout-support"><h3>${escapeHtml(label)}</h3>${content}</section>`;
+}
+
+function anonymousNonce(): string {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') crypto.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function rewriteSlideIds(section: HTMLElement, index: number, doc: Document): string {
+  const map = new Map<string, string>();
+  for (const element of Array.from(section.querySelectorAll<HTMLElement>('[id]'))) {
+    const old = element.id;
+    if (!old) continue;
+    const next = `handout-slide-${index + 1}-${old}`;
+    element.id = next;
+    map.set(old, next);
+  }
+  for (const anchor of Array.from(section.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))) {
+    const old = anchor.getAttribute('href')?.slice(1) ?? '';
+    const next = map.get(old);
+    if (next) anchor.setAttribute('href', `#${next}`);
+  }
+  const headings = Array.from(section.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6'));
+  for (const heading of headings) {
+    const level = Math.min(6, Number(heading.tagName.slice(1)) + 1);
+    const replacement = doc.createElement(`h${level}`);
+    for (const attribute of Array.from(heading.attributes)) replacement.setAttribute(attribute.name, attribute.value);
+    replacement.innerHTML = heading.innerHTML;
+    heading.replaceWith(replacement);
+  }
+  const first = section.querySelector<HTMLElement>('h1,h2,h3,h4,h5,h6');
+  if (first) {
+    first.id = `handout-slide-${index + 1}-heading`;
+    return first.id;
+  }
+  const fallback = doc.createElement('h2');
+  fallback.id = `handout-slide-${index + 1}-heading`;
+  fallback.textContent = `Slide ${index + 1}`;
+  section.prepend(fallback);
+  return fallback.id;
+}
+
+function slideContent(doc: Document, renderedHtml: string, index: number): { html: string; headingId: string } {
+  const source = new DOMParser().parseFromString(renderedHtml, 'text/html');
+  const svg = source.querySelectorAll('#deck-content .marpit > svg')[index];
+  const sections = Array.from(svg?.querySelectorAll<HTMLElement>('foreignObject > section') ?? []);
+  const section = sections.find(candidate => {
+    const mode = candidate.getAttribute('data-marpit-advanced-background');
+    return mode !== 'background' && mode !== 'pseudo';
+  }) ?? sections[0];
+  if (!section) throw new Error(`The handout could not find Marp slide ${index + 1}.`);
+  const clone = section.cloneNode(true) as HTMLElement;
+  clone.removeAttribute('id');
+  const headingId = rewriteSlideIds(clone, index, doc);
+  return { html: clone.innerHTML, headingId };
+}
+
+const HANDOUT_CSS = `
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f4f6; color: #111827; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+  .handout-page { max-width: 72rem; margin: 0 auto; padding: 2rem; }
+  .handout-header { padding: 1rem 0 1.5rem; border-bottom: 2px solid #334155; }
+  .handout-kicker { margin: 0; color: #475569; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .handout-header h1 { margin: 0.25rem 0; font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; }
+  .handout-meta { margin: 0; color: #475569; }
+  .handout-toc { margin: 1.25rem 0; }
+  .handout-toc ol { padding-left: 1.4rem; }
+  .handout-toc a { color: #1d4ed8; }
+  .handout-slide { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #94a3b8; border-radius: 0.5rem; background: #ffffff; break-inside: avoid; }
+  .handout-slide-number { margin: 0 0 0.5rem; color: #475569; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+  .handout-slide-content { font-size: 1rem; }
+  .handout-slide-content > :first-child { margin-top: 0; }
+  .handout-slide-content :is(h1, h2, h3, h4, h5, h6) { line-height: 1.25; }
+  .handout-slide-content a { color: #1d4ed8; }
+  .handout-slide-content img { max-width: 100%; height: auto; }
+  .handout-slide-content pre { overflow: auto; padding: 0.75rem; background: #f1f5f9; }
+  .handout-slide-content table { border-collapse: collapse; width: 100%; }
+  .handout-slide-content th, .handout-slide-content td { border: 1px solid #64748b; padding: 0.3rem 0.5rem; text-align: left; }
+  .handout-slide-content blockquote { margin-left: 0; padding-left: 1rem; border-left: 4px solid #475569; }
+  .handout-support { margin-top: 1rem; padding: 0.75rem 1rem; border-left: 4px solid #475569; background: #f8fafc; }
+  .handout-support h3 { margin: 0.5rem 0 0.25rem; font-size: 0.95rem; }
+  .handout-support p { margin: 0.4rem 0; }
+  .handout-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+  .handout-actions button { min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid #334155; border-radius: 0.3rem; background: #ffffff; color: #111827; font: inherit; }
+  .handout-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #94a3b8; color: #475569; font-size: 0.85rem; }
+  body.forced-colors { color-scheme: none; }
+  @media (forced-colors: active) {
+    .handout-slide, .handout-support, .handout-actions button { border-color: CanvasText; }
+  }
+  @media print {
+    body { background: #ffffff; color: #000000; }
+    .handout-page { max-width: none; padding: 0; }
+    .handout-actions { display: none !important; }
+    .handout-slide { border: 0; border-radius: 0; padding: 0; margin: 0 0 1.5rem; break-after: page; page-break-after: always; }
+    .handout-slide:last-of-type { break-after: auto; page-break-after: auto; }
+    .handout-slide-content a, .handout-toc a { color: inherit; }
+    .handout-support { break-inside: avoid; }
+  }
+`;
+
+/** Build a standalone text-oriented handout from the current snapshot and its public slides. */
+export async function buildHandoutDocument(markdown: string, rawOptions: unknown): Promise<string> {
+  const options = normalizeHandoutOptions(rawOptions);
+  const rendered = await renderDeck(markdown, 'light');
+  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light');
+  const doc = new DOMParser().parseFromString(publicRender.html, 'text/html');
+  const deck: DeckOutline = rendered.deck;
+  const title = deck.title.trim() || 'Untitled deck';
+  const language = doc.documentElement.lang || 'en';
+  const nonce = anonymousNonce();
+  const metadata = deck.metadata;
+  const metaParts = [metadata.subtitle, metadata.date, metadata.location, metadata.speakers?.replace(/;/g, ' · ')].filter((value): value is string => Boolean(value?.trim()));
+  const slideHtml: string[] = [];
+  for (let index = 0; index < deck.slides.length; index += 1) {
+    const slide = deck.slides[index];
+    const content = slideContent(doc, publicRender.html, index);
+    const support = [
+      options.notes ? supportSection('Speaker notes', slide.notes, 'No speaker notes for this slide.') : '',
+      options.resources ? supportSection('References and resources', slide.resources, 'No references or resources for this slide.') : '',
+      options.script ? supportSection('Presentation script', slide.script, 'No presentation script for this slide.') : '',
+    ].join('');
+    slideHtml.push(`<article class="handout-slide" id="handout-slide-${index + 1}" aria-labelledby="${content.headingId}">
+      <p class="handout-slide-number">Slide ${index + 1} of ${deck.slides.length}</p>
+      <div class="handout-slide-content">${content.html}</div>
+      ${support}
+    </article>`);
+  }
+  const toc = deck.slides.map((slide, index) =>
+    `<li><a href="#handout-slide-${index + 1}">Slide ${index + 1}: ${escapeHtml(slideTitle(slide, index))}</a></li>`,
+  ).join('');
+  const headingId = 'handout-title';
+  return `<!DOCTYPE html>
+<html lang="${escapeHtml(language)}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src https: data: blob:; font-src https: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>${escapeHtml(presentationDocumentTitle('Handout', title))}</title>
+  <style>${HANDOUT_CSS}</style>
+</head>
+<body>
+  <div class="handout-page">
+    <header class="handout-header">
+      <p class="handout-kicker">Accessible handout</p>
+      <h1 id="${headingId}">${escapeHtml(title)}</h1>
+      ${metaParts.length ? `<p class="handout-meta">${escapeHtml(metaParts.join(' · '))}</p>` : ''}
+    </header>
+    <div class="handout-actions">
+      <button id="handout-print" type="button">Print or save as PDF</button>
+    </div>
+    <nav class="handout-toc" aria-label="Handout contents"><h2>Contents</h2><ol>${toc}</ol></nav>
+    <main aria-labelledby="${headingId}">
+      ${slideHtml.join('\n')}
+    </main>
+    <footer class="handout-footer">Generated by Marp Live from the current snapshot. Slide content remains authored; check links, images and complex diagrams in this printed context.</footer>
+  </div>
+  <script nonce="${nonce}">document.getElementById('handout-print')?.addEventListener('click', function () { window.print(); });</script>
+</body>
+</html>
+`;
+}
+
+function noteSection(label: string, items: string[], empty: string): string[] {
+  return [`### ${label}`, '', ...(items.length > 0 ? items : [empty]), ''];
+}
+
+/** A separate, plain-Markdown speaker notes file; speaker material is explicit opt-in. */
+export function buildSpeakerNotesMarkdown(deck: DeckOutline, rawOptions: unknown): string {
+  const options = normalizeHandoutOptions(rawOptions);
+  const lines: string[] = [`# Speaker notes — ${deck.title.trim() || 'Untitled deck'}`, '', 'Generated by Marp Live from the current snapshot.', ''];
+  for (let index = 0; index < deck.slides.length; index += 1) {
+    const slide = deck.slides[index];
+    lines.push(`## Slide ${index + 1} — ${slideTitle(slide, index)}`, '');
+    if (options.notes) lines.push(...noteSection('Speaker notes', slide.notes, 'No speaker notes for this slide.'));
+    if (options.resources) lines.push(...noteSection('References and resources', slide.resources, 'No references or resources for this slide.'));
+    if (options.script) lines.push(...noteSection('Presentation script', slide.script, 'No presentation script for this slide.'));
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** Render the current source and build the separate speaker-notes Markdown file. */
+export async function buildSpeakerNotesDocument(markdown: string, rawOptions: unknown): Promise<string> {
+  const rendered = await renderDeck(markdown, 'light');
+  return buildSpeakerNotesMarkdown(rendered.deck, rawOptions);
+}

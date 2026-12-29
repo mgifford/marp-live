@@ -334,6 +334,13 @@ Replace this starter text with your first slide.
   let legacyStats = $state<LegacyMigrationResult['stats'] | null>(null);
   let legacyDiff = $state<MigrationDiffLine[]>([]);
   let legacyBusy = $state(false);
+  let handoutDialog: HTMLDialogElement | undefined = $state();
+  let handoutLauncher: HTMLElement | null = null;
+  let handoutNotes = $state(false);
+  let handoutResources = $state(false);
+  let handoutScript = $state(false);
+  let handoutBusy = $state(false);
+  let handoutError = $state('');
   let editorPaneElement: HTMLElement | undefined = $state();
   let previewPaneElement: HTMLElement | undefined = $state();
   let resizeSession: ResizeSession | null = null;
@@ -1793,6 +1800,96 @@ Replace this starter text with your first slide.
     }
   }
 
+
+  function openHandoutDialog(): void {
+    if (!draftReady) return;
+    handoutLauncher = fileDetails?.querySelector<HTMLElement>('summary') ?? null;
+    handoutNotes = false;
+    handoutResources = false;
+    handoutScript = false;
+    handoutError = '';
+    if (fileDetails) fileDetails.open = false;
+    handoutDialog?.showModal();
+    queueMicrotask(() => handoutDialog?.querySelector<HTMLElement>('#handout-heading')?.focus());
+  }
+
+  function handleHandoutClosed(): void {
+    handoutError = '';
+    handoutLauncher?.focus();
+    handoutLauncher = null;
+  }
+
+  function handleHandoutBackdrop(event: MouseEvent): void {
+    if (event.target === handoutDialog) handoutDialog?.close();
+  }
+
+  function handoutSelection(): { notes: boolean; resources: boolean; script: boolean } {
+    return { notes: handoutNotes, resources: handoutResources, script: handoutScript };
+  }
+
+  function reportHandoutError(error: unknown, message: string): void {
+    console.error(message, error);
+    handoutError = message;
+  }
+
+  function openHandoutPreview(): void {
+    if (handoutBusy) return;
+    handoutError = '';
+    const preview = window.open('', '_blank');
+    if (!preview) {
+      handoutError = 'The handout preview window was blocked. Allow pop-ups for this page and try again.';
+      return;
+    }
+    handoutBusy = true;
+    preview.document.title = 'Preparing handout…';
+    preview.document.body.textContent = 'Preparing handout…';
+    void (async () => {
+      try {
+        const { buildHandoutDocument } = await import('$lib/export-handout');
+        const html = await buildHandoutDocument(get(markdown), handoutSelection());
+        preview.document.open();
+        preview.document.write(html);
+        preview.document.close();
+        try { preview.opener = null; } catch { /* The new document has its own window. */ }
+      } catch (error) {
+        try { preview.close(); } catch { /* Nothing else to close. */ }
+        reportHandoutError(error, 'The handout preview could not be created. Check the deck preview, then try again.');
+      } finally {
+        handoutBusy = false;
+      }
+    })();
+  }
+
+  async function downloadHandoutHTML(): Promise<void> {
+    if (handoutBusy) return;
+    handoutBusy = true;
+    handoutError = '';
+    try {
+      const { buildHandoutDocument } = await import('$lib/export-handout');
+      const html = await buildHandoutDocument(get(markdown), handoutSelection());
+      downloadText(html, exportFileName(deckTitle, deck?.metadata.date ?? '', 'html', 'handout'), 'text/html;charset=utf-8');
+    } catch (error) {
+      reportHandoutError(error, 'The handout could not be saved. Check the deck preview, then try again.');
+    } finally {
+      handoutBusy = false;
+    }
+  }
+
+  async function downloadSpeakerNotes(): Promise<void> {
+    if (handoutBusy) return;
+    handoutBusy = true;
+    handoutError = '';
+    try {
+      const { buildSpeakerNotesDocument } = await import('$lib/export-handout');
+      const text = await buildSpeakerNotesDocument(get(markdown), handoutSelection());
+      downloadText(text, exportFileName(deckTitle, deck?.metadata.date ?? '', 'md', 'speaker-notes'), 'text/markdown;charset=utf-8');
+    } catch (error) {
+      reportHandoutError(error, 'The speaker notes could not be exported. Check the deck preview, then try again.');
+    } finally {
+      handoutBusy = false;
+    }
+  }
+
   function downloadText(content: string, filename: string, type: string): void {
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
@@ -1879,6 +1976,7 @@ Replace this starter text with your first slide.
           <button type="button" class="menu-item" onclick={downloadHTML} disabled={isExporting || !draftReady}>
             {isExporting ? 'Exporting audience HTML…' : 'Export audience HTML (.html)'}
           </button>
+          <button type="button" class="menu-item" onclick={openHandoutDialog} disabled={!draftReady}>Handout and notes…</button>
         </div>
       </details>
 
@@ -2747,6 +2845,59 @@ Replace this starter text with your first slide.
               {legacyBusy ? 'Applying…' : 'Apply converted deck'}
             </button>
           {/if}
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog
+    bind:this={handoutDialog}
+    class="help-dialog settings-dialog handout-dialog"
+    aria-labelledby="handout-heading"
+    aria-describedby="handout-description"
+    onclose={handleHandoutClosed}
+    onclick={handleHandoutBackdrop}
+  >
+    <div class="help-form">
+      <header class="help-header">
+        <h2 id="handout-heading" tabindex="-1">Handout and speaker notes</h2>
+        <button type="button" class="button" onclick={() => handoutDialog?.close()}>Close</button>
+      </header>
+      <!-- A scrollable dialog body is a keyboard-reachable scroll region. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="handout-description">
+          Build a text-oriented handout from the current snapshot. Slide content is always included.
+          Nothing from the speaker material is included unless you select it below.
+        </p>
+        <fieldset class="settings-group">
+          <legend>Optional speaker material</legend>
+          <div class="settings-checkbox">
+            <input id="handout-notes" type="checkbox" bind:checked={handoutNotes} />
+            <label for="handout-notes">Include speaker notes</label>
+          </div>
+          <div class="settings-checkbox">
+            <input id="handout-resources" type="checkbox" bind:checked={handoutResources} />
+            <label for="handout-resources">Include references and resources</label>
+          </div>
+          <div class="settings-checkbox">
+            <input id="handout-script" type="checkbox" bind:checked={handoutScript} />
+            <label for="handout-script">Include presentation script</label>
+          </div>
+        </fieldset>
+        <p class="settings-hint">
+          The handout preview has a Print or save as PDF button. The text handout is not a collection
+          of slide screenshots; check complex diagrams and external links in the printed context.
+        </p>
+        {#if handoutError}
+          <p class="global-error" role="alert">{handoutError}</p>
+        {/if}
+        <div class="confirm-actions">
+          <button type="button" class="button button--primary" onclick={openHandoutPreview} disabled={handoutBusy}>
+            {handoutBusy ? 'Working…' : 'Open handout preview'}
+          </button>
+          <button type="button" class="button" onclick={() => void downloadHandoutHTML()} disabled={handoutBusy}>Save handout HTML</button>
+          <button type="button" class="button" onclick={() => void downloadSpeakerNotes()} disabled={handoutBusy}>Export speaker notes (.md)</button>
         </div>
       </div>
     </div>
