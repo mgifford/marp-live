@@ -5,6 +5,9 @@ export interface DeckToken {
   tag?: string;
   map?: [number, number] | null;
   content?: string;
+  attrs?: [string, string][] | null;
+  markup?: string;
+  info?: string;
   children?: DeckToken[];
 }
 

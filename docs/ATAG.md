@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29), updated for the Phase 3.1 presentation-appearance, Phase 3.2 theme/template and Phase 3.3 readability/examples slices on this branch.
+**Evaluation snapshot:** 28 December 2026, merged main `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after PR #29), updated for the Phase 3.1 presentation-appearance, Phase 3.2 theme/template, Phase 3.3 readability/examples and Phase 3.4 deterministic review slices on this branch.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
@@ -19,11 +19,12 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **PRESENT** — `tests/browser/presentation-appearance.spec.ts`: runtime appearance control, keyboard/source/lifecycle, palette contrast, gradient and media preservation, standalone output.
 - **DESIGN** — `tests/browser/design-system.spec.ts`: Deck design dialog theme/size/pagination options, changed-lines preview, axe, Cancel/Apply/undo, malformed YAML, unknown theme retention, template menu insertion.
 - **LAYOUT** — `tests/browser/layout-check.spec.ts` and `src/lib/__tests__/layout-check.test.ts`: rendered geometry overflow/near-edge warnings, dialog axe/focus/navigation, no source changes; `docs/readability-and-examples.md` records the limits and example evidence.
+- **REVIEW** — `tests/browser/review-panel.spec.ts`, `src/lib/__tests__/review-rules.test.ts` and `review.test.ts`: Marp-token-derived language/metadata/heading/image/link findings, counts/basis labels, source navigation, local ignore/restore, clean/malformed and compact states; `docs/review.md` records limits.
 - **DRAFT** — `tests/browser/draft.spec.ts` and `tests/browser/draft-reliability.spec.ts`: save/recovery/undo, imports, conflict, storage failures and multi-tab behaviour.
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **77 unit tests and 68 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1, 3.2 and 3.3 slices. Automated results are indicators, not conformance.
+- At this snapshot: **88 unit tests and 73 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.4 slices. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 
@@ -65,7 +66,7 @@ ATAG Part A success criteria. Levels come from ATAG 2.0; an asterisk means the c
 
 ## Part B — support for producing accessible content
 
-ATAG Part B success criteria. Part B is incremental with issues #11 and #24; absence of a checker is recorded rather than implied to be implemented.
+ATAG Part B success criteria. Part B is incremental with issues #11 and #24; the current checker is partial and its limits are recorded rather than implied to be complete.
 
 | Criterion | Level | Applicability and status | Evidence, rationale and next verification |
 | --- | --- | --- | --- |
@@ -87,13 +88,13 @@ ATAG Part B success criteria. Part B is incremental with issues #11 and #24; abs
 | [B.2.4.4 Accessible Template Options (Enhanced)](https://www.w3.org/TR/ATAG20/#sc_b244) | AAA | not evaluated — AAA; all templates have not been audited to WCAG AA. | No AAA claim; M-TOOLS-01. |
 | [B.2.5.1 Accessible Pre-Authored Content Options](https://www.w3.org/TR/ATAG20/#sc_b251) | AA | not evaluated — Starter/pre-authored content has not been audited as a set of accessible options. | Future review of starter deck; Manual M-AT-01. |
 | [B.2.5.2 Identify Pre-Authored Content Accessibility](https://www.w3.org/TR/ATAG20/#sc_b252) | AA | not applicable — There is no pre-authored content selection mechanism. | No procedure. |
-| [B.3.1.1 Checking Assistance (WCAG)](https://www.w3.org/TR/ATAG20/#sc_b311) | A–AAA* | not met — No accessibility checker or source-linked diagnostics is implemented. Planned in #11 and #24 Part B. | Future acceptance; no current procedure. |
-| [B.3.1.2 Help Authors Decide](https://www.w3.org/TR/ATAG20/#sc_b312) | A | not applicable — Conditional on providing accessibility checking, which is not implemented (#11). | No current procedure. |
-| [B.3.1.3 Help Authors Locate](https://www.w3.org/TR/ATAG20/#sc_b313) | A | not applicable — Conditional on providing accessibility checking, which is not implemented (#11). | No current procedure. |
-| [B.3.1.4 Status Report](https://www.w3.org/TR/ATAG20/#sc_b314) | AA | not applicable — Conditional on providing accessibility checking, which is not implemented (#11). | No current procedure. |
-| [B.3.1.5 Programmatic Association of Results](https://www.w3.org/TR/ATAG20/#sc_b315) | AA | not applicable — Conditional on providing accessibility checking, which is not implemented (#11). | No current procedure. |
-| [B.3.2.1 Repair Assistance (WCAG)](https://www.w3.org/TR/ATAG20/#sc_b321) | A–AAA* | not applicable — Conditional on checking being able to detect a failure; checking is not implemented (#11). | No current procedure. |
-| [B.4.1.1 Features Active by Default](https://www.w3.org/TR/ATAG20/#sc_b411) | A | partial — Plain-text source, alt helper, language setting and keyboard supports are available without activation; there is no checker feature set to enable. | TOOLS/ACC; Manual M-TOOLS-01. |
+| [B.3.1.1 Checking Assistance (WCAG)](https://www.w3.org/TR/ATAG20/#sc_b311) | A–AAA* | partial — Deterministic review checks document language, malformed metadata, heading jumps, empty image alt and link text from Marp tokens; it does not cover all WCAG criteria and is not a conformance result. | REVIEW browser/unit tests; `docs/review.md`; Manual M-REVIEW-01 (not executed). |
+| [B.3.1.2 Help Authors Decide](https://www.w3.org/TR/ATAG20/#sc_b312) | A | partial — Findings distinguish detected patterns from heuristics and include plain why/suggestion text; they do not decide every accessibility question and some checks are deferred. | REVIEW browser tests; `docs/review.md`; Manual M-REVIEW-01. |
+| [B.3.1.3 Help Authors Locate](https://www.w3.org/TR/ATAG20/#sc_b313) | A | partial — Each finding names its slide/source line and has Go to source, which moves focus/caret to that line; deck-wide findings point at the front matter. Not every criterion or content type has a check yet. | REVIEW browser tests (including compact tabs); Manual M-REVIEW-01. |
+| [B.3.1.4 Status Report](https://www.w3.org/TR/ATAG20/#sc_b314) | AA | partial — The review panel reports active totals, per-slide counts, errors/warnings/heuristics and local ignored items. It is not a complete criterion-level conformance report. | REVIEW browser tests; `docs/review.md`; Manual M-REVIEW-01. |
+| [B.3.1.5 Programmatic Association of Results](https://www.w3.org/TR/ATAG20/#sc_b315) | AA | partial — Findings are grouped under their slide/source line in semantic lists with textual title/why/suggestion and keyboard navigation; no formal AT validation of all associations yet. | REVIEW browser/axe tests; Manual M-REVIEW-01. |
+| [B.3.2.1 Repair Assistance (WCAG)](https://www.w3.org/TR/ATAG20/#sc_b321) | A–AAA* | partial — Findings include corrective text suggestions, but changing source and preview→accept/cancel repairs are deferred to 3.5; nothing is auto-applied. | REVIEW browser tests; `docs/review.md`; Manual M-REVIEW-01. |
+| [B.4.1.1 Features Active by Default](https://www.w3.org/TR/ATAG20/#sc_b411) | A | partial — Plain-text source, alt helper, language setting, keyboard supports and the deterministic review panel are available without activation; the review only covers its documented subset. | TOOLS/ACC/REVIEW; Manual M-TOOLS-01 and M-REVIEW-01. |
 | [B.4.1.2 Option to Reactivate Features](https://www.w3.org/TR/ATAG20/#sc_b412) | A | partial — The built-in spellcheck toggle can be re-enabled; a complete accessibility-support feature inventory is not complete. | TOOLS spellcheck test; Manual M-TOOLS-01. |
 | [B.4.1.3 Feature Deactivation Warning](https://www.w3.org/TR/ATAG20/#sc_b413) | AA | not evaluated — No warning is associated with the spellcheck preference; its status as an accessibility-support deactivation has not been adjudicated. | Future review. |
 | [B.4.1.4 Feature Prominence](https://www.w3.org/TR/ATAG20/#sc_b414) | AA | not evaluated — Prominence of accessible-content support against spelling/grammar features has not been formally reviewed. | Future review. |
@@ -102,11 +103,11 @@ ATAG Part B success criteria. Part B is incremental with issues #11 and #24; abs
 | [B.4.2.3 Tutorial](https://www.w3.org/TR/ATAG20/#sc_b423) | AAA | not met — No guided accessible-authoring tutorial. | Future docs work. |
 | [B.4.2.4 Instruction Index](https://www.w3.org/TR/ATAG20/#sc_b424) | A | not met — No instruction index for accessible-content support features. | Future docs work. |
 
-**Part B gaps for the Phase 3 roadmap:** accessibility checking and source-linked diagnostics (#11, #24); accessible-template identification (#10/#24); no automatic repair; no tutorial/index. Part B implementation is incremental and is not a prerequisite for starting Phase 3 work, as #24 states.
+**Part B gaps for the Phase 3 roadmap:** the deterministic review checker covers only its documented subset; contrast/spelling/reading-order diagnostics (#11/#24), accessible-template identification (#10/#24), automatic repair preview/apply and a tutorial/index remain. Part B implementation is incremental and is not a prerequisite for starting Phase 3 work, as #24 states.
 
 ### ATAG status tally
 
-**met (scoped)**: 20, **not applicable**: 13, **not evaluated**: 10, **not met**: 5, **partial**: 15.
+**met (scoped)**: 20, **not applicable**: 8, **not evaluated**: 10, **not met**: 4, **partial**: 21.
 
 ## WCAG 2.2 AA overlay for A.1.1.1
 
@@ -204,13 +205,17 @@ The renderer-backed theme/size catalog, Deck design dialog and expanded template
 
 The rendered-geometry slide layout check, print-control fix, example decks and screenshots are documented in [readability and examples](readability-and-examples.md). It is a heuristic from rendered boxes, not a correctness or conformance result and never edits/shrinks source. Manual review is tracked as `M-LAYOUT-01` (not executed).
 
+## Phase 3.4 update — deterministic review (#11)
+
+The support pane now includes the Marp-token-derived review findings documented in [review](review.md). It distinguishes detected patterns from heuristics, links to source lines without edits, and persists local ignore/restore. Manual review remains outstanding (`M-REVIEW-01`). Broader contrast/spelling/repair work and `ACCESSIBILITY.md` stay in 3.5; no conformance claim.
+
 ## What is still not established
 
 - No live NVDA + Firefox/Chrome, VoiceOver + Safari, keyboard-only human session, actual browser 200%/400% zoom, physical touch, real Windows high-contrast or speech-input session has been recorded for this revision. The [manual test plan](accessibility-manual-tests.md) gives exact scripts and a blank execution record.
 - No formal ATAG conformance claim. ATAG 2.0 Level AA would require the applicable Part A and Part B criteria; many Part B capabilities are intentionally future work.
 - Automated axe checks cannot establish authored-slide accessibility, text-alternative quality, reading order meaningfulness, contrast of author-provided colours, or screen-reader announcements.
 - The MathJax text alternative is derived from the TeX source (`aria-label`). It removes the unnamed-image barrier but is not a curated spoken-math description; manual math review remains, and complex notation may need author-provided explanation.
-- No accessibility checker/editorial diagnostics (#11), accessible template identification, automatic repair or tutorial (#24 Part B) yet.
+- No complete accessibility checker or editorial diagnostics, accessible template identification, automatic repair or tutorial (#24 Part B) yet; 3.4 covers only the deterministic checks in [review](review.md).
 
 ## Reproduce the automated evidence
 

@@ -211,7 +211,8 @@ runtime appearance slice, and
 [design system](docs/design-system.md) for the theme chooser, template
 registry and custom-CSS boundaries,
 [readability and examples](docs/readability-and-examples.md) for the rendered
-geometry heuristic, example decks and screenshots, and
+ geometry heuristic, example decks and screenshots,
+[review](docs/review.md) for deterministic hints, source links and ignore/restore, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after

@@ -7,6 +7,7 @@
   import type { PresentationAppearance } from '$lib/presentation-appearance';
   import { isSlideLayoutMeasurement } from '$lib/layout-check';
   import type { SlideLayoutMeasurement } from '$lib/layout-check';
+  import type { ReviewReport } from '$lib/review';
 
   let {
     markdown,
@@ -28,7 +29,7 @@
     presentRequest: number;
     supportOpen: boolean;
     onSlideChange: (index: number) => void;
-    onDeckChange: (deck: DeckOutline) => void;
+    onDeckChange: (deck: DeckOutline, review: ReviewReport | null, reviewError: string) => void;
     onToggleSupport: () => void;
     canPresent?: boolean;
     presentationAppearance?: PresentationAppearance;
@@ -59,12 +60,12 @@
     version: number,
   ): Promise<void> {
     try {
-      const { html, deck } = await renderDeck(content, renderTheme, presentationAppearance);
+      const { html, deck, review, reviewError } = await renderDeck(content, renderTheme, presentationAppearance);
       if (version !== renderVersion) return;
       isFrameReady = false;
       slideCount = deck.slides.length;
       iframeContent = html;
-      onDeckChange(deck);
+      onDeckChange(deck, review, reviewError);
     } catch (error) {
       if (version !== renderVersion) return;
       console.error('Error rendering slides:', error);

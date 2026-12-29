@@ -57,7 +57,7 @@ The new screenshot script is `scripts/capture-layout-examples.mjs` (run after `p
 
 ## Evidence summary
 
-- Classic unit/browser totals on this branch: **77 unit / 68 browser tests** (the 4 new `layout-check.test.ts` cases and 2 browser dialog cases are included; the print assertion extends an existing browser test).
+- Classic unit/browser totals on this branch: **88 unit / 73 browser tests** (the 4 new `layout-check.test.ts` cases and 2 browser dialog cases are included; the print assertion extends an existing browser test).
 - `tests/browser/layout-check.spec.ts`: clean deck → no warnings, overflow deck → measured warning, `Show slide 1` focus/caret, dialog axe scan, no source edits, Escape/focus restoration.
 - `src/lib/__tests__/layout-check.test.ts`: no warning for normal metrics, height/width overflow, explicitly heuristic near-edge/dense labels, malformed message validation.
 - The current `docs/design-system.md` and [ATAG baseline](ATAG.md) link here for the remaining #10 readability/example work.

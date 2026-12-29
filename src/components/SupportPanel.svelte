@@ -1,16 +1,30 @@
 <script lang="ts">
   import type { DeckOutline } from '$lib/deck';
+  import type { ReviewFinding, ReviewReport } from '$lib/review';
+  import ReviewPanel from './ReviewPanel.svelte';
 
   let {
     deck,
     activeSlideIndex,
     onSelectSlide,
     onSelectHeading,
+    reviewReport,
+    reviewError,
+    ignoredReviewIds,
+    onSelectReviewFinding,
+    onIgnoreReviewFinding,
+    onRestoreReviewFinding,
   }: {
     deck: DeckOutline | null;
     activeSlideIndex: number;
     onSelectSlide: (slideIndex: number) => void;
     onSelectHeading: (slideIndex: number, line: number) => void;
+    reviewReport: ReviewReport | null;
+    reviewError: string;
+    ignoredReviewIds: string[];
+    onSelectReviewFinding: (finding: ReviewFinding) => void;
+    onIgnoreReviewFinding: (id: string) => void;
+    onRestoreReviewFinding: (id: string) => void;
   } = $props();
 
   const slides = $derived(deck?.slides ?? []);
@@ -25,9 +39,19 @@
 
 <div class="support-panel">
   <header class="support-header">
-    <h2 id="support-heading">Outline and presenter support</h2>
+    <h2 id="support-heading">Outline, review and presenter support</h2>
     <p>Generated from the slide structure Marp renders.</p>
   </header>
+
+  <ReviewPanel
+    {deck}
+    report={reviewReport}
+    error={reviewError}
+    ignoredIds={ignoredReviewIds}
+    onSelect={onSelectReviewFinding}
+    onIgnore={onIgnoreReviewFinding}
+    onRestore={onRestoreReviewFinding}
+  />
 
   <section class="support-section" aria-labelledby="outline-heading">
     <div class="section-heading">

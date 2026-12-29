@@ -129,7 +129,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 77 unit tests and 68
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 88 unit tests and 73
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,
@@ -164,6 +164,8 @@ Workspace browser coverage includes:
   render-error recovery, prefers-contrast/reduced-motion tokens, document
   language, exported template axe scans in normal/presentation modes, and a
   dark-theme axe scan; and
+- Phase 3.4 review: token-derived findings with severity/basis labels, per-slide
+  counts, source-linked navigation and locally persisted ignore/restore;
 - Phase 3.3 readability: rendered-geometry overflow/near-edge check (heuristic),
   print controls hidden, example decks and theme/print screenshots;
 - Phase 3.2 design foundation: Deck design dialog (renderer-listed themes/sizes,
