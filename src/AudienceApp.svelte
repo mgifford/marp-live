@@ -110,7 +110,7 @@
   }
 
   function handleFrameMessage(event: MessageEvent): void {
-    if (event.source !== iframeElement?.contentWindow || event.origin !== 'null') return;
+    if (!frameReady || event.source !== iframeElement?.contentWindow || event.origin !== 'null') return;
     if (event.data?.type === 'audience-slide' && Number.isInteger(event.data.index)) {
       const next = Number(event.data.index);
       if (next >= 0 && next < slideCount && next !== currentSlide) {
