@@ -298,3 +298,56 @@ test('standalone exported HTML starts Original and offers the appearance control
   await expect(page.getByRole('status')).toHaveText('Slide 2 of 2');
   await expect(appearance).toHaveValue('enhanced');
 });
+
+test('the slide letterbox follows Light, Dark and Enhanced without changing 16:9 or 4:3 content', async ({ page }) => {
+  const expected: Record<string, string> = {
+    light: 'rgb(255, 255, 255)', dark: 'rgb(11, 18, 32)', enhanced: 'rgb(0, 0, 0)',
+  };
+  for (const [size, viewBox] of [['16:9', '0 0 1280 720'], ['4:3', '0 0 960 720']] as const) {
+    const source = `---
+marp: true
+lang: en
+size: ${size}
+---
+# Canvas ${size}
+
+Body text for the ${size} canvas.`;
+    await fillMarkdown(page, source);
+    await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 1', { timeout: 20000 });
+    await expect(page.frameLocator('iframe[title="Slide preview"]').locator('.marpit > svg.active h1')).toHaveText(`Canvas ${size}`, { timeout: 20000 });
+    await page.getByRole('button', { name: 'Present fullscreen', exact: true }).click();
+    const frame = page.frameLocator('iframe[title="Slide preview"]');
+    await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
+    const svg = frame.locator('.marpit > svg.active');
+    await expect(svg).toHaveAttribute('viewBox', viewBox);
+    const appearance = frame.getByLabel('Presentation appearance');
+    for (const mode of ['light', 'dark', 'enhanced']) {
+      await appearance.selectOption(mode);
+      await expect(svg).toHaveCSS('background-color', expected[mode]);
+      await expect(frame.locator('body')).toHaveCSS('background-color', expected[mode]);
+      await expect(frame.locator('section').first()).toHaveCSS('background-color', expected[mode]);
+    }
+    await appearance.selectOption('original');
+    await expect(svg).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(await editor(page)).toHaveValue(source);
+    await page.keyboard.press('Escape');
+    await expect(frame.locator('body')).not.toHaveClass(/presentation-mode/);
+  }
+});
+
+test('forced colors retains presentation controls and content while enhanced is selected', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await fillMarkdown(page, '# Forced colors\n\nBody text with a [link](https://example.com/guide).');
+  await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 1', { timeout: 20000 });
+  await page.getByRole('button', { name: 'Present fullscreen', exact: true }).click();
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
+  expect(await frame.locator('body').evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  await frame.getByLabel('Presentation appearance').selectOption('enhanced');
+  await expect(frame.locator('body')).toHaveAttribute('data-presentation-appearance', 'enhanced');
+  await expect(frame.getByRole('button', { name: 'Exit presentation' })).toBeVisible();
+  await expect(frame.locator('section').first()).toContainText('Forced colors');
+  await expect(frame.locator('section').first()).toContainText('Body text');
+  await page.keyboard.press('Escape');
+});

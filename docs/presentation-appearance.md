@@ -1,6 +1,6 @@
 # Presentation appearance (#23)
 
-This page records the first Phase 3 slice: a temporary presentation-time appearance override. It is implemented in the existing in-page presentation and in the standalone HTML presentation, before any separate audience window exists. The design and sequence are in the [Phase 3 readiness plan](phase-3-readiness.md); the accessibility baseline is [ATAG and WCAG](ATAG.md).
+This page records the temporary presentation-time appearance override from Phase 3.1, now also used by the synchronized audience and presenter windows from #12/#9 and the standalone HTML presentation. The design and sequence are in the [Phase 3 readiness plan](phase-3-readiness.md); the accessibility baseline is [ATAG and WCAG](ATAG.md).
 
 The feature is intentionally a **runtime** choice. It does not change Markdown, authored Marp theme/directives, the HTML export default, the editor theme preference, layout preferences or undo history.
 
@@ -12,13 +12,13 @@ The feature is intentionally a **runtime** choice. It does not change Markdown, 
 | Authored presentation design | Markdown front matter and `style` CSS (`theme`, `class`, `backgroundColor`, custom CSS, etc.) | Source editing, Deck settings, templates and undo | Canonical source; exports use it. |
 | Presentation appearance | In-memory state for this page; `data-presentation-appearance` on the presentation iframe body | **Presentation appearance** selector in the presentation controls | Default **Original**. Tab-session only: retained while moving between slides and across exit/re-entry or iframe re-render; a full page reload resets to Original. Not saved to layout or Markdown. |
 
-`Original` is always the default. No system-preference auto-switch is made: the presenter must explicitly choose Light, Dark or Enhanced contrast. The standalone exported HTML starts Original and has its own independent selector when it is opened; a selection there does not alter the export file. The permanent audience window and cross-window presenter/audience sync are #12/#9 work and are not implemented in this slice.
+`Original` is always the default. No system-preference auto-switch is made: the presenter must explicitly choose Light, Dark or Enhanced contrast. The standalone exported HTML starts Original and has its own independent selector when it is opened; a selection there does not alter the export file. Since #12/#9, the permanent audience window and cross-window presenter/audience sync share this runtime appearance state per session; navigate and change appearance from either window and verify focus, fullscreen and reconnect behavior.
 
 ## Using it
 
 1. Choose **Present fullscreen**. The presentation controls are outside the fixed-aspect slide canvas.
 2. Tab or tap to the labelled **Presentation appearance** native select near Previous/Next/Exit. It provides **Original**, **Light**, **Dark** and **Enhanced contrast**.
-3. Changing the value applies immediately and leaves the current slide position and focus intact. Choose Original again to restore the authored design.
+3. Changing the value applies immediately and leaves the current slide position and focus intact. Choose Original again to restore the authored design. In Light/Dark/Enhanced the surrounding letterbox canvas follows the mode colour, including 4:3 slides; authored content and geometry are not changed. The mode is shared across synchronized presenter/audience windows.
 4. Leaving presentation does not erase the explicit tab-session choice; re-entering uses it. Reloading the page returns to Original. An editor theme change does not alter it. Source edits that re-render the preview also keep it in this tab.
 5. Export HTML remains authored/Original by default even if the current tab has another runtime appearance selected. See `presentation-appearance.spec.ts` for the source-byte, layout-storage, export and lifecycle assertions.
 
@@ -47,6 +47,12 @@ The automated palette test measures computed foreground/background contrast for 
 
 These are measured samples of authoring-chrome presentation content, not a claim about every slide or author-provided colour. The enhanced-contrast target (at least 7:1 for these samples where practical) goes beyond the AA 4.5:1 requirement; it is not a blanket WCAG AAA guarantee for a whole deck.
 
+### Canvas and browser title behaviour
+
+Non-Original presentation modes now paint the surrounding letterbox area (for example beside a 4:3 slide in a 16:9 presentation surface) with the same palette background as the slide. This only changes the canvas outside authored slide geometry; Original keeps the original white slide canvas. Browser tests cover both 16:9 and 4:3 viewBoxes, all four modes, selected sampled text contrast and forced-colors presentation content.
+
+Audience and presenter browser titles use `role — deck — slide`, omitting the slide token when it equals the deck title. The route HTML titles are `Audience — Marp Live` and `Presenter — Marp Live`; a matching first-slide title is not duplicated.
+
 ### What is deliberately preserved or overridden
 
 - In Light/Dark/Enhanced, ordinary slide sections get a flat background palette, text/heading/link colours, table/code/quote backgrounds and explicit focus-friendly link styling. The existing layout, text content, images and Marp geometry are not changed.
@@ -70,7 +76,8 @@ Check at least one heading/body/link/table/code slide, an image-rich slide and a
 
 ## Evidence and reproduction
 
-- `tests/browser/presentation-appearance.spec.ts`: five browser tests — keyboard/reversibility/source/export/lifecycle, calibrated contrast across three themes and the gradient example, gradient-only override, preservation of advanced background images, standalone HTML control.
+- `tests/browser/presentation-appearance.spec.ts`: seven browser tests — keyboard/reversibility/source/export/lifecycle, calibrated contrast across three themes and the gradient example, gradient-only override, preservation of advanced background images, standalone HTML control, 16:9/4:3 canvas letterbox with Original restore, and forced-colors presentation content. Audience/presenter synchronization and forced-colors workspace coverage live in their own browser specs.
+- `src/lib/__tests__/presentation-title.test.ts`: role–deck–slide title composition omits a duplicate slide/deck name and falls back safely.
 - `src/lib/__tests__/marp.test.ts`: runtime controls/options/body attribute and MathJax text-alternative checks.
 - `src/lib/__tests__/presentation-appearance.test.ts`: runtime value validation/default.
 - `docs/screenshots/presentation-appearance-{original,light,dark,enhanced}.png`: current captures, reproducible with:
@@ -88,8 +95,8 @@ node scripts/capture-presentation-appearance.mjs
 
 ## Known limitations / follow-ups
 
-- No auto-selection from system preference; explicit selection is required. No per-slide, per-session storage or remembered preference across reloads yet. That keeps the default predictable and avoids surprise source changes.
-- Separate audience/presenter windows and synchronized appearance state are follow-ups #12/#9. Reuse this state and test sync when those exist.
+- No auto-selection from system preference; explicit selection is required. Runtime appearance persists across slides and synchronization, not across reload (the default is Original).
+- Since #12/#9, separate audience/presenter windows share slide and runtime appearance state. The temporary override never changes author source, export output or editor theme.
 - No slide-reveal state is implemented yet (#12), so only slide position can be preserved here. When reveal steps exist, the appearance switch must preserve them too.
 - `![bg]` advanced-background slides and arbitrary custom CSS remain authored and need manual review; gradient backgrounds in ordinary sections are intentionally replaced. See the notes above.
 - The enhanced mode is tested only on sampled elements. Print/PDF, handouts and future custom templates are separate evaluation work (#14/#10).

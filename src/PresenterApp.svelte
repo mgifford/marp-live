@@ -8,6 +8,7 @@
   import type { AudienceSession } from '$lib/audience';
   import { createPresentationSync, readPresentationState } from '$lib/presentation-sync';
   import type { PresentationState, PresentationSync } from '$lib/presentation-sync';
+  import { presentationDocumentTitle } from '$lib/presentation-title';
   import {
     adjustPresenterTimer,
     autoStartAfterSlideChange,
@@ -84,7 +85,7 @@
   });
 
   $effect(() => {
-    if (phase === 'ready' && session) document.title = `${currentTitle} — Presenter — ${session.title}`;
+    if (phase === 'ready' && session) document.title = presentationDocumentTitle('Presenter', session.title, currentTitle);
   });
 
   $effect(() => {

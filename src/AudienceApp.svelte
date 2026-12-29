@@ -7,6 +7,7 @@
   import { loadAudienceSession, parseAudienceLocation, updateAudienceUrl } from '$lib/audience';
   import { createPresentationSync, readPresentationState } from '$lib/presentation-sync';
   import type { PresentationState, PresentationSync } from '$lib/presentation-sync';
+  import { presentationDocumentTitle } from '$lib/presentation-title';
   import type { AudienceSession } from '$lib/audience';
   import './styles.css';
 
@@ -50,7 +51,7 @@
   const statusText = $derived(slideCount > 0 ? `Slide ${currentSlide + 1} of ${slideCount} — ${slideTitle}` : 'Preparing audience view…');
 
   $effect(() => {
-    if (phase === 'ready' && session) document.title = `${slideTitle} — ${session.title} — Audience`;
+    if (phase === 'ready' && session) document.title = presentationDocumentTitle('Audience', session.title, slideTitle);
   });
 
   function postSlide(): void {

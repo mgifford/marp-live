@@ -50,7 +50,7 @@ The new sampling surfaced a real starter-deck issue: the `_class: invert` slide 
 - `src/lib/__tests__/contrast.test.ts`: ratio formula values, low-contrast finding text/line/threshold, gradient uncertainty and payload validation.
 - `src/lib/__tests__/review-rules.test.ts`: extra heuristics, source repair ranges for heading/link/image/plain-language, bracket escaping and invalid-target guards.
 - `tests/browser/review-panel.spec.ts`: heading preview/cancel/apply/undo/redo + autosave/reload, editable link-text validation and apply, editable alt input, rendered low-contrast + heading source line, gradient uncertainty, native-starter clean-review regression.
-- At the 3.5 snapshot: **98 unit / 79 browser tests**; after the 4A audience slice: **104 / 84**. Current totals after the Phase 4B and heading-order follow-up are **123 / 94**. Lint/type, base-path build, audit and the unchanged 1.30 MB budget pass.
+- At the 3.5 snapshot: **98 unit / 79 browser tests**; after the 4A audience slice: **104 / 84**. Current totals after the Phase 4B and heading-order follow-up are **125 / 96**. Lint/type, base-path build, audit and the unchanged 1.30 MB budget pass.
 - Manual ledger: **M-REPAIR-01** and **M-HEUR-01 — Not executed**. Actual screen-reader/zoom/forced-colors/print review remains outstanding. The review is not an accessibility guarantee.
 
 ## Still manual / deferred

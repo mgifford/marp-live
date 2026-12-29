@@ -133,7 +133,8 @@ function documentLanguage(lang: string | undefined): string {
   }
 }
 
-const PRESENTATION_APPEARANCE_SELECTOR = 'body.presentation-mode:is([data-presentation-appearance="light"], [data-presentation-appearance="dark"], [data-presentation-appearance="enhanced"]) .marpit > svg > foreignObject > section:not([data-marpit-advanced-background])';
+const PRESENTATION_APPEARANCE_CANVAS_SELECTOR = 'body.presentation-mode:is([data-presentation-appearance="light"], [data-presentation-appearance="dark"], [data-presentation-appearance="enhanced"])';
+const PRESENTATION_APPEARANCE_SELECTOR = `${PRESENTATION_APPEARANCE_CANVAS_SELECTOR} .marpit > svg > foreignObject > section:not([data-marpit-advanced-background])`;
 
 function presentationAppearanceStyles(): string {
   return `
@@ -155,6 +156,13 @@ function presentationAppearanceStyles(): string {
       --ml-pa-muted: #f2f2f2; --ml-pa-heading: #ffffff; --ml-pa-link: #ffff00;
       --ml-pa-code: #111111; --ml-pa-cell: #111111; --ml-pa-border: #ffffff;
       --ml-pa-focus: #00ffff;
+    }
+    /* The surrounding letterbox canvas follows the chosen palette; authored slide geometry/content is untouched. */
+    ${PRESENTATION_APPEARANCE_CANVAS_SELECTOR} {
+      background-color: var(--ml-pa-bg) !important;
+    }
+    ${PRESENTATION_APPEARANCE_CANVAS_SELECTOR} .marpit > svg {
+      background-color: var(--ml-pa-bg) !important;
     }
     ${PRESENTATION_APPEARANCE_SELECTOR} {
       color-scheme: var(--ml-pa-scheme) !important;
