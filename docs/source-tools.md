@@ -116,6 +116,8 @@ and the existing history limit are unchanged.
 
 ## Legacy parity matrix
 
+For Phase 3 feature-parity decisions (presentation appearance, theme/template/review/repair additions and intentional omissions), see [the Phase 3 handoff](phase-3-handoff.md#parity-decisions-16). This section remains the detailed legacy conversion mapping.
+
 Classifications: **Native** = already valid Marp/Markdown; **Converted** = a
 content-preserving rewrite; **Lossy** = content is kept but its old styling or
 behaviour is not; **Unsupported** = removed and called out (with a fallback
