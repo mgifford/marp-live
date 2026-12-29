@@ -110,6 +110,8 @@ test('Audience keyboard, deep links, TOC and appearance stay synchronized and re
 
   await popup.getByLabel('Presentation appearance').selectOption('dark');
   await expect(frame.locator('body')).toHaveAttribute('data-presentation-appearance', 'dark');
+  await expect(frame.locator('.marpit > svg.active')).toHaveCSS('background-color', 'rgb(11, 18, 32)');
+  await expect(popup).toHaveTitle('Audience — Audience test — Opening slide');
   expect(new URL(popup.url()).searchParams.get('appearance')).toBe('dark');
   await popup.reload();
   await expect(popup.locator('.audience-status')).toHaveText('Slide 1 of 3 — Opening slide', { timeout: 30000 });

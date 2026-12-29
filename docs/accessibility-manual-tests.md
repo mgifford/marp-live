@@ -27,7 +27,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-AUDIENCE-01 | Audience snapshot window | Chrome + NVDA or Safari + VoiceOver [versions]; optional physical touch | **Not executed** |
 | M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
 
-Automated evidence on this revision: 123 Vitest tests and 94 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 125 Vitest tests and 96 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 

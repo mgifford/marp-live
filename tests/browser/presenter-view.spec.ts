@@ -47,6 +47,7 @@ test('Header Open presenter view exposes native previews, speaker support, outli
   const popup = await openPresenterFromEditor(page);
   const sessionId = new URL(popup.url()).searchParams.get('session');
   expect(new URL(popup.url()).pathname).toMatch(/\/presenter\/$/);
+  await expect(popup).toHaveTitle('Presenter — Presenter test — Opening slide');
   expect(sessionId).toBeTruthy();
   expect(new URL(popup.url()).hash).toBe('#slide=1');
   await expect(popup.getByRole('heading', { level: 1, name: 'Presenter test' })).toBeVisible();
@@ -118,6 +119,9 @@ test('Presenter and audience sync slide/appearance both ways, reconnect, protect
   await expect(presenter.locator('.presenter-toolbar select')).toHaveValue('dark');
   await expect(current.locator('body')).toHaveAttribute('data-presentation-appearance', 'dark');
   await expect(next.locator('body')).toHaveAttribute('data-presentation-appearance', 'dark');
+  await expect(current.locator('.marpit > svg.active')).toHaveCSS('background-color', 'rgb(11, 18, 32)');
+  await expect(next.locator('.marpit > svg.active')).toHaveCSS('background-color', 'rgb(11, 18, 32)');
+  await expect(presenter).toHaveTitle('Presenter — Presenter test — Second slide');
   await expect(page.getByRole('textbox', { name: 'Markdown source' })).toHaveValue(PRESENTER_DECK);
 
   await audience.locator('main.audience-stage').focus();
