@@ -41,6 +41,18 @@ test('default deck makes no third-party network requests', async ({ page, baseUR
   expect(externalRequests).toEqual([]);
 });
 
+
+test('presentation actions are a visible header group, not hidden in File', async ({ page }) => {
+  const group = page.getByRole('group', { name: 'Presentation actions' });
+  await expect(group).toBeVisible();
+  await expect(group.getByRole('button', { name: 'Present fullscreen', exact: true })).toBeEnabled();
+  await expect(group.getByRole('button', { name: 'Open presenter view', exact: true })).toBeEnabled();
+  await expect(group.getByRole('button', { name: 'Open audience view', exact: true })).toBeEnabled();
+  await page.locator('details.file-menu > summary').click();
+  await expect(page.locator('.file-panel').getByRole('button', { name: 'Open presenter view', exact: true })).toHaveCount(0);
+  await expect(page.locator('.file-panel').getByRole('button', { name: 'Open audience view', exact: true })).toHaveCount(0);
+});
+
 test('loads application assets from the configured deployment path', async ({ page, baseURL }) => {
   const expectedPath = new URL('./assets/', baseURL).pathname;
   const scripts = await page.locator('script[type="module"][src]').evaluateAll(elements =>

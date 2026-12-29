@@ -110,14 +110,14 @@
   bind:this={sectionElement}
 >
   <div class="section-heading review-heading-row">
-    <h3 id="review-heading">Review findings</h3>
+    <h3 id="review-heading" tabindex="-1">Review findings</h3>
     {#if report && active.length > 0}
       <span class="section-count">{counts.total} active</span>
     {/if}
   </div>
   <p class="review-intro">
     Patterns from Marp tokens/source maps plus sampled rendered text contrast. Heuristics need human
-    judgment; this is not a conformance result and never edits the source.
+    judgment; this is not a conformance result. Source changes only happen through an accepted Preview fix.
   </p>
 
   {#if error}
@@ -125,7 +125,7 @@
   {:else if report === null}
     <p class="review-empty" role="status">Preparing review findings…</p>
   {:else}
-    <p class="review-summary" role="status">{summary}</p>
+    <p class="review-summary">{summary}</p>
     {#if active.length === 0}
       <p class="review-empty">
         This does not mean the deck is accessible. Check content meaning, contrast, reading

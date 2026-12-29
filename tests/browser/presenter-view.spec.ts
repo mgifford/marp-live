@@ -27,7 +27,6 @@ async function fillSource(page: Page, source: string): Promise<void> {
 }
 
 async function openPresenterFromEditor(page: Page): Promise<Page> {
-  await page.locator('details.file-menu > summary').click();
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('button', { name: 'Open presenter view', exact: true }).click(),
@@ -42,7 +41,7 @@ test.beforeEach(async ({ page }) => {
   await waitForDeck(page);
 });
 
-test('File → Open presenter view exposes native previews, speaker support, outline, progress and timer', async ({ page }) => {
+test('Header Open presenter view exposes native previews, speaker support, outline, progress and timer', async ({ page }) => {
   await fillSource(page, PRESENTER_DECK);
   await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 3', { timeout: 20000 });
   const popup = await openPresenterFromEditor(page);
@@ -144,7 +143,6 @@ test('Presenter and audience sync slide/appearance both ways, reconnect, protect
   await expect(reopened.locator('.audience-status')).toHaveText('Slide 3 of 3 — Third slide');
 
   // A second snapshot/session must stay isolated from the first window pair.
-  await page.locator('details.file-menu > summary').click();
   const [otherPresenter] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('button', { name: 'Open presenter view', exact: true }).click(),

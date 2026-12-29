@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-28, pnpm 10.28.0, Node.js 22.23.5, lockfile on main
 `3bd2bf6c6dbb20289e908cc9199bdeefcb5058b8` (after #29). The acceptance re-run
-(120 unit / 91 browser tests) still reported zero advisories at every severity. Re-run the commands
+(123 unit / 94 browser tests) still reported zero advisories at every severity. Re-run the commands
 below after changing dependencies; this is a point-in-time record, not a claim
 that future advisories do not exist.
 

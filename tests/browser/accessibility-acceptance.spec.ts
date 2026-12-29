@@ -67,6 +67,12 @@ test('keyboard tab order is logical through the header, editor, splitter and pre
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Present fullscreen', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Open presenter view', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Open audience view', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /^Review / })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('details.advanced:not(.file-menu) > summary')).toBeFocused();
@@ -150,7 +156,7 @@ test('a rejected fullscreen request is announced and the presenter can retry suc
 
 test('a preview render error is announced, retains the last slide and recovers on the next edit', async ({ page }) => {
   const frame = page.frameLocator('iframe[title="Slide preview"]');
-  await expect(frame.locator('section h1').first()).toContainText('Marp Live Experience', { timeout: 30000 });
+  await expect(frame.locator('section h1').first()).toContainText('Marp Live', { timeout: 30000 });
   await page.evaluate(() => {
     const original = document.createElement.bind(document);
     (window as unknown as { __originalCreateElement?: typeof document.createElement }).__originalCreateElement = original;
@@ -167,7 +173,7 @@ test('a preview render error is announced, retains the last slide and recovers o
   const error = page.locator('.preview-error');
   await expect(error).toHaveText('Unable to render slides. The last successful preview is retained.');
   await expect(error).toHaveAttribute('role', 'alert');
-  await expect(frame.locator('.marpit > svg.active h1')).toContainText('Marp Live Experience');
+  await expect(frame.locator('.marpit > svg.active h1')).toContainText('Marp Live');
 
   await page.evaluate(() => {
     const original = (window as unknown as { __originalCreateElement?: typeof document.createElement }).__originalCreateElement;

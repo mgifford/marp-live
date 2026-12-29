@@ -7,6 +7,7 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Live Editor**: Edit Markdown in a split-screen editor
 - **Real-time Preview**: See the active slide change as you edit
 - **Workspace**: Resizable editor/preview split, collapsible Marp-derived outline, presenter support, Help and keyboard-friendly layout controls
+- **Guided start**: language-tagged five-slide native Marp starter, an accessible workshop, an intentional editorial-review exercise and a native design showcase
 - **Caret sync**: Moving the source caret follows the slide; Previous, Next and outline navigation move the caret
 - **Mermaid Support**: Render diagrams directly from code blocks
 - **Theme Support**: System, light and dark editor themes (slide themes stay independent)

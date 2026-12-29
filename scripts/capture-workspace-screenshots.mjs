@@ -89,8 +89,9 @@ try {
   await waitForDeck(desktopPage);
   await desktopPage.getByRole('button', { name: 'Show outline', exact: true }).click();
   await desktopPage.locator('.outline-slide-button').nth(1).click();
+  await desktopPage.frameLocator('iframe[title="Slide preview"]').locator('.marpit > svg.active h2').filter({ hasText: 'Start with the source' }).waitFor({ state: 'visible' });
   await desktopPage.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
-  await addCallouts(desktopPage, [[1, 790, 18], [2, 520, 74], [3, 759, 76], [4, 1404, 76], [5, 551, 360]]);
+  await addCallouts(desktopPage, [[1, 1400, 8], [2, 360, 134], [3, 690, 132], [4, 1400, 130], [5, 551, 360]]);
   await desktopPage.screenshot({ path: path.join(outputDir, 'workspace-desktop.png') });
   await desktop.close();
 
@@ -102,7 +103,7 @@ try {
   await narrowPage.getByRole('tab', { name: 'Preview' }).click();
   await narrowPage.frameLocator('iframe[title="Slide preview"]').locator('.marpit > svg.active').waitFor({ state: 'visible' });
   await narrowPage.waitForTimeout(150);
-  await addCallouts(narrowPage, [[1, 350, 8], [2, 3, 236], [3, 350, 300]]);
+  await addCallouts(narrowPage, [[1, 358, 5], [2, 360, 352], [3, 360, 424]]);
   await narrowPage.screenshot({ path: path.join(outputDir, 'workspace-narrow.png') });
   await narrow.close();
 
@@ -118,8 +119,9 @@ try {
   await waitForDeck(contrastPage);
   await contrastPage.getByRole('button', { name: 'Show outline', exact: true }).click();
   await contrastPage.locator('.outline-slide-button').nth(1).click();
+  await contrastPage.frameLocator('iframe[title="Slide preview"]').locator('.marpit > svg.active h2').filter({ hasText: 'Start with the source' }).waitFor({ state: 'visible' });
   await contrastPage.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
-  await addCallouts(contrastPage, [[1, 480, 16], [2, 1248, 755], [3, 1240, 253]]);
+  await addCallouts(contrastPage, [[1, 1240, 8], [2, 1240, 145], [3, 1246, 606]]);
   await contrastPage.screenshot({ path: path.join(outputDir, 'workspace-high-contrast.png') });
   await contrast.close();
 
