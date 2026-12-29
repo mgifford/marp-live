@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderMarp } from '../marp';
+import { getMarpThemeCatalog, renderMarp } from '../marp';
 
 describe('renderMarp', () => {
   it('should render basic markdown to HTML', async () => {
@@ -121,4 +121,18 @@ it('includes presentation controls outside Marp slide markup', async () => {
   expect(controls?.querySelector('[role="status"]')).not.toBeNull();
   expect(doc.querySelector('#deck-start')?.hasAttribute('hidden')).toBe(true);
   expect(doc.querySelector('.marpit #deck-controls')).toBeNull();
+});
+
+describe('Marp theme catalog', () => {
+  it('discovers built-in theme names and size presets from the renderer', async () => {
+    const catalog = await getMarpThemeCatalog();
+    expect(catalog.map(theme => theme.name)).toEqual(expect.arrayContaining(['default', 'gaia', 'uncover']));
+    for (const theme of catalog) {
+      expect(theme.width).toBeGreaterThan(0);
+      expect(theme.height).toBeGreaterThan(0);
+      expect(theme.sizes.length).toBeGreaterThan(0);
+      const sixteenNine = theme.sizes.find(size => size.name === '16:9');
+      expect(sixteenNine).toMatchObject({ width: 1280, height: 720 });
+    }
+  });
 });

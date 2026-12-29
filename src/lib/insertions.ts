@@ -174,6 +174,132 @@ export function insertLayoutTemplate(markdown: string, start: number, end: numbe
   return insertBlock(markdown, selection.start, selection.end, block, selectStart, selectStart + 'Left column'.length);
 }
 
+function insertMarkdownTemplate(
+  markdown: string,
+  start: number,
+  end: number,
+  lines: string[],
+  placeholder: string,
+): InsertionResult {
+  const block = lines.join('\n');
+  const placeholderIndex = block.indexOf(placeholder);
+  const selectStart = placeholderIndex >= 0 ? placeholderIndex : 0;
+  return insertBlock(markdown, start, end, block, selectStart, selectStart + placeholder.length);
+}
+
+export function insertSectionTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '<!-- _class: lead -->',
+    '',
+    '## Section title',
+    '',
+    'A short introduction to this section.',
+  ], 'Section title');
+}
+
+export function insertContentTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '## Slide title',
+    '',
+    'State the main point in one sentence.',
+    '',
+    '- First supporting point',
+    '- Second supporting point',
+  ], 'Slide title');
+}
+
+export function insertTextImageTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '## Slide title',
+    '',
+    'Describe the key idea that the image supports.',
+    '',
+    '![Describe what the image shows](https://example.com/image.jpg)',
+  ], 'Slide title');
+}
+
+export function insertComparisonTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '| Option | Strength | Trade-off |',
+    '| --- | --- | --- |',
+    '| First option | What it improves | What to watch |',
+    '| Second option | What it improves | What to watch |',
+  ], 'Option');
+}
+
+export function insertQuoteTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '> A short quotation that supports your message.',
+    '',
+    '— Attribution',
+  ], 'A short quotation');
+}
+
+export function insertCalloutTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '> **Key point:** Put the most important idea here.',
+  ], 'Key point');
+}
+
+export function insertChartTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '## Chart or diagram title',
+    '',
+    '```mermaid',
+    'flowchart LR',
+    '  accTitle: Two-step process',
+    '  accDescr: The first step leads to the second.',
+    '  A[First step] --> B[Second step]',
+    '```',
+  ], 'Chart or diagram title');
+}
+
+export function insertCodeExampleTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '## Code example',
+    '',
+    '```js',
+    'const answer = 42;',
+    'console.log(answer);',
+    '```',
+  ], 'Code example');
+}
+
+export function insertMathExampleTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '## Math example',
+    '',
+    'Inline: $e^{i\\pi} + 1 = 0$.',
+    '',
+    '$$',
+    'a^2 + b^2 = c^2',
+    '$$',
+  ], 'Math example');
+}
+
+export function insertReferencesTemplate(markdown: string, start: number, end: number): InsertionResult {
+  return insertMarkdownTemplate(markdown, start, end, [
+    '## References',
+    '',
+    '- [Reference title](https://example.com/reference)',
+  ], 'References');
+}
+
+/** Editable native-Markdown templates used by the Templates menu. */
+export const MARKDOWN_TEMPLATES = [
+  { id: 'section', label: 'Section heading', hint: 'Lead-in slide with a section heading', insertion: insertSectionTemplate },
+  { id: 'content', label: 'Standard content', hint: 'Heading, summary and two bullets', insertion: insertContentTemplate },
+  { id: 'text-image', label: 'Text + image', hint: 'Heading, text and an image with alt placeholder', insertion: insertTextImageTemplate },
+  { id: 'columns', label: 'Two-column layout', hint: 'Simple two-column comparison table', insertion: insertLayoutTemplate },
+  { id: 'comparison', label: 'Comparison table', hint: 'Three-column option comparison table', insertion: insertComparisonTemplate },
+  { id: 'quote', label: 'Quote', hint: 'Blockquote with attribution', insertion: insertQuoteTemplate },
+  { id: 'callout', label: 'Callout', hint: 'Blockquote with a bold key point', insertion: insertCalloutTemplate },
+  { id: 'chart', label: 'Chart or diagram', hint: 'Mermaid flowchart with accessible title and description', insertion: insertChartTemplate },
+  { id: 'code', label: 'Code example', hint: 'Fenced JavaScript code block', insertion: insertCodeExampleTemplate },
+  { id: 'math', label: 'Math example', hint: 'Inline and display math', insertion: insertMathExampleTemplate },
+  { id: 'references', label: 'References', hint: 'Linked reference list', insertion: insertReferencesTemplate },
+] as const;
+
 export function buildTitleSlideMarkdown(metadata: DeckMetadata, fallbackTitle = ''): string {
   const title = metadata.title?.trim() || fallbackTitle.trim() || 'Untitled presentation';
   const lines = ['<!-- _class: lead -->', '', `# ${title}`];

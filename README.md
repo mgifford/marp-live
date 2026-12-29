@@ -205,9 +205,11 @@ storage model, formats, limits and multi-tab policy,
 [manual accessibility test plan](docs/accessibility-manual-tests.md) for the
 criterion-level status, evidence map and unexecuted manual scenarios,
 [the Phase 3 readiness plan](docs/phase-3-readiness.md) for the proposed
-Phase 3A/3B sequence and contracts, and
+Phase 3A/3B sequence and contracts,
 [presentation appearance](docs/presentation-appearance.md) for the first Phase 3
 runtime appearance slice, and
+[design system](docs/design-system.md) for the theme chooser, template
+registry and custom-CSS boundaries, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after
