@@ -48,6 +48,7 @@ test('File → Open audience view opens a clean snapshot at the base path with n
   expect(new URL(popup.url()).searchParams.get('session')).toBeTruthy();
   expect(new URL(popup.url()).hash).toBe('#slide=1');
   await expect(popup.locator('.audience-status')).toHaveText('Slide 1 of 3 — Opening slide');
+  await expect(popup.locator('.audience-fallback')).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Show controls', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await expect(popup.locator('#audience-controls')).toBeHidden();
   await expect(popup.getByRole('textbox', { name: 'Markdown source' })).toHaveCount(0);
@@ -148,4 +149,13 @@ test('A blocked audience pop-up shows an actionable local message', async ({ pag
   await page.locator('details.file-menu > summary').click();
   await page.getByRole('button', { name: 'Open audience view', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('audience window was blocked');
+});
+
+test('The audience HTML has an accessible pre-JavaScript fallback that is replaced on mount', async ({ page }) => {
+  const response = await page.request.get(new URL('audience/', page.url()).href);
+  await expect(response).toBeOK();
+  const html = await response.text();
+  expect(html).toContain('<main class="audience-fallback">');
+  expect(html).toContain('<h1>Audience view</h1>');
+  expect(html).toContain('needs JavaScript');
 });

@@ -45,7 +45,7 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 - Unit: `src/lib/__tests__/audience.test.ts` (snapshot validation, base-path URL builder, hash/query parsing, appearance and invalid-state fallback, local bounded storage); `src/lib/__tests__/marp.test.ts` (audience-only runtime chrome and slide messages).
 - Browser: `tests/browser/audience-view.spec.ts` — launcher/popup route, base path, clean canvas/no editor/notes, source-edit independence, keyboard navigation from parent and iframe, hash deep link + reload, appearance link persistence, TOC focus restoration, invalid-state recovery, compact reflow/axe, missing-session error and popup-blocked alert.
 - The production verifier checks the `/audience/` entry/assets and runs the launcher → audience → keyboard → TOC smoke path after deployment.
-- Totals at this branch: **104 unit / 83 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
+- Totals at this branch: **104 unit / 84 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
 
 ## Limitations and deferred work
 

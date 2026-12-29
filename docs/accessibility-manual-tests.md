@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 104 Vitest tests and 83 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 104 Vitest tests and 84 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 

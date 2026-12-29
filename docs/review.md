@@ -50,7 +50,7 @@ Why the line numbers are trustworthy:
 
 - Unit (`src/lib/__tests__/review.test.ts`, `review-rules.test.ts`): decorative convention, counts, normalization, clean deck, missing/decorative alt, heading/link heuristic labels and line maps, language missing/invalid/non-text, malformed YAML, literal raw-HTML text not misread, no-source-map fallback.
 - Browser (`tests/browser/review-panel.spec.ts`): grouped per-slide counts and severity/basis labels, source navigation line/caret and source equality, ignore→Restore focus and reload persistence, clean and malformed states, desktop/narrow axe, compact Support-tab flow.
-- At the 3.5 snapshot: **98 unit / 79 browser**. Current totals after the 4A audience slice are **104 unit / 83 browser**. The new screenshot is reproducible with `pnpm build && node scripts/capture-review-panel.mjs`.
+- At the 3.5 snapshot: **98 unit / 79 browser**. Current totals after the 4A audience slice are **104 unit / 84 browser**. The new screenshot is reproducible with `pnpm build && node scripts/capture-review-panel.mjs`.
 - New manual scenario: **M-REVIEW-01 — Not executed** in the [manual ledger](accessibility-manual-tests.md). No ATAG/WCAG conformance claim follows from these automated checks.
 
 ## 3.5 extension and still deferred
