@@ -69,13 +69,13 @@ No upstream contribution or licensing conclusion is made here; #16 remains the c
 
 ## Post-handoff update
 
-After this record merged, Phase 4A started: **#12 clean audience view** is implemented separately in [audience view](audience-view.md). Phase 4B presenter synchronization (#9) has not started. The Phase 3 handoff records the snapshot at #35; it does not imply acceptance of later slices.
+After this record merged, Phase 4A started: **#12 clean audience view** is implemented separately in [audience view](audience-view.md). Phase 4B presenter synchronization (#9) is implemented in [presenter view](presenter-view.md) on this branch. The Phase 3 handoff records the snapshot at #35; it does not imply acceptance of later slices.
 
 ## Evidence index
 
 - [Phase 3 readiness plan](phase-3-readiness.md)
 - [ATAG/WCAG baseline](ATAG.md) · [Manual ledger](accessibility-manual-tests.md)
-- [Design system](design-system.md) · [Presentation appearance](presentation-appearance.md)
+- [Design system](design-system.md) · [Presentation appearance](presentation-appearance.md) · [Audience view](audience-view.md) · [Presenter view](presenter-view.md)
 - [Readability and examples](readability-and-examples.md) · [Examples](examples/README.md)
 - [Review](review.md) · [Repair and editorial aid](repair-and-editorial.md) · [Accessibility guide](../ACCESSIBILITY.md)
 - [Load budget](load-budget.md) · [Dependency security](dependency-security.md) · [Source tools and legacy parity](source-tools.md#legacy-parity-matrix)

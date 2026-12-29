@@ -1,5 +1,6 @@
 import { DEFAULT_PRESENTATION_APPEARANCE, isPresentationAppearance } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
+import { removePresentationState } from './presentation-sync';
 
 export const AUDIENCE_SESSION_VERSION = 1;
 export const AUDIENCE_SESSIONS_STORAGE_KEY = 'marp-live:audience-sessions:v1';
@@ -80,9 +81,14 @@ export function loadAudienceSession(id: string): AudienceSession | null {
 export function saveAudienceSession(session: AudienceSession): boolean {
   if (!isAudienceSession(session)) return false;
   try {
-    const sessions = [session, ...readSessions().filter(item => item.id !== session.id)]
+    const previous = readSessions();
+    const sessions = [session, ...previous.filter(item => item.id !== session.id)]
       .slice(0, AUDIENCE_SESSION_LIMIT);
     globalThis.localStorage?.setItem(AUDIENCE_SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+    const kept = new Set(sessions.map(item => item.id));
+    for (const dropped of previous) {
+      if (!kept.has(dropped.id)) removePresentationState(dropped.id);
+    }
     return true;
   } catch {
     return false;
@@ -144,4 +150,18 @@ export function updateAudienceUrl(
   else url.searchParams.set('appearance', appearance);
   url.hash = `slide=${Math.max(0, Math.trunc(slideIndex)) + 1}`;
   replace(`${url.pathname}${url.search}${url.hash}`);
+}
+
+/** Build the presenter window path, also under the deployment base path. */
+export function buildPresenterUrl(
+  baseHref: string,
+  sessionId: string,
+  slideIndex = 0,
+  appearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
+): string {
+  const url = new URL('presenter/', new URL(baseHref, 'https://example.invalid'));
+  url.searchParams.set('session', sessionId);
+  if (appearance !== DEFAULT_PRESENTATION_APPEARANCE) url.searchParams.set('appearance', appearance);
+  url.hash = `slide=${Math.max(0, Math.trunc(slideIndex)) + 1}`;
+  return url.href;
 }

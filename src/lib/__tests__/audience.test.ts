@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AUDIENCE_SESSIONS_STORAGE_KEY,
   buildAudienceUrl,
+  buildPresenterUrl,
   createAudienceSession,
   isAudienceSession,
   loadAudienceSession,
@@ -54,4 +55,22 @@ describe('audience sessions and deep links', () => {
     expect(loadAudienceSession('s0')).toBeNull();
     expect(JSON.parse(localStorage.getItem(AUDIENCE_SESSIONS_STORAGE_KEY)!)).toHaveLength(8);
   });
+});
+
+it('builds a presenter window under the same base path', () => {
+  expect(buildPresenterUrl('https://example.test/marp-live/', 'a b', 2, 'enhanced')).toBe('https://example.test/marp-live/presenter/?session=a+b&appearance=enhanced#slide=3');
+  expect(buildPresenterUrl('https://example.test/marp-live/', 's1')).toBe('https://example.test/marp-live/presenter/?session=s1#slide=1');
+});
+
+it('removes the shared presentation state when the oldest snapshot is evicted', () => {
+  localStorage.clear();
+  for (let index = 0; index < 8; index++) {
+    const item = createAudienceSession(`# Slide ${index}`, `Deck ${index}`, 'original', { id: `s${index}`, now: index + 1 });
+    expect(saveAudienceSession(item)).toBe(true);
+    localStorage.setItem(`marp-live:presentation-state:v1:s${index}`, JSON.stringify({ version: 1, sessionId: `s${index}`, revision: 0, slideIndex: 0, appearance: 'original', updatedBy: 'test', updatedAt: 1 }));
+  }
+  expect(saveAudienceSession(createAudienceSession('# Nine', 'Deck 9', 'original', { id: 's9', now: 99 }))).toBe(true);
+  expect(JSON.parse(localStorage.getItem(AUDIENCE_SESSIONS_STORAGE_KEY) || '[]')).toHaveLength(8);
+  expect(localStorage.getItem('marp-live:presentation-state:v1:s0')).toBeNull();
+  expect(localStorage.getItem('marp-live:presentation-state:v1:s7')).toBeTruthy();
 });

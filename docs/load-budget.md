@@ -27,7 +27,7 @@ pnpm measure --check --json artifacts/load-measurements.json
   the Phase 2 accessibility acceptance changes and the Phase 3.1 presentation
   appearance, the Phase 3.2 theme/template foundation, the Phase 3.3
   readability/geometry slice, the Phase 3.4 deterministic review and the Phase
-  3.5 repair/editorial slice and the Phase 4A shared-entry audience route. The opt-in legacy converter is a separate lazy chunk and is not in the cold plain load.
+  3.5 repair/editorial slice, the Phase 4A shared-entry audience route, the #38 reload-race hotfix and the Phase 4B presenter workspace. The opt-in legacy converter is a separate lazy chunk and is not in the cold plain load.
 - Values below are the median of three consecutive local runs on the same
   machine (macOS arm64, Node 22.23.5). This is a regression signal, not a
   cross-device performance claim. CI enforces bytes/requests, not timings,
@@ -41,33 +41,33 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 6 | 1,351,186 → 1,280,166 | 1,081 → 1,117 |
-| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 925 |
-| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,882 | 931 → 908 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 393 |
-| 60-slide update | 0 → 0 | 0 → 0 | 954 → 523 |
+| Plain deck, cold load | 8 → 6 | 1,351,186 → 1,287,427 | 1,081 → 1,070 |
+| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 923 |
+| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,885 | 931 → 901 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 388 |
+| 60-slide update | 0 → 0 | 0 → 0 | 954 → 509 |
 
-The cold plain load saves **71,020 encoded bytes** and two requests.
+The cold plain load saves **63,759 encoded bytes** and two requests.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(6 requests, 1,280,166 bytes), still below baseline. The legacy migration
+(6 requests, 1,287,427 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
 upgrade, Mermaid is split into on-demand chunks: the diagram column therefore
 looks larger by itself, while the total diagram page is still lower
-(1,418,742 → 1,420,048 encoded bytes) and the plain page no longer pays for
+(1,418,742 → 1,427,312 encoded bytes) and the plain page no longer pays for
 Mermaid. The long-deck timing median was lower after the change, but it is
 noticeably noisy (one later local run was close to the baseline value), which
 is why timings are recorded rather than gated.
 
-What the cold plain load consists of: a shared main entry is about 99.8 KB
-(encoded body, including Svelte and the audience-view code) and 5.7 KB of CSS,
-plus a 0.5 KB Preview stylesheet and a 2.1 KB Preview script. The 1.17 MB Marp
-chunk (the dominant cost) remains the main cost. The shared-entry build now
-serves both the editor and the `audience/` route from one JS entry, reducing the
-cold plain load from 8 requests to 6. The optional legacy-migration chunk is
+What the cold plain load consists of: a shared main entry is about 106.3 KB
+(encoded body, including Svelte, the audience view and the presenter workspace
+code) and 6.5 KB of CSS, plus a 0.5 KB Preview stylesheet and a 2.1 KB Preview
+script. The 1.17 MB Marp chunk (the dominant cost) remains the main cost. The
+shared-entry build serves the editor, `audience/` and `presenter/` routes from
+one JS entry, reducing the cold plain load from 8 requests to 6. The optional legacy-migration chunk is
 paid for only when File → Convert legacy deck… is used. Math adds no new requests after Marp has loaded; the Mermaid chunks are
 the only heavy code loaded on demand by an authoring feature.
 
@@ -93,9 +93,10 @@ Phase 3.2 theme/template foundation adds 3,867; and the Phase 3.3
 readability/geometry slice adds 2,396; and the Phase 3.4 deterministic review
 adds 5,287; the Phase 3.5 repair/editorial slice adds 5,984; and the Phase 4A
 audience route adds 3,648 while consolidating startup chunks from 8 requests to
-6, and the audience initial-slide race hotfix adds another 27. All remain within the unchanged cap, so no second budget increase is needed.
-The cap leaves about 1.5% headroom over 1,280,166 and is still 51,186 bytes
-below the original 1,351,186 baseline. Request counts are
+6; the #38 reload-race hotfix adds 27; and the Phase 4B presenter workspace adds
+7,261. All remain within the unchanged cap, so no second budget increase is
+needed. The cap leaves about 1.0% headroom over 1,287,427 and is still 63,759
+bytes below the original 1,351,186 baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table
 and the budget in `scripts/measure-load.mjs` in the same PR with the reason.
