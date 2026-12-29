@@ -14,6 +14,7 @@
     onSelectReviewFinding,
     onIgnoreReviewFinding,
     onRestoreReviewFinding,
+    onPreviewReviewFix,
   }: {
     deck: DeckOutline | null;
     activeSlideIndex: number;
@@ -25,6 +26,7 @@
     onSelectReviewFinding: (finding: ReviewFinding) => void;
     onIgnoreReviewFinding: (id: string) => void;
     onRestoreReviewFinding: (id: string) => void;
+    onPreviewReviewFix: (finding: ReviewFinding) => void;
   } = $props();
 
   const slides = $derived(deck?.slides ?? []);
@@ -51,6 +53,7 @@
     onSelect={onSelectReviewFinding}
     onIgnore={onIgnoreReviewFinding}
     onRestore={onRestoreReviewFinding}
+    onPreviewFix={onPreviewReviewFix}
   />
 
   <section class="support-section" aria-labelledby="outline-heading">

@@ -6,11 +6,31 @@ export type ReviewRuleId =
   | 'front-matter'
   | 'document-language'
   | 'image-alt'
+  | 'image-alt-quality'
   | 'heading-level'
-  | 'link-text';
+  | 'link-text'
+  | 'diagram-description'
+  | 'notes-only'
+  | 'plain-language'
+  | 'contrast';
 
 export type ReviewSeverity = 'error' | 'warning';
 export type ReviewBasis = 'detected' | 'heuristic';
+export type ReviewRepairKind = 'heading-level' | 'link-text' | 'image-alt' | 'plain-language';
+
+/** A source-range proposal that the app must preview and explicitly accept. */
+export interface ReviewRepair {
+  kind: ReviewRepairKind;
+  label: string;
+  description: string;
+  start: number;
+  end: number;
+  replacement: string;
+  editable?: boolean;
+  inputLabel?: string;
+  inputPlaceholder?: string;
+  inputHelp?: string;
+}
 
 export interface ReviewFinding {
   /** Stable while this source location and context remain the same. */
@@ -25,6 +45,8 @@ export interface ReviewFinding {
   title: string;
   why: string;
   suggestion: string;
+  /** Optional, explicit source edit. Never applied by the engine. */
+  repair?: ReviewRepair;
 }
 
 export interface ReviewReport {
@@ -63,6 +85,54 @@ function attr(token: DeckToken, name: string): string {
   return token.attrs?.find(([key]) => key === name)?.[1] ?? '';
 }
 
+const GENERIC_ALT_TEXT = new Set([
+  'image', 'photo', 'picture', 'pic', 'graphic', 'diagram', 'chart', 'screenshot',
+  'screen shot', 'icon', 'logo', 'illustration', 'figure', 'untitled', 'image here',
+  'photo here', 'picture here',
+]);
+
+const PLAIN_LANGUAGE_PHRASES: { pattern: RegExp; replacement: string }[] = [
+  { pattern: /\bin order to\b/gi, replacement: 'to' },
+  { pattern: /\bdue to the fact that\b/gi, replacement: 'because' },
+  { pattern: /\bat this point in time\b/gi, replacement: 'now' },
+  { pattern: /\bat the present time\b/gi, replacement: 'now' },
+  { pattern: /\bin the event that\b/gi, replacement: 'if' },
+  { pattern: /\bhas the ability to\b/gi, replacement: 'can' },
+  { pattern: /\bmake a decision\b/gi, replacement: 'decide' },
+  { pattern: /\ba large number of\b/gi, replacement: 'many' },
+  { pattern: /\bprior to\b/gi, replacement: 'before' },
+  { pattern: /\bin spite of the fact that\b/gi, replacement: 'although' },
+  { pattern: /\bwith regard to\b/gi, replacement: 'about' },
+  { pattern: /\bfor the purpose of\b/gi, replacement: 'for' },
+  { pattern: /\butilize\b/gi, replacement: 'use' },
+];
+
+function short(value: string, max = 90): string {
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  return normalized.length > max ? `${normalized.slice(0, max - 1)}…` : normalized;
+}
+
+function escapeMarkdownLabel(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\[/g, '\\[').replace(/\]/g, '\\]');
+}
+
+/** Turn input in a repair dialog into a Markdown-safe inline label. */
+export function reviewRepairReplacement(repair: ReviewRepair, input = ''): string {
+  const raw = (repair.editable ? input : repair.replacement).trim();
+  if (!raw) return '';
+  return repair.kind === 'link-text' || repair.kind === 'image-alt'
+    ? escapeMarkdownLabel(raw)
+    : raw;
+}
+
+/** Apply a finding's prepared source range with a possibly edited replacement. */
+export function reviewRepairCandidate(markdown: string, repair: ReviewRepair, input = ''): string | null {
+  const replacement = reviewRepairReplacement(repair, input);
+  if (!replacement) return null;
+  if (repair.start < 0 || repair.end < repair.start || repair.end > markdown.length) return null;
+  return `${markdown.slice(0, repair.start)}${replacement}${markdown.slice(repair.end)}`;
+}
+
 function childText(children: DeckToken[] | undefined): string {
   if (!children?.length) return '';
   return children.map(child => {
@@ -74,9 +144,53 @@ function childText(children: DeckToken[] | undefined): string {
   }).join('');
 }
 
-function short(value: string, max = 90): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  return normalized.length > max ? `${normalized.slice(0, max - 1)}…` : normalized;
+function genericAltReason(alt: string, src: string): string {
+  const normalized = alt.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!normalized) return '';
+  if (GENERIC_ALT_TEXT.has(normalized)) {
+    return `The alt text “${short(alt, 45)}” names only a generic type. It does not tell a listener what this particular image contributes.`;
+  }
+  if (/\.(?:png|jpe?g|gif|webp|svg|avif)$/i.test(normalized)) {
+    return `The alt text “${short(alt, 45)}” looks like a filename rather than a description.`;
+  }
+  try {
+    const path = new URL(src, 'https://example.invalid').pathname;
+    const stem = decodeURIComponent(path.split('/').filter(Boolean).pop() ?? '')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    if (stem && normalized === stem) {
+      return `The alt text “${short(alt, 45)}” repeats the image filename rather than describing its contribution.`;
+    }
+  } catch {
+    // A malformed URL just gets no filename comparison.
+  }
+  return '';
+}
+
+function suggestionFromHref(href: string): string {
+  if (!href || /^(?:mailto|tel|data|javascript):/i.test(href)) return '';
+  try {
+    const url = new URL(href, 'https://example.invalid');
+    const path = decodeURIComponent(url.pathname).replace(/\/+$/, '');
+    const last = path.split('/').filter(Boolean).pop() ?? '';
+    const text = last.replace(/\.[a-z0-9]{1,8}$/i, '').replace(/[-_]+/g, ' ').trim();
+    if (text && text.toLowerCase() !== 'index') return `Read the ${text}`;
+    if (url.hostname && url.hostname !== 'example.invalid') return `Visit ${url.hostname}`;
+  } catch {
+    // Leave the author to supply a destination-specific phrase.
+  }
+  return '';
+}
+
+function matchReplacementCase(original: string, replacement: string): string {
+  const firstLetter = original.match(/[A-Za-z]/)?.[0];
+  if (firstLetter && firstLetter === firstLetter.toUpperCase() && firstLetter !== firstLetter.toLowerCase()) {
+    return replacement[0]?.toUpperCase() + replacement.slice(1);
+  }
+  return replacement;
 }
 
 function lineAtOffset(source: string, offset: number): number {
@@ -116,6 +230,25 @@ export function reviewDeck(
 ): ReviewReport {
   const findings: Omit<ReviewFinding, 'id'>[] = [];
   const contexts: string[] = [];
+  const lineStarts: number[] = [0];
+  for (let index = 0; index < markdown.length; index += 1) {
+    if (markdown[index] === '\n') lineStarts.push(index + 1);
+  }
+  const lineStart = (line: number): number => lineStarts[Math.min(Math.max(0, line), lineStarts.length - 1)] ?? 0;
+  const sourceForInline = (token: DeckToken): { start: number; text: string } | null => {
+    if (!token.map) return null;
+    const start = lineStarts[token.map[0]] ?? 0;
+    const end = token.map[1] !== undefined ? lineStarts[token.map[1]] ?? markdown.length : markdown.length;
+    return { start, text: markdown.slice(start, end) };
+  };
+  const uniqueOccurrence = (haystack: string, needle: string, caseInsensitive = false): number => {
+    if (!needle) return -1;
+    const hay = caseInsensitive ? haystack.toLowerCase() : haystack;
+    const target = caseInsensitive ? needle.toLowerCase() : needle;
+    const first = hay.indexOf(target);
+    if (first < 0) return -1;
+    return hay.indexOf(target, first + target.length) === -1 ? first : -1;
+  };
 
   function add(
     rule: ReviewRuleId,
@@ -128,6 +261,7 @@ export function reviewDeck(
       why: string;
       suggestion: string;
       context: string;
+      repair?: ReviewRepair;
     },
   ): void {
     findings.push({
@@ -139,6 +273,7 @@ export function reviewDeck(
       title: options.title,
       why: options.why,
       suggestion: options.suggestion,
+      ...(options.repair ? { repair: options.repair } : {}),
     });
     contexts.push(options.context);
   }
@@ -240,6 +375,21 @@ export function reviewDeck(
     let previousHeading: DeckHeading | null = null;
     for (const heading of slide?.headings ?? []) {
       if (previousHeading && heading.level > previousHeading.level + 1) {
+        const desiredLevel = Math.min(6, previousHeading.level + 1);
+        const headingStart = lineStart(heading.line);
+        const headingLineEnd = markdown.indexOf('\n', headingStart);
+        const headingLine = markdown.slice(headingStart, headingLineEnd === -1 ? markdown.length : headingLineEnd);
+        const marker = /^(\s{0,3})(#{1,6})(?=\s|$)/.exec(headingLine);
+        const repair: ReviewRepair | undefined = marker && desiredLevel < heading.level
+          ? {
+            kind: 'heading-level',
+            label: `Change this heading from H${heading.level} to H${desiredLevel}`,
+            description: 'This changes only the leading hashes on this heading so the outline no longer skips a level.',
+            start: headingStart + marker[1].length,
+            end: headingStart + marker[1].length + marker[2].length,
+            replacement: '#'.repeat(desiredLevel),
+          }
+          : undefined;
         add('heading-level', {
           severity: 'warning',
           basis: 'heuristic',
@@ -249,21 +399,67 @@ export function reviewDeck(
           why: `“${short(heading.text)}” follows “${short(previousHeading.text)}” two or more heading levels deeper. Screen-reader heading navigation and the document outline may feel like a level was skipped; this can also be intentional.`,
           suggestion: `Use an intermediate heading level, or make this an H${previousHeading.level + 1} heading if it is subordinate to “${short(previousHeading.text, 50)}”.`,
           context: `heading:${previousHeading.level}:${previousHeading.text}>${heading.level}:${heading.text}`,
+          ...(repair ? { repair } : {}),
         });
       }
       previousHeading = heading;
     }
 
+    let hasVisibleContent = false;
     for (const token of tokens) {
+      if (token.type === 'fence' && /^mermaid(?:\s|$)/i.test((token.info ?? '').trim())) {
+        const content = token.content ?? '';
+        const missingTitle = !/^\s*accTitle\s*:/mi.test(content);
+        const missingDescription = !/^\s*accDescr\s*:/mi.test(content);
+        if (missingTitle || missingDescription) {
+          const labels = missingTitle && missingDescription
+            ? 'an accessible title (accTitle) and description (accDescr)'
+            : missingTitle ? 'an accessible title (accTitle)' : 'an accessible description (accDescr)';
+          add('diagram-description', {
+            severity: 'warning',
+            basis: 'detected',
+            slideIndex,
+            line: token.map?.[0] ?? slide?.startLine ?? 0,
+            title: `Mermaid diagram is missing ${labels}`,
+            why: 'Mermaid turns accTitle and accDescr into the rendered image name. Without them this app falls back to the raw diagram code or a generic image name, which is not a useful description for a screen-reader user.',
+            suggestion: 'Inside the mermaid fence add plain accTitle: … and accDescr: … lines (not comments). Describe what the diagram shows, not its visual style.',
+            context: `mermaid:${missingTitle ? 't' : ''}${missingDescription ? 'd' : ''}:${content}`,
+          });
+        }
+        hasVisibleContent = true;
+        continue;
+      }
       if (token.type !== 'inline' || !token.children) continue;
+      if ((token.content ?? '').trim()) hasVisibleContent = true;
       const line = token.map?.[0] ?? slide?.startLine ?? 0;
+      const inlineSource = sourceForInline(token);
       for (let index = 0; index < token.children.length; index += 1) {
         const child = token.children[index];
         if (child.type === 'image') {
           const alt = attr(child, 'alt');
           if (isExplicitlyDecorativeAlt(alt)) continue;
+          const src = attr(child, 'src');
           if (!alt.trim()) {
-            const src = attr(child, 'src');
+            let repair: ReviewRepair | undefined;
+            if (inlineSource) {
+              const needle = `![](${src})`;
+              const found = uniqueOccurrence(inlineSource.text, needle);
+              if (found >= 0) {
+                const start = inlineSource.start + found + 2;
+                repair = {
+                  kind: 'image-alt',
+                  label: 'Add image alt text',
+                  description: 'This fills the empty alt text between the brackets. Enter the information a listener should receive; do not just repeat the filename.',
+                  start,
+                  end: start,
+                  replacement: '',
+                  editable: true,
+                  inputLabel: 'Image alt text',
+                  inputPlaceholder: 'Describe what this image contributes',
+                  inputHelp: 'Write what a listener needs to know that the image conveys. If it is decorative, cancel and use the explicit decorative alt convention instead.',
+                };
+              }
+            }
             add('image-alt', {
               severity: 'warning',
               basis: 'detected',
@@ -273,7 +469,22 @@ export function reviewDeck(
               why: `The image${src ? ` at “${short(src, 70)}”` : ''} has no alt text. Assistive technology cannot tell whether it is informative or decorative; alt text presence alone would not prove it is useful.`,
               suggestion: 'Add alt text that explains what the image contributes. If it is purely decorative, write ![decorative](…) (or ![decorative: reason](…)).',
               context: `image:${src}:`,
+              ...(repair ? { repair } : {}),
             });
+          } else {
+            const reason = genericAltReason(alt, src);
+            if (reason) {
+              add('image-alt-quality', {
+                severity: 'warning',
+                basis: 'heuristic',
+                slideIndex,
+                line,
+                title: 'Image alt text may be too generic',
+                why: `${reason} A present alt value is not proof that it is useful.`,
+                suggestion: 'Describe the specific content or function the image contributes. If it is purely decorative, mark it ![decorative] (or explain why) instead.',
+                context: `alt-quality:${src}:${alt}`,
+              });
+            }
           }
           continue;
         }
@@ -298,6 +509,27 @@ export function reviewDeck(
             context: `link:${href}:empty`,
           });
         } else if (GENERIC_LINK_TEXT.has(normalized)) {
+          const candidate = suggestionFromHref(href);
+          let repair: ReviewRepair | undefined;
+          if (inlineSource && candidate) {
+            const rawText = text.trim();
+            const found = uniqueOccurrence(inlineSource.text, `[${rawText}](${href})`);
+            if (found >= 0) {
+              const start = inlineSource.start + found + 1;
+              repair = {
+                kind: 'link-text',
+                label: 'Replace the generic link text',
+                description: 'The editable text replaces only the words inside the link brackets. Destination and surrounding Markdown are unchanged.',
+                start,
+                end: start + rawText.length,
+                replacement: candidate,
+                editable: true,
+                inputLabel: 'Link text',
+                inputPlaceholder: 'Name the destination or action',
+                inputHelp: 'Keep the words concise and specific. The proposal comes only from the URL; change it if the page title or purpose is clearer.',
+              };
+            }
+          }
           add('link-text', {
             severity: 'warning',
             basis: 'heuristic',
@@ -307,11 +539,61 @@ export function reviewDeck(
             why: 'Link text is often read out of context by screen-reader users browsing a list of links. A generic phrase does not identify the destination or action.',
             suggestion: `Name the destination or action, for example “${short(href ? 'Read the ' + href.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'Read the accessibility guide', 65)}” or the page title.`,
             context: `link:${href}:${normalized}`,
+            ...(repair ? { repair } : {}),
           });
         }
         index = cursor;
       }
+
+      for (const child of token.children) {
+        if (child.type !== 'text' || !child.content) continue;
+        for (const phrase of PLAIN_LANGUAGE_PHRASES) {
+          const regex = new RegExp(phrase.pattern.source, 'gi');
+          const matches = [...child.content.matchAll(regex)];
+          for (const match of matches) {
+            const original = match[0];
+            const candidate = matchReplacementCase(original, phrase.replacement);
+            let repair: ReviewRepair | undefined;
+            const found = inlineSource ? uniqueOccurrence(inlineSource.text, original, true) : -1;
+            if (inlineSource && found >= 0) {
+              repair = {
+                kind: 'plain-language',
+                label: `Use “${candidate}” instead of “${original}”`,
+                description: 'This shortens the phrase in place. Review the surrounding sentence to make sure the meaning is unchanged.',
+                start: inlineSource.start + found,
+                end: inlineSource.start + found + original.length,
+                replacement: candidate,
+              };
+            }
+            add('plain-language', {
+              severity: 'warning',
+              basis: 'heuristic',
+              slideIndex,
+              line,
+              title: `Could “${original}” be simpler?`,
+              why: 'A plain-language phrase list can reduce reading effort, but wording depends on context and voice. This is an optional style heuristic, not an accessibility error.',
+              suggestion: `Consider “${candidate}” if it keeps your meaning. The list is local, deterministic and does not use AI or a network.`,
+              context: `plain:${original}:${match.index}`,
+              ...(repair ? { repair } : {}),
+            });
+          }
+        }
+      }
     }
+
+    if (!hasVisibleContent && (slide?.notes.some(note => note.trim()) ?? false)) {
+      add('notes-only', {
+        severity: 'warning',
+        basis: 'heuristic',
+        slideIndex,
+        line: slide?.startLine ?? 0,
+        title: 'Slide has speaker notes but no visible content',
+        why: 'The audience would see a blank slide while the speaker notes may contain essential detail. This can be intentional (a pause or break), so it needs human judgment.',
+        suggestion: 'Move necessary content onto the slide, or confirm that the blank slide is intentional and that the notes are only presenter support.',
+        context: `notes-only:${(slide?.notes ?? []).join('|')}`,
+      });
+    }
+
   }
 
   const usedIds = new Map<string, number>();

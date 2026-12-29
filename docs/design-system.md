@@ -62,7 +62,7 @@ The Templates menu is scrollable on short/narrow viewports and keeps its keyboar
 
 - `tests/browser/design-system.spec.ts`: dialog theme/size/pagination options, changed-lines preview, Cancel/Escape focus, axe, Apply→Undo→Redo, autosave/reload, invalid YAML refusal, unknown-theme retention, template-menu order and Quote/Chart insertion.
 - Unit: `design.test.ts` (read/diff/update, comments/unknown keys/CRLF/BOM, malformed/non-scalar refusal), `marp.test.ts` catalog discovery, `insertions.test.ts` every template. Shared diff regression remains in `legacy-migration.test.ts`.
-- Totals: **88 unit / 73 browser tests** on this branch; lint/type, base-path build, audit and budget pass. No dependency was added.
+- Totals: **98 unit / 79 browser tests** on this branch; lint/type, base-path build, audit and budget pass. No dependency was added.
 - The rendered geometry check, example decks and screenshots are documented in [readability and examples](readability-and-examples.md). Template thumbnails/live preview and optional QR are deferred; they must not be claimed from this slice.
 - Manual keyboard/screen-reader review of the new Design dialog and expanded Templates menu is recorded as **Not executed** in the manual ledger (`M-DESIGN-01`); automated axe/keyboard tests are evidence, not a manual pass or ATAG/WCAG conformance claim.
 

@@ -8,6 +8,9 @@
   import './styles.css';
   import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
   import type { DeckOutline } from '$lib/deck';
+  import { contrastFindings } from '$lib/contrast';
+  import type { ContrastReport } from '$lib/contrast';
+  import { reviewRepairCandidate } from '$lib/review';
   import type { ReviewFinding, ReviewReport } from '$lib/review';
   import { loadIgnoredReviewIds, saveIgnoredReviewIds } from '$lib/review-preferences';
   import {
@@ -158,6 +161,7 @@
     presentationAppearance?: PresentationAppearance;
     layoutRequest: number;
     onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
+    onContrastReport: (report: ContrastReport) => void;
   }
 
   interface ResizeSession {
@@ -188,6 +192,9 @@ style: |
     --h3-color: #0c4a6e;
     --color-foreground: #1e293b;
     font-family: 'Inter', -apple-system, sans-serif;
+  }
+  section.invert {
+    background: #0f172a !important;
   }
   h1 {
     text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
@@ -272,8 +279,18 @@ Your audience is waiting!
   let PreviewComponent = $state<Component<PreviewProps> | null>(null);
   let deck = $state<DeckOutline | null>(null);
   let reviewReport = $state<ReviewReport | null>(null);
+  let contrastReport = $state<ContrastReport | null>(null);
   let reviewError = $state('');
   let ignoredReviewIds = $state<string[]>(loadIgnoredReviewIds());
+  let repairDialog: HTMLDialogElement | undefined = $state();
+  let repairLauncher: HTMLElement | null = null;
+  let repairFinding = $state<ReviewFinding | null>(null);
+  let repairValue = $state('');
+  let repairAfter = $state<string | null>(null);
+  let repairDiff = $state<LineDiffLine[]>([]);
+  let repairChanged = $state(false);
+  let repairInputError = $state('');
+  let repairApplied = false;
   let activeSlideIndex = $state(0);
   let lastCaretLine = $state<number | null>(null);
   let caretRequest = $state<CaretRequest>({ line: 0, nonce: 0, focus: false });
@@ -573,11 +590,26 @@ Your audience is waiting!
   function handleDeckChange(nextDeck: DeckOutline, nextReview: ReviewReport | null, nextReviewError: string): void {
     deck = nextDeck;
     reviewReport = nextReview;
+    contrastReport = null;
     reviewError = nextReviewError;
     let nextIndex = activeSlideIndex;
     if (lastCaretLine !== null) nextIndex = getSlideIndexForLine(nextDeck, lastCaretLine);
     activeSlideIndex = Math.max(0, Math.min(nextIndex, Math.max(0, nextDeck.slides.length - 1)));
   }
+
+  function handleContrastReport(report: ContrastReport): void {
+    contrastReport = report;
+  }
+
+  const combinedReviewReport = $derived.by<ReviewReport | null>(() => {
+    if (!reviewReport) return null;
+    return {
+      findings: [
+        ...reviewReport.findings,
+        ...(contrastReport && deck ? contrastFindings(contrastReport, deck) : []),
+      ],
+    };
+  });
 
   function selectReviewFinding(finding: ReviewFinding): void {
     goToSlide(finding.slideIndex ?? 0, true, finding.line);
@@ -589,6 +621,91 @@ Your audience is waiting!
 
   function restoreReviewFinding(id: string): void {
     ignoredReviewIds = ignoredReviewIds.filter(item => item !== id);
+  }
+
+  function refreshRepairPreview(): void {
+    const finding = repairFinding;
+    const repair = finding?.repair;
+    repairInputError = '';
+    if (!repair) {
+      repairAfter = null;
+      repairChanged = false;
+      repairDiff = [];
+      return;
+    }
+    if (repair.editable && !repairValue.trim()) {
+      repairInputError = repair.kind === 'image-alt'
+        ? 'Enter text that describes what the image contributes.'
+        : 'Enter text that names the destination or action.';
+      repairAfter = null;
+      repairChanged = false;
+      repairDiff = [];
+      return;
+    }
+    const before = get(markdown);
+    const after = reviewRepairCandidate(before, repair, repairValue);
+    if (after === null) {
+      repairInputError = 'The proposed replacement is empty or out of range.';
+      repairAfter = null;
+      repairChanged = false;
+      repairDiff = [];
+      return;
+    }
+    repairAfter = after;
+    repairChanged = after !== before;
+    repairDiff = repairChanged ? diffLines(before, after).filter(line => line.kind !== 'same') : [];
+  }
+
+  function openReviewRepair(finding: ReviewFinding): void {
+    if (!finding.repair) return;
+    repairFinding = finding;
+    repairValue = finding.repair.replacement;
+    repairApplied = false;
+    repairLauncher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    repairDialog?.showModal();
+    queueMicrotask(() => repairDialog?.querySelector<HTMLElement>('#repair-heading')?.focus());
+    refreshRepairPreview();
+  }
+
+  function handleRepairInput(event: Event): void {
+    repairValue = (event.currentTarget as HTMLInputElement).value;
+    refreshRepairPreview();
+  }
+
+  function applyReviewRepair(event: SubmitEvent): void {
+    event.preventDefault();
+    if (!repairFinding?.repair || !repairChanged || repairAfter === null) return;
+    const repair = repairFinding.repair;
+    const candidate = repairAfter;
+    const replacement = reviewRepairCandidate(get(markdown), repair, repairValue);
+    if (replacement === null) return;
+    const insertedLength = candidate.length - get(markdown).length + (repair.end - repair.start);
+    const caret = Math.max(0, Math.min(candidate.length, repair.start + insertedLength));
+    pushUndoSnapshot(currentSnapshot);
+    lastTypingAt = 0;
+    applyHistorySnapshot({ markdown: candidate, selectionStart: caret, selectionEnd: caret }, true);
+    repairApplied = true;
+    repairDialog?.close();
+  }
+
+  function handleRepairClosed(): void {
+    repairFinding = null;
+    repairAfter = null;
+    repairDiff = [];
+    repairChanged = false;
+    repairInputError = '';
+    repairValue = '';
+    if (repairApplied) {
+      repairApplied = false;
+      repairLauncher = null;
+      return;
+    }
+    repairLauncher?.focus();
+    repairLauncher = null;
+  }
+
+  function handleRepairBackdrop(event: MouseEvent): void {
+    if (event.target === repairDialog) repairDialog?.close();
   }
 
   function goToSlide(index: number, focusEditor = false, line?: number): void {
@@ -1943,6 +2060,7 @@ Your audience is waiting!
           bind:presentationAppearance
           {layoutRequest}
           onLayoutReport={handleLayoutReport}
+          onContrastReport={handleContrastReport}
           {markdown}
           {theme}
           {activeSlideIndex}
@@ -1970,7 +2088,7 @@ Your audience is waiting!
       <SupportPanel
         {deck}
         {activeSlideIndex}
-        reviewReport={reviewReport}
+        reviewReport={combinedReviewReport}
         {reviewError}
         {ignoredReviewIds}
         onSelectSlide={selectOutlineSlide}
@@ -1978,6 +2096,7 @@ Your audience is waiting!
         onSelectReviewFinding={selectReviewFinding}
         onIgnoreReviewFinding={ignoreReviewFinding}
         onRestoreReviewFinding={restoreReviewFinding}
+        onPreviewReviewFix={openReviewRepair}
       />
     </aside>
   </main>
@@ -2351,6 +2470,70 @@ Your audience is waiting!
         </div>
       </div>
     </div>
+  </dialog>
+
+  <dialog
+    bind:this={repairDialog}
+    class="help-dialog settings-dialog repair-dialog"
+    aria-labelledby="repair-heading"
+    aria-describedby="repair-description"
+    onclose={handleRepairClosed}
+    onclick={handleRepairBackdrop}
+  >
+    <form class="help-form" onsubmit={applyReviewRepair}>
+      <header class="help-header">
+        <h2 id="repair-heading" tabindex="-1">Preview suggested fix</h2>
+        <button type="button" class="button" onclick={() => repairDialog?.close()}>Cancel</button>
+      </header>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        {#if repairFinding?.repair}
+          <p id="repair-description">{repairFinding.repair.description}</p>
+          <p class="repair-context">
+            <strong>{repairFinding.repair.label}</strong> — {repairFinding.title}
+          </p>
+          <p class="settings-hint">{repairFinding.why}</p>
+          {#if repairFinding.repair.editable}
+            <div class="settings-field">
+              <label for="repair-value">{repairFinding.repair.inputLabel ?? 'Replacement text'}</label>
+              <input
+                id="repair-value"
+                type="text"
+                autocomplete="off"
+                value={repairValue}
+                oninput={handleRepairInput}
+                placeholder={repairFinding.repair.inputPlaceholder ?? ''}
+                aria-invalid={repairInputError ? 'true' : undefined}
+                aria-describedby={`repair-value-help${repairInputError ? ' repair-input-error' : ''}`}
+              />
+              <p class="settings-hint" id="repair-value-help">{repairFinding.repair.inputHelp}</p>
+            </div>
+          {/if}
+          {#if repairInputError}
+            <div class="metadata-error" id="repair-input-error" role="alert"><p>{repairInputError}</p></div>
+          {/if}
+          <section class="repair-preview" aria-labelledby="repair-preview-heading">
+            <h3 id="repair-preview-heading">Source change preview</h3>
+            {#if repairChanged}
+              <p class="settings-hint">Only changed Markdown lines are shown. Surrounding source is unchanged.</p>
+              <div class="migration-diff design-diff" role="group" aria-label="Before and after Markdown for the proposed fix">
+                <pre>{#each repairDiff as line, lineIndex (lineIndex)}<span class="migration-diff-line migration-diff-line--{line.kind}">{line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  '}{line.text}</span>{/each}</pre>
+              </div>
+            {:else}
+              <p class="settings-hint">No source change yet. {repairFinding.repair.editable ? 'Enter a replacement to preview the exact edit.' : ''}</p>
+            {/if}
+          </section>
+          <p class="settings-hint">
+            Nothing is applied until you choose <strong>Apply fix</strong>. It becomes one undoable edit;
+            Cancel or Escape leaves the source unchanged. A heuristic repair still needs your judgment.
+          </p>
+        {/if}
+        <div class="confirm-actions">
+          <button type="button" class="button" onclick={() => repairDialog?.close()}>Cancel</button>
+          <button type="submit" class="button button--primary" disabled={!repairChanged}>Apply fix</button>
+        </div>
+      </div>
+    </form>
   </dialog>
 
   <dialog
@@ -3105,7 +3288,8 @@ Your audience is waiting!
   }
 
   .design-dialog,
-  .layout-dialog {
+  .layout-dialog,
+  .repair-dialog {
     width: min(54rem, calc(100vw - 2rem));
   }
 
@@ -3140,6 +3324,19 @@ Your audience is waiting!
 
   .design-preview {
     margin-top: 0.9rem;
+  }
+
+  .repair-context {
+    margin: 0.55rem 0 0.25rem;
+  }
+
+  .repair-preview {
+    margin-top: 0.8rem;
+  }
+
+  .repair-preview h3 {
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
   }
 
   .design-preview h3 {

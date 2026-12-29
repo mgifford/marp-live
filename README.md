@@ -212,7 +212,9 @@ runtime appearance slice, and
 registry and custom-CSS boundaries,
 [readability and examples](docs/readability-and-examples.md) for the rendered
  geometry heuristic, example decks and screenshots,
-[review](docs/review.md) for deterministic hints, source links and ignore/restore, and
+[review](docs/review.md) for deterministic hints, source links and ignore/restore,
+[repair and editorial aid](docs/repair-and-editorial.md) for previewed fixes, broader heuristics and contrast uncertainty,
+[the accessibility author guide](ACCESSIBILITY.md) for the practical checklist, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,
 toolbar/migration mappings and warnings. See
 [dependency security](docs/dependency-security.md) for the before/after

@@ -1,5 +1,5 @@
 /**
- * Capture the Phase 3.4 deterministic review panel.
+ * Capture the deterministic review panel and explicit repair preview (3.4/3.5).
  * Usage: pnpm build && node scripts/capture-review-panel.mjs
  */
 import { spawn } from 'node:child_process';
@@ -69,6 +69,15 @@ try {
   await sleep(150);
   await page.screenshot({ path: path.join(outputDir, 'review-panel-findings.png') });
   console.log('Wrote docs/screenshots/review-panel-findings.png');
+
+  const headingFinding = page.locator('.review-finding').filter({ hasText: 'Heading jumps from H1 to H3' });
+  await headingFinding.getByRole('button', { name: /Preview fix/ }).click();
+  const repairDialog = page.getByRole('dialog', { name: 'Preview suggested fix' });
+  await repairDialog.waitFor({ state: 'visible' });
+  await repairDialog.locator('.migration-diff').waitFor({ state: 'visible' });
+  await sleep(150);
+  await page.screenshot({ path: path.join(outputDir, 'review-repair-preview.png') });
+  console.log('Wrote docs/screenshots/review-repair-preview.png');
   await context.close();
 } finally {
   await browser.close();
