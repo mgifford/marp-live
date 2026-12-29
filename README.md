@@ -14,7 +14,7 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Local drafts**: Autosave, reload recovery, file import, and confirmed new/reset/clear flows
 - **Export**: Exact Markdown, versioned JSON or standalone HTML from the File menu
 - **Undo/recovery**: In-tab undo/redo plus a previous-draft recovery copy across reloads
-- **Marp-native source tools**: Format, Insert and Templates menus, renderer-derived topic/size chooser and native diagram/math/template insertions
+- **Marp-native source tools**: Format, Insert and Templates menus, renderer-derived theme/size chooser and native diagram/math/template insertions
 - **Review and repair**: Marp-token review findings with source links, local ignore/restore and previewed accessibility fixes
 - **Readability checks**: rendered slide-geometry overflow heuristics and sampled contrast with explicit uncertainty
 - **Metadata and spelling**: Optional deck metadata in Deck settings, a BCP 47 language field and persisted spellcheck control
