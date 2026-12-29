@@ -10,6 +10,7 @@ import { reviewDeck } from './review';
 import { DEFAULT_PRESENTATION_APPEARANCE, isPresentationAppearance } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
 import type { ReviewReport } from './review';
+import { projectAudienceMarkdown } from './export-source';
 
 type MarpCore = typeof import('@marp-team/marp-core').default;
 
@@ -673,6 +674,8 @@ function wrapInHtmlDocument(
 
 export interface RenderedDeck {
   html: string;
+  /** Markdown with speaker-only comments removed; use for audience-only exports. */
+  audienceMarkdown: string;
   deck: DeckOutline;
   review: ReviewReport | null;
   reviewError: string;
@@ -722,6 +725,7 @@ export function renderDeck(
         await renderMermaidDiagrams(template.content);
         resolve({
           html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance, audienceMode),
+          audienceMarkdown: projectAudienceMarkdown(markdown, slideTokens.flat()),
           deck,
           review,
           reviewError,
@@ -784,4 +788,16 @@ export async function renderMarp(
   theme: 'light' | 'dark' = 'light'
 ): Promise<string> {
   return (await renderDeck(markdown, theme)).html;
+}
+
+/**
+ * Render a standalone audience HTML document from a public projection that
+ * never contains speaker notes, resources or scripts in its source or payload.
+ */
+export async function renderAudienceMarp(
+  markdown: string,
+  theme: 'light' | 'dark' = 'light'
+): Promise<string> {
+  const projected = (await renderDeck(markdown, theme)).audienceMarkdown;
+  return (await renderDeck(projected, theme)).html;
 }

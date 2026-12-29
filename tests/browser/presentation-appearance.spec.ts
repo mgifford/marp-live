@@ -170,7 +170,7 @@ test('presentation appearance is keyboard-operable, reversible and leaves source
 
   const download = page.waitForEvent('download');
   await page.locator('details.file-menu summary').click();
-  await page.getByRole('button', { name: 'Export HTML (.html)', exact: true }).click();
+  await page.getByRole('button', { name: 'Export audience HTML (.html)', exact: true }).click();
   const html = await readFile(await (await download).path(), 'utf8');
   expect(html.match(/<body[^>]*data-presentation-appearance="([^"]+)"/)?.[1]).toBe('original');
   expect(html).toContain('<option value="enhanced">Enhanced contrast</option>');
@@ -284,7 +284,7 @@ test('standalone exported HTML starts Original and offers the appearance control
   await fillMarkdown(page, '# Standalone\n\n---\n\n# Second');
   const download = page.waitForEvent('download');
   await page.locator('details.file-menu summary').click();
-  await page.getByRole('button', { name: 'Export HTML (.html)', exact: true }).click();
+  await page.getByRole('button', { name: 'Export audience HTML (.html)', exact: true }).click();
   const html = await readFile(await (await download).path(), 'utf8');
   await page.goto('about:blank');
   await page.setContent(html);

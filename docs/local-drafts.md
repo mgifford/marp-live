@@ -103,11 +103,13 @@ The **File** menu in the workspace header provides:
 | --- | --- |
 | New deck… | Confirmed replacement with a minimal front-matter deck. |
 | Open Markdown or JSON… | Native file picker; `.md`/text or a Marp Live JSON envelope. |
-| Export Markdown (.md) | Exact current source string as UTF-8 (`slides.md`). |
-| Export JSON (.json) | Versioned envelope (`slides.json`). |
-| Export HTML (.html) | Existing standalone presentation export. |
+| Export Markdown (.md) | Exact current source string as UTF-8; title/date-safe filename; may contain speaker notes. |
+| Export JSON (.json) | Versioned envelope; title/date-safe filename; may contain speaker notes. |
+| Export audience HTML (.html) | Audience-only standalone presentation; speaker comments removed before rendering; no source payload. |
 | Reset to starter deck… | Advanced menu; confirmed replacement with the starter deck. |
 | Clear all local data… | Advanced menu; confirmed removal of this app's data and reload. |
+
+The File menu also states that Markdown/JSON are exact source copies which can include speaker notes, while audience HTML excludes speaker-only comments. Download names use the deck title and optional metadata date (for example `workshop-2026-03-22.html`), sanitized and bounded; the previous fixed `slides.*` names are retired.
 
 The JSON envelope is:
 

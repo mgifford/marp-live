@@ -257,7 +257,7 @@ test('exported title/closing template output keeps language and alt text and has
 
   const download = page.waitForEvent('download');
   await page.locator('details.file-menu summary').click();
-  await page.getByRole('button', { name: 'Export HTML (.html)', exact: true }).click();
+  await page.getByRole('button', { name: 'Export audience HTML (.html)', exact: true }).click();
   const html = await readFile(await (await download).path(), 'utf8');
   expect(html).toContain('<html lang="fr-CA">');
   expect(html).toContain(`alt="${imageAlt}"`);

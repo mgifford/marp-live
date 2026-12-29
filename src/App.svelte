@@ -9,6 +9,7 @@
   import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
   import type { DeckOutline } from '$lib/deck';
   import { buildAudienceUrl, buildPresenterUrl, createAudienceSession, saveAudienceSession } from '$lib/audience';
+  import { exportFileName } from '$lib/export-names';
   import { contrastFindings } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
   import { countReviewFindings, reviewRepairCandidate } from '$lib/review';
@@ -23,9 +24,6 @@
   } from '$lib/layout';
   import type { ThemePreference, WorkspacePane } from '$lib/layout';
   import {
-    HTML_FILE_NAME,
-    JSON_FILE_NAME,
-    MARKDOWN_FILE_NAME,
     MAX_IMPORT_BYTES,
     MAX_JSON_IMPORT_BYTES,
     NEW_DECK_MARKDOWN,
@@ -505,9 +503,9 @@ Replace this starter text with your first slide.
     isExporting = true;
     exportError = '';
     try {
-      const { renderMarp } = await import('$lib/marp');
-      const html = await renderMarp(markdownContent, theme);
-      downloadText(html, HTML_FILE_NAME, 'text/html;charset=utf-8');
+      const { renderAudienceMarp } = await import('$lib/marp');
+      const html = await renderAudienceMarp(markdownContent, theme);
+      downloadText(html, exportFileName(deckTitle, deck?.metadata.date ?? '', 'html'), 'text/html;charset=utf-8');
     } catch (error) {
       console.error('Export failed:', error);
       exportError = 'Unable to export slides.';
@@ -1807,13 +1805,13 @@ Replace this starter text with your first slide.
 
   function exportMarkdown(): void {
     exportError = '';
-    downloadText(get(markdown), MARKDOWN_FILE_NAME, 'text/markdown;charset=utf-8');
+    downloadText(get(markdown), exportFileName(deckTitle, deck?.metadata.date ?? '', 'md'), 'text/markdown;charset=utf-8');
     if (fileDetails) fileDetails.open = false;
   }
 
   function exportJson(): void {
     exportError = '';
-    downloadText(stringifyDeckExport(get(markdown), deckTitle), JSON_FILE_NAME, 'application/json;charset=utf-8');
+    downloadText(stringifyDeckExport(get(markdown), deckTitle), exportFileName(deckTitle, deck?.metadata.date ?? '', 'json'), 'application/json;charset=utf-8');
     if (fileDetails) fileDetails.open = false;
   }
 </script>
@@ -1875,10 +1873,11 @@ Replace this starter text with your first slide.
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>
           <hr class="menu-divider" />
+          <p class="menu-note">Markdown and JSON are exact source copies and can include speaker notes. Audience HTML excludes speaker-only comments.</p>
           <button type="button" class="menu-item" onclick={exportMarkdown} disabled={!draftReady}>Export Markdown (.md)</button>
           <button type="button" class="menu-item" onclick={exportJson} disabled={!draftReady}>Export JSON (.json)</button>
           <button type="button" class="menu-item" onclick={downloadHTML} disabled={isExporting || !draftReady}>
-            {isExporting ? 'Exporting HTML…' : 'Export HTML (.html)'}
+            {isExporting ? 'Exporting audience HTML…' : 'Export audience HTML (.html)'}
           </button>
         </div>
       </details>

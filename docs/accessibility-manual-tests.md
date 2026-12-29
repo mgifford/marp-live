@@ -27,7 +27,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-AUDIENCE-01 | Audience snapshot window | Chrome + NVDA or Safari + VoiceOver [versions]; optional physical touch | **Not executed** |
 | M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
 
-Automated evidence on this revision: 125 Vitest tests and 96 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 132 Vitest tests and 97 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -171,7 +171,7 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 2. Run through the modes on a heading/body/link/slide, table, code block, blockquote, image, Mermaid and math slide. Check with actual room light/projector for legibility, clipping and colour-only meaning. Also check `prefers-contrast`/forced colors and reduced-motion settings; forced colors should remain authoritative.
 3. Compare **Editor theme** changes: they affect the workspace chrome, not the runtime slide palette. Switch editor theme and confirm runtime selection remains; change authored `theme`/`style` in a fresh source and confirm appearance remains separate. Check the exact #23 gradient example: Marp's `backgroundColor` directive can mask the `style` gradient in Original (see `presentation-appearance.md`).
 4. Use a slide with `![bg]` background image. Confirm the media keeps its colour and is not inverted. Record whether its authored colours remain readable in the chosen mode; the override deliberately excludes these slides.
-5. Exit and re-enter presentation: the explicit choice stays for this page. Reload the page: it resets to Original. Export HTML while a mode is selected and open it: it starts Original and its own selector works without the editor. Source text and undo state must be unchanged by all of this.
+5. Exit and re-enter presentation: the explicit choice stays for this page. Reload the page: it resets to Original. Export audience HTML while a mode is selected and open it: it starts Original and its own selector works without the editor. Source text and undo state must be unchanged by all of this.
 6. Record the actual projector/brightness, OS/browser/AT versions, chosen mode, slide samples and any contrast or media limitation. Read [presentation appearance](presentation-appearance.md) for guidance. No pass is claimed from the computed contrast samples alone.
 
 ## M-DRAFT-01 — Drafts, errors, recovery and multi-tab with AT
@@ -192,7 +192,7 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 
 ## M-EXPORT-01 — Standalone exported HTML and authored content
 
-1. Export HTML from a representative deck (headings, link, image alt, table, math, Mermaid with accTitle/accDescr, title/closing template). Open the `.html` file directly, with network unavailable; confirm slide navigation, Present slides, Escape/Exit and focus restoration work without the editor.
+1. Export audience HTML from a representative deck (headings, link, image alt, table, math, Mermaid with accTitle/accDescr, title/closing template). Open the `.html` file directly, with network unavailable; confirm slide navigation, Present slides, Escape/Exit and focus restoration work without the editor.
 2. Configure `lang: fr-CA`; verify the exported document `lang` is `fr-CA` (automated `ACC`/unit asserts). Read the slides with NVDA/VoiceOver and confirm heading order, alt labels, table headers, math alternative, Mermaid description and logical order. Check keyboard focus and zoom at 200%/400%.
 3. Do not treat axe on a synthetic fixture as proof for author-content colors, complex diagrams, external images or font choice. Record authored content concerns separately; author guidance is in [presentation accessibility](presentation-accessibility.md).
 

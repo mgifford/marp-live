@@ -119,9 +119,9 @@ test('renders Marp and Mermaid without author scripts; exports HTML', async ({ p
   expect(await section.evaluate(el => getComputedStyle(el).color)).toBe(slideColor);
 
   const download = page.waitForEvent('download');
-  await exportFromFileMenu(page, 'Export HTML (.html)');
+  await exportFromFileMenu(page, 'Export audience HTML (.html)');
   const file = await download;
-  expect(file.suggestedFilename()).toBe('slides.html');
+  expect(file.suggestedFilename()).toBe('first.html');
   const html = await readFile(await file.path(), 'utf8');
   expect(html).toContain('Content-Security-Policy');
   expect(html).toContain('data:image/svg+xml');
@@ -206,7 +206,7 @@ test('theme changes do not replace the rendered slide document', async ({ page }
 test('standalone HTML can present and exit without the editor', async ({ page }) => {
   await fillMarkdown(page, '# First\n\n---\n\n# Second');
   const download = page.waitForEvent('download');
-  await exportFromFileMenu(page, 'Export HTML (.html)');
+  await exportFromFileMenu(page, 'Export audience HTML (.html)');
   const exported = await download;
   const html = await readFile(await exported.path(), 'utf8');
   // Load the exported file as a top-level document without a service or editor.
@@ -228,7 +228,7 @@ test('standalone HTML can present and exit without the editor', async ({ page })
 test('presentation controls fit a narrow viewport and forced-colors mode', async ({ page }) => {
   await fillMarkdown(page, '# First\n\n---\n\n# Second');
   const download = page.waitForEvent('download');
-  await exportFromFileMenu(page, 'Export HTML (.html)');
+  await exportFromFileMenu(page, 'Export audience HTML (.html)');
   const html = await readFile(await (await download).path(), 'utf8');
   await page.goto('about:blank');
   await page.setContent(html);
