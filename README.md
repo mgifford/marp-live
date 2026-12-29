@@ -14,6 +14,7 @@ A local-first Marp Markdown authoring workspace, built with Svelte, Vite, and Ma
 - **Local drafts**: Autosave, reload recovery, file import, and confirmed new/reset/clear flows
 - **Export**: Exact Markdown, versioned JSON or standalone HTML from the File menu
 - **Clean audience view**: separate `audience/` route with snapshot, deep links, TOC, keyboard/touch controls and runtime appearance
+- **Presenter view**: `presenter/` workspace with native current/next previews, speaker support, outline, local timer, persisted layout controls and two-way session-scoped audience sync
 - **Undo/recovery**: In-tab undo/redo plus a previous-draft recovery copy across reloads
 - **Marp-native source tools**: Format, Insert and Templates menus, renderer-derived theme/size chooser and native diagram/math/template insertions
 - **Review and repair**: Marp-token review findings with source links, local ignore/restore and previewed accessibility fixes
@@ -218,6 +219,7 @@ registry and custom-CSS boundaries,
  geometry heuristic, example decks and screenshots,
 [review](docs/review.md) for deterministic hints, source links and ignore/restore,
 [audience view](docs/audience-view.md) for the clean Phase 4A snapshot route, deep links and controls,
+[presenter view](docs/presenter-view.md) for the Phase 4B presenter workspace, sync authority, timer, layout and limits,
 [repair and editorial aid](docs/repair-and-editorial.md) for previewed fixes, broader heuristics and contrast uncertainty,
 [the accessibility author guide](ACCESSIBILITY.md) for the practical checklist, and
 [Marp-native source tools](docs/source-tools.md) for Phase 2C metadata,

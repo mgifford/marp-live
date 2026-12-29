@@ -19,6 +19,7 @@ export default defineConfig({
       input: {
         main: path.resolve('./index.html'),
         audience: path.resolve('./audience/index.html'),
+        presenter: path.resolve('./presenter/index.html'),
       },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',

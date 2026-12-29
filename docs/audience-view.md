@@ -6,6 +6,8 @@ Snapshot: 29 December 2026, on top of merged #36 (`4d29fb1`). A clean, read-only
 
 ## Opening it
 
+For the related presenter workspace, native current/next previews and two-way session-scoped synchronization, see [presenter view](presenter-view.md).
+
 Use **File → Open audience view**. This stores a snapshot of the current Markdown and opens `/marp-live/audience/?session=<id>#slide=N` in a new window. The URL uses the deployment base path, so it works under GitHub Pages and on reload. The current active slide is included; the current presentation appearance is included when it is not Original.
 
 The snapshot is independent of later source edits: editing the deck does not mutate an open audience window or its saved link. Choose **File → Open audience view** again for a new snapshot. Presenter notes are not rendered in the audience document and the editor, outline and review controls do not exist there.
@@ -45,7 +47,7 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 - Unit: `src/lib/__tests__/audience.test.ts` (snapshot validation, base-path URL builder, hash/query parsing, appearance and invalid-state fallback, local bounded storage); `src/lib/__tests__/marp.test.ts` (audience-only runtime chrome and slide messages).
 - Browser: `tests/browser/audience-view.spec.ts` — launcher/popup route, base path, clean canvas/no editor/notes, source-edit independence, keyboard navigation from parent and iframe, hash deep link + reload, appearance link persistence, TOC focus restoration, invalid-state recovery, compact reflow/axe, missing-session error and popup-blocked alert.
 - The production verifier checks the `/audience/` entry/assets and runs the launcher → audience → keyboard → TOC smoke path after deployment.
-- Totals at this branch: **104 unit / 84 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
+- Totals at this branch: **117 unit / 90 browser tests**. No new dependency, network service, or CSP/sandbox weakening. The screenshot script is `scripts/capture-audience-view.mjs`.
 
 ## Limitations and deferred work
 

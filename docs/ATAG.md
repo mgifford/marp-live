@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 29 December 2026, merged main `4d29fb16e7ca5c2768596c9340205c0f8717bc32` (after PR #36), updated for Phase 3.1–3.6 and the Phase 4A audience-view slice on this branch.
+**Evaluation snapshot:** 29 December 2026, merged main `80411d42e25abb0567c9937b03d4538a83e90f35` (after PR #37), the #38 audience-race hotfix and Phase 4B presenter slice on this branch.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
@@ -21,12 +21,13 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **LAYOUT** — `tests/browser/layout-check.spec.ts` and `src/lib/__tests__/layout-check.test.ts`: rendered geometry overflow/near-edge warnings, dialog axe/focus/navigation, no source changes; `docs/readability-and-examples.md` records the limits and example evidence.
 - **REVIEW** — `tests/browser/review-panel.spec.ts`, `src/lib/__tests__/review-rules.test.ts` and `review.test.ts`: Marp-token-derived language/metadata/heading/image/link findings, counts/basis labels, source navigation, local ignore/restore, clean/malformed and compact states; `docs/review.md` records limits.
 - **AUDIENCE** — `tests/browser/audience-view.spec.ts` and `src/lib/__tests__/audience.test.ts`: clean snapshot route, base-path deep links/reload, keyboard + iframe sync, TOC/focus, appearance persistence, invalid-state recovery and missing-session error; [audience view](audience-view.md) records limits.
+- **PRESENTER** — `tests/browser/presenter-view.spec.ts`, `src/lib/__tests__/presentation-sync.test.ts`, `presenter-timer.test.ts` and `presenter-preferences.test.ts`: native current/next previews, notes privacy, bidirectional sync/isolation/reconnect, invalid-state recovery, timer, persisted layout, forced colors and focus; [presenter view](presenter-view.md) records authority and limits.
 - **EDITORIAL** — `tests/browser/review-panel.spec.ts`, `src/lib/__tests__/review-rules.test.ts`, `contrast.test.ts` and `review.test.ts`: preview-fix dialogs, editable repairs with autosave/undo, broader heuristics, computed contrast and uncertainty; [repair and editorial aid](repair-and-editorial.md) and [ACCESSIBILITY.md](../ACCESSIBILITY.md) record the practical checklist and limits.
 - **DRAFT** — `tests/browser/draft.spec.ts` and `tests/browser/draft-reliability.spec.ts`: save/recovery/undo, imports, conflict, storage failures and multi-tab behaviour.
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **104 unit tests and 84 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6 and Phase 4A audience slices. Automated results are indicators, not conformance.
+- At this snapshot: **117 unit tests and 90 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6, Phase 4A audience and Phase 4B presenter slices. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 
@@ -217,7 +218,11 @@ Preview→accept/cancel fixes, editable alt/link proposals, heading and plain-la
 
 ## Phase 4A update — clean audience view (#12)
 
-The standalone audience snapshot route is documented in [audience view](audience-view.md). It has its own file entry, local session snapshot, deep links, keyboard/touch controls, TOC dialog, runtime appearance and fullscreen fallback. No editor or presenter notes are rendered. Progressive disclosure/reveal remains intentionally unimplemented, and presenter sync is still #9/#12 Phase 4B. Manual `M-AUDIENCE-01` remains Not executed.
+The standalone audience snapshot route is documented in [audience view](audience-view.md). It has its own file entry, local session snapshot, deep links, keyboard/touch controls, TOC dialog, runtime appearance and fullscreen fallback. No editor or presenter notes are rendered. Progressive disclosure/reveal remained intentionally unimplemented at 4A; presenter sync is now documented in [presenter view](presenter-view.md). Manual `M-AUDIENCE-01` remains Not executed.
+
+## Phase 4B update — presenter workspace and synchronized audience (#9)
+
+The [presenter view](presenter-view.md) adds native current/next previews, presenter-only speaker support, an actionable outline and a local timer. Same-session slide/appearance state is synchronized both ways with session-scoped revision ordering, BroadcastChannel plus storage-event fallback, reconnect and invalid-state correction. Layout order/size/minimize/lock are persisted and keyboard-operable. Captions, reveal, offline handoff and remote sync remain deferred; manual `M-PRESENTER-01` remains Not executed.
 
 ## What is still not established
 

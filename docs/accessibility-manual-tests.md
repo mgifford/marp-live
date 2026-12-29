@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 29 December 2026, merged main `4d29fb16e7ca5c2768596c9340205c0f8717bc32` after PR #36 and the Phase 4A audience branch.
+Snapshot: 29 December 2026, merged main `80411d42e25abb0567c9937b03d4538a83e90f35` after PR #37, the audience-race hotfix #38 and the Phase 4B presenter branch.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -24,8 +24,10 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-EXPORT-01 | Desktop and phone | Chrome, Firefox, Safari [versions]; optionally the same AT as M-AT-01/03 | **Not executed** |
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
+| M-AUDIENCE-01 | Audience snapshot window | Chrome + NVDA or Safari + VoiceOver [versions]; optional physical touch | **Not executed** |
+| M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
 
-Automated evidence on this revision: 104 Vitest tests and 84 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 117 Vitest tests and 90 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -194,6 +196,8 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 2. Configure `lang: fr-CA`; verify the exported document `lang` is `fr-CA` (automated `ACC`/unit asserts). Read the slides with NVDA/VoiceOver and confirm heading order, alt labels, table headers, math alternative, Mermaid description and logical order. Check keyboard focus and zoom at 200%/400%.
 3. Do not treat axe on a synthetic fixture as proof for author-content colors, complex diagrams, external images or font choice. Record authored content concerns separately; author guidance is in [presentation accessibility](presentation-accessibility.md).
 
+
+
 ## Gaps that remain after the automated suite
 
 - Actual screen-reader speech/quality on NVDA (Firefox and Chrome) and VoiceOver/Safari is **not verified**.
@@ -203,3 +207,21 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 - ATAG Part B diagnostics/checking, template accessibility identification, repair assistance and tutorial/index are future work in #11 and #24.
 
 When a session is completed, replace the relevant `Not executed` row with the date/commit/platform/browser/AT versions and result, and link the evidence artifact. Until then the baseline must not report these as passed.
+
+## Gaps that remain after the automated suite
+
+- Actual screen-reader speech/quality on NVDA (Firefox and Chrome) and VoiceOver/Safari is **not verified**.
+- Actual 200%/400% browser zoom, OS zoom/magnification and text-spacing overrides are **not verified**.
+- Real Windows Contrast Themes, physical touch and user font/contrast preferences are **not verified**.
+- Authored-slide contrast and semantics, complex Mermaid explanations, authored external media and exported-file accessibility are author/content review topics, not established by the editor axe run.
+- ATAG Part B diagnostics/checking, template accessibility identification, repair assistance and tutorial/index are future work in #11 and #24.
+
+When a session is completed, replace the relevant `Not executed` row with the date/commit/platform/browser/AT versions and result, and link the evidence artifact. Until then the baseline must not report these as passed.
+
+## M-PRESENTER-01 — Presenter synchronization, timer and layout
+
+1. Open a deck with labelled notes/resources/script, several slide headings and a `durationMinutes` value. Choose **File → Open presenter view** in Chrome/Firefox, confirm a new `/presenter/` window opens under the base path with the titled current/next native previews, support text, outline and timer. Verify the audience window from its **Open audience window** button never exposes notes/resources/script in its DOM, URL or messages.
+2. With both windows open, add a second session by using **File → Open presenter view** again. Navigate in each pair and confirm only the same session moves; check no screen steals focus. Close/reopen an audience window and confirm it reconnects to the current slide/appearance. Block pop-ups and confirm the presenter's alert names the blocked audience window.
+3. Keyboard: Tab through header actions, appearance select, lock, panel Earlier/Later, Minimize/Restore, Wider/Narrower, outline, timer actions and checkbox; confirm logical order, visible focus, no trap in the preview iframe and focus stays on the moved/minimized panel control. Test repeated reordering, reset layout and the lock toggle. At 390 px and 200%/400% zoom confirm no lost controls; browser zoom must not distort slide geometry.
+4. Timer: test manual start/pause/reset, ±1 minute, slide-1 → slide-2 auto-start (only when enabled), resuming after pause, a time-up boundary and the pacing labels. Confirm remaining/elapsed/progress are readable and only the short pacing band (not every tick) is a live update; check with reduced motion and forced colors. Do not mark this from the automated clock/emulation tests.
+5. With NVDA/VoiceOver, inspect `Slide N of M — title` status, timer progress bar names/values, outline `aria-current`, panel disclosure/pressed state, notes heading order and timer announcement. Repeat in forced colors with a physical display/projector, keyboard-only and pointer/touch. Record browser/AT versions, exact viewport/zoom, commit and evidence; note any arbitrary authored slide contrast limits separately.

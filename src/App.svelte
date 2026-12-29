@@ -8,7 +8,7 @@
   import './styles.css';
   import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
   import type { DeckOutline } from '$lib/deck';
-  import { buildAudienceUrl, createAudienceSession, saveAudienceSession } from '$lib/audience';
+  import { buildAudienceUrl, buildPresenterUrl, createAudienceSession, saveAudienceSession } from '$lib/audience';
   import { contrastFindings } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
   import { reviewRepairCandidate } from '$lib/review';
@@ -542,21 +542,31 @@ Your audience is waiting!
     if (canPresent) presentRequest += 1;
   }
 
-  function openAudienceView(): void {
+  function openPresentationWindow(route: 'audience' | 'presenter'): void {
     if (!draftReady) return;
     const snapshot = createAudienceSession(get(markdown), deckTitle, presentationAppearance);
     if (!saveAudienceSession(snapshot)) {
-      deckMessage = 'The audience snapshot could not be saved on this device. Check browser storage, then try again.';
+      deckMessage = `The ${route} snapshot could not be saved on this device. Check browser storage, then try again.`;
       return;
     }
-    const url = buildAudienceUrl(document.baseURI, snapshot.id, activeSlideIndex, presentationAppearance);
+    const url = route === 'audience'
+      ? buildAudienceUrl(document.baseURI, snapshot.id, activeSlideIndex, presentationAppearance)
+      : buildPresenterUrl(document.baseURI, snapshot.id, activeSlideIndex, presentationAppearance);
     if (fileDetails) fileDetails.open = false;
     const opened = window.open(url, '_blank');
     if (!opened) {
-      deckMessage = 'The audience window was blocked. Allow pop-ups for this page and choose Open audience view again.';
+      deckMessage = `The ${route} window was blocked. Allow pop-ups for this page and choose Open ${route} view again.`;
       return;
     }
     try { opened.opener = null; } catch { /* The new window already has its own browsing context. */ }
+  }
+
+  function openAudienceView(): void {
+    openPresentationWindow('audience');
+  }
+
+  function openPresenterView(): void {
+    openPresentationWindow('presenter');
   }
 
   function setEditorPercent(value: number): void {
@@ -1862,6 +1872,7 @@ Your audience is waiting!
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>
           <button type="button" class="menu-item" onclick={openAudienceView} disabled={!draftReady}>Open audience view</button>
+          <button type="button" class="menu-item" onclick={openPresenterView} disabled={!draftReady}>Open presenter view</button>
           <hr class="menu-divider" />
           <button type="button" class="menu-item" onclick={exportMarkdown} disabled={!draftReady}>Export Markdown (.md)</button>
           <button type="button" class="menu-item" onclick={exportJson} disabled={!draftReady}>Export JSON (.json)</button>
@@ -2152,6 +2163,14 @@ Your audience is waiting!
           without the editor or presenter notes. That window has its own slide controls, contents dialog,
           appearance selector, deep links and fullscreen fallback. This editor's slide position is included;
           later source edits do not change the snapshot until you open it again.
+        </p>
+        <p>
+          <strong>File → Open presenter view</strong> opens a presenter workspace for the same kind of snapshot,
+          with current and next native previews, notes, outline, timer and layout controls. Use its
+          <strong>Open audience window</strong> button to start a synchronized same-browser audience window.
+          Slide and appearance navigation is shared both ways and validated per session; the timer is presenter-only.
+          Enable auto-start to begin timing on the move from slide 1 to slide 2. Panel layout, width, minimize and
+          slide-control lock are local preferences. Source edits still require a fresh snapshot.
         </p>
         <h3>Keyboard</h3>
         <ul>

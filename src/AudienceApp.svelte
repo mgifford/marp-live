@@ -5,6 +5,8 @@
   import { isPresentationAppearance, PRESENTATION_APPEARANCE_VALUES } from '$lib/presentation-appearance';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
   import { loadAudienceSession, parseAudienceLocation, updateAudienceUrl } from '$lib/audience';
+  import { createPresentationSync, readPresentationState } from '$lib/presentation-sync';
+  import type { PresentationState, PresentationSync } from '$lib/presentation-sync';
   import type { AudienceSession } from '$lib/audience';
   import './styles.css';
 
@@ -37,6 +39,7 @@
   let isFullscreen = $state(false);
   let fullscreenError = $state('');
   let fullscreenAvailable = $state(true);
+  let presentationSync: PresentationSync | null = null;
 
   const slides = $derived(deck?.slides ?? []);
   const slideTitle = $derived(
@@ -76,7 +79,8 @@
       return;
     }
     session = stored;
-    appearance = target.appearance ?? stored.appearance;
+    const shared = readPresentationState(stored.id);
+    appearance = target.appearance ?? shared?.appearance ?? stored.appearance;
     try {
       const rendered = await renderDeck(stored.markdown, 'light', appearance, true);
       deck = rendered.deck;
@@ -84,7 +88,7 @@
       if (slideCount === 0) throw new Error('No slides were produced.');
       html = rendered.html;
       let problem = target.problem;
-      let requested = target.slideIndex ?? 0;
+      let requested = target.slideIndex ?? (shared && shared.slideIndex < slideCount ? shared.slideIndex : 0);
       if (requested < 0 || requested >= slideCount) {
         problem = `${problem ? `${problem} ` : ''}This deck has ${slideCount} slides; showing slide 1.`.trim();
         requested = 0;
@@ -93,6 +97,11 @@
       notice = problem;
       phase = 'ready';
       await tick();
+      presentationSync = createPresentationSync(stored.id, applyRemoteState);
+      const existing = presentationSync.state;
+      if (!existing || existing.slideIndex !== currentSlide || existing.appearance !== appearance) {
+        presentationSync.publish(currentSlide, appearance);
+      }
       mainElement?.focus({ preventScroll: true });
       rewriteUrl();
     } catch (error) {
@@ -120,6 +129,7 @@
     } else if (event.data?.type === 'presentation-appearance' && isPresentationAppearance(event.data.appearance)) {
       appearance = event.data.appearance;
       rewriteUrl();
+      presentationSync?.publish(currentSlide, appearance);
     } else if (event.data?.type === 'exit-fullscreen-request') {
       if (document.fullscreenElement) void document.exitFullscreen();
       else if (controlsOpen) {
@@ -127,6 +137,24 @@
         controlsButton?.focus();
       }
     }
+  }
+
+  function applyRemoteState(next: PresentationState): void {
+    if (!session || next.sessionId !== session.id || phase !== 'ready') return;
+    if (next.slideIndex < 0 || next.slideIndex >= slideCount) {
+      // Correct an invalid writer with a newer valid revision.
+      presentationSync?.publish(currentSlide, appearance);
+      return;
+    }
+    if (next.appearance !== appearance) {
+      appearance = next.appearance;
+      iframeElement?.contentWindow?.postMessage({ type: 'preview-presentation-appearance', appearance }, '*');
+    }
+    if (next.slideIndex !== currentSlide) {
+      currentSlide = next.slideIndex;
+      postSlide();
+    }
+    rewriteUrl();
   }
 
   function handleLocationChange(): void {
@@ -150,6 +178,7 @@
     }
     notice = problem;
     if (target.slideIndex === null || target.slideIndex >= slideCount || target.appearance) rewriteUrl();
+    if (problem === '') presentationSync?.publish(currentSlide, appearance);
   }
 
   function goToSlide(index: number): void {
@@ -159,6 +188,7 @@
     currentSlide = next;
     postSlide();
     rewriteUrl();
+    presentationSync?.publish(currentSlide, appearance);
   }
 
   function changeAppearance(event: Event): void {
@@ -167,6 +197,7 @@
     appearance = value;
     iframeElement?.contentWindow?.postMessage({ type: 'preview-presentation-appearance', appearance }, '*');
     rewriteUrl();
+    presentationSync?.publish(currentSlide, appearance);
   }
 
   function toggleControls(): void {
@@ -260,6 +291,8 @@
       window.removeEventListener('message', onMessage);
       window.removeEventListener('hashchange', handleLocationChange);
       document.removeEventListener('keydown', handleKeydown);
+      presentationSync?.close();
+      presentationSync = null;
     };
   });
 </script>
