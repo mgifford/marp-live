@@ -230,6 +230,7 @@ audit, the tightly scoped overrides and their removal conditions, and the
 weekly/Dependabot follow-up. See [export inventory](docs/export-inventory.md) for current formats, filenames and the audience/speaker privacy boundary,
 [handout and notes](docs/handout-and-notes.md) for the accessible text handout and opt-in speaker-material export,
 [print and PDF](docs/print-and-pdf.md) for 1-up/4-up layouts, print constraints and Marp CLI guidance,
+[offline bundle](docs/export-bundle.md) for deterministic ZIP contents, manifest checksums, asset allowlists and ODP/PPTX feasibility,
 [load budget](docs/load-budget.md) for the
 repeatable Playwright method, measured transfers and enforced budgets.
 
