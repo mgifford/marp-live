@@ -1,6 +1,6 @@
 # ATAG 2.0 and WCAG 2.2 AA accessibility baseline
 
-**Evaluation snapshot:** 29 December 2026, merged main `80411d42e25abb0567c9937b03d4538a83e90f35` (after PR #37), the #38 audience-race hotfix and Phase 4B presenter slice on this branch.
+**Evaluation snapshot:** 29 December 2026, merged main `c797aa6` (after PR #38), the Phase 4B presenter branch and the heading-order review follow-up on this branch.
 
 **Scope:** the Marp Live web authoring UI, its preview, and representative exported standalone HTML.
 
@@ -27,7 +27,7 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **117 unit tests and 90 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6, Phase 4A audience and Phase 4B presenter slices. Automated results are indicators, not conformance.
+- At this snapshot: **120 unit tests and 91 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6, Phase 4A audience, Phase 4B presenter and heading-order follow-up slices. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 
@@ -91,7 +91,7 @@ ATAG Part B success criteria. Part B is incremental with issues #11 and #24; the
 | [B.2.4.4 Accessible Template Options (Enhanced)](https://www.w3.org/TR/ATAG20/#sc_b244) | AAA | not evaluated — AAA; all templates have not been audited to WCAG AA. | No AAA claim; M-TOOLS-01. |
 | [B.2.5.1 Accessible Pre-Authored Content Options](https://www.w3.org/TR/ATAG20/#sc_b251) | AA | not evaluated — Starter/pre-authored content has not been audited as a set of accessible options. | Future review of starter deck; Manual M-AT-01. |
 | [B.2.5.2 Identify Pre-Authored Content Accessibility](https://www.w3.org/TR/ATAG20/#sc_b252) | AA | not applicable — There is no pre-authored content selection mechanism. | No procedure. |
-| [B.3.1.1 Checking Assistance (WCAG)](https://www.w3.org/TR/ATAG20/#sc_b311) | A–AAA* | partial — Deterministic review checks document language, malformed metadata, heading jumps, empty image alt and link text from Marp tokens; it does not cover all WCAG criteria and is not a conformance result. | REVIEW browser/unit tests; `docs/review.md`; Manual M-REVIEW-01 (not executed). |
+| [B.3.1.1 Checking Assistance (WCAG)](https://www.w3.org/TR/ATAG20/#sc_b311) | A–AAA* | partial — Deterministic review checks document language, malformed metadata, deck-wide heading order (first heading and deep jumps), empty image alt and link text from Marp tokens; it does not cover all WCAG criteria and is not a conformance result. | REVIEW browser/unit tests; `docs/review.md`; Manual M-REVIEW-01 (not executed). |
 | [B.3.1.2 Help Authors Decide](https://www.w3.org/TR/ATAG20/#sc_b312) | A | partial — Findings distinguish detected patterns from heuristics and include plain why/suggestion text; they do not decide every accessibility question and some checks are deferred. | REVIEW browser tests; `docs/review.md`; Manual M-REVIEW-01. |
 | [B.3.1.3 Help Authors Locate](https://www.w3.org/TR/ATAG20/#sc_b313) | A | partial — Each finding names its slide/source line and has Go to source, which moves focus/caret to that line; deck-wide findings point at the front matter. Not every criterion or content type has a check yet. | REVIEW browser tests (including compact tabs); Manual M-REVIEW-01. |
 | [B.3.1.4 Status Report](https://www.w3.org/TR/ATAG20/#sc_b314) | AA | partial — The review panel reports active totals, per-slide counts, errors/warnings/heuristics and local ignored items. It is not a complete criterion-level conformance report. | REVIEW browser tests; `docs/review.md`; Manual M-REVIEW-01. |
