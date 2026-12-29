@@ -22,5 +22,6 @@ describe('safe export filenames', () => {
     expect(long.endsWith('-')).toBe(false);
     expect(exportFileName('Deck', '', '.MD')).toBe('deck.md');
     expect(exportFileName('Deck', '', '../')).toBe('deck.txt');
+    expect(exportFileName('Talk', '2026-03-22', 'html', 'handout')).toBe('talk-2026-03-22-handout.html');
   });
 });

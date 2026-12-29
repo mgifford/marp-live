@@ -126,7 +126,7 @@ add a second slide renderer or parser to normal authoring.
 ## Automated evidence
 
 `pnpm lint`, `pnpm type-check`, `pnpm exec vitest run` and `pnpm test:browser`
-pass with 0 lint errors, 0 Svelte/TypeScript warnings, 132 unit tests and 97
+pass with 0 lint errors, 0 Svelte/TypeScript warnings, 137 unit tests and 100
 Chromium tests at this commit. Phase 2B adds draft, import, confirmation,
 recovery, quota/fallback, undo and multi-tab coverage; its detail is in
 [local drafts](local-drafts.md#coverage). Phase 2C adds metadata/settings,

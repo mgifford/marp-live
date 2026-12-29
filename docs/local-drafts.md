@@ -106,6 +106,7 @@ The **File** menu in the workspace header provides:
 | Export Markdown (.md) | Exact current source string as UTF-8; title/date-safe filename; may contain speaker notes. |
 | Export JSON (.json) | Versioned envelope; title/date-safe filename; may contain speaker notes. |
 | Export audience HTML (.html) | Audience-only standalone presentation; speaker comments removed before rendering; no source payload. |
+| Handout and notes… | Opens the handout dialog: opt-in speaker notes/resources/script; semantic handout preview/save HTML; separate speaker-notes Markdown export. |
 | Reset to starter deck… | Advanced menu; confirmed replacement with the starter deck. |
 | Clear all local data… | Advanced menu; confirmed removal of this app's data and reload. |
 
