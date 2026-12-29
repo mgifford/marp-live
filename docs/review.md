@@ -1,6 +1,6 @@
 # Deterministic review engine and panel (Phase 3.4 / #11)
 
-Snapshot: 28 December 2026, after merged #33 (`a66121f`). This is the first #11 slice: deterministic findings in the support pane before speculative language or AI assistance. It reads Marp's slide tokens plus metadata and source maps; it does not independently re-parse slide content and it never edits the Markdown. Contrast, reading order, language-sensitive spelling and automatic repairs remain later work (3.5).
+Snapshot: 28 December 2026, after merged #33 (`a66121f`). This covers the first #11 review slice: deterministic findings in the support pane before speculative language or AI assistance. It reads Marp's slide tokens plus metadata and source maps; it does not independently re-parse slide content and it never edits Markdown. The later [repair and editorial aid](repair-and-editorial.md) slice adds preview→accept/cancel fixes, broader heuristics and contrast uncertainty; reading order and broad spelling/quality judgment remain manual.
 
 ![Review panel showing grouped findings](screenshots/review-panel-findings.png)
 
@@ -50,9 +50,9 @@ Why the line numbers are trustworthy:
 
 - Unit (`src/lib/__tests__/review.test.ts`, `review-rules.test.ts`): decorative convention, counts, normalization, clean deck, missing/decorative alt, heading/link heuristic labels and line maps, language missing/invalid/non-text, malformed YAML, literal raw-HTML text not misread, no-source-map fallback.
 - Browser (`tests/browser/review-panel.spec.ts`): grouped per-slide counts and severity/basis labels, source navigation line/caret and source equality, ignore→Restore focus and reload persistence, clean and malformed states, desktop/narrow axe, compact Support-tab flow.
-- Test totals after 3.4: **88 unit / 73 browser**. The new screenshot is reproducible with `pnpm build && node scripts/capture-review-panel.mjs`.
+- Test totals after 3.5: **98 unit / 79 browser**. The new screenshot is reproducible with `pnpm build && node scripts/capture-review-panel.mjs`.
 - New manual scenario: **M-REVIEW-01 — Not executed** in the [manual ledger](accessibility-manual-tests.md). No ATAG/WCAG conformance claim follows from these automated checks.
 
-## Deferred to 3.5
+## 3.5 extension and still deferred
 
-Preview→accept/cancel source repairs and undo, broader heuristic quality checks (alt quality, diagram descriptions, reading order/density, contrast uncertainty, spelling/plain-language suggestions with local dictionary capability and no required network), a broader practical author checklist and `ACCESSIBILITY.md`, and criterion-level evidence completion. #11 remains open until that acceptance and its manual evidence exist.
+The [repair and editorial aid](repair-and-editorial.md) slice adds preview→accept/cancel repairs with undo, alt-quality/Mermaid/notes-only/plain-language heuristics, computed contrast and uncertainty sampling, and the root [ACCESSIBILITY.md](../ACCESSIBILITY.md) checklist. Reading-order analysis, language-sensitive spelling, broader plain-language advice, criterion-level evidence completion and manual AT/zoom evidence remain open; #11 stays open until that manual acceptance exists.

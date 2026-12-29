@@ -8,6 +8,8 @@
   import { isSlideLayoutMeasurement } from '$lib/layout-check';
   import type { SlideLayoutMeasurement } from '$lib/layout-check';
   import type { ReviewReport } from '$lib/review';
+  import { isContrastReport } from '$lib/contrast';
+  import type { ContrastReport } from '$lib/contrast';
 
   let {
     markdown,
@@ -22,6 +24,7 @@
     presentationAppearance = $bindable<PresentationAppearance>('original'),
     layoutRequest,
     onLayoutReport,
+    onContrastReport,
   }: {
     markdown: Writable<string>;
     theme: 'light' | 'dark';
@@ -35,6 +38,7 @@
     presentationAppearance?: PresentationAppearance;
     layoutRequest: number;
     onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
+    onContrastReport: (report: ContrastReport) => void;
   } = $props();
 
   let iframeContent = $state('');
@@ -49,6 +53,7 @@
   let fullscreenLauncher: HTMLElement | null = null;
   let lastPresentRequest = 0;
   let lastLayoutRequest = 0;
+  let lastContrastRequest = 0;
 
   const safeActiveSlide = $derived(
     slideCount > 0 ? Math.min(Math.max(activeSlideIndex, 0), slideCount - 1) : 0,
@@ -149,6 +154,10 @@
       && Array.isArray(event.data.measurements)
       && event.data.measurements.every(isSlideLayoutMeasurement)) {
       onLayoutReport(Number(event.data.requestId), event.data.measurements);
+    } else if (event.data?.type === 'contrast-report'
+      && event.data.requestId === lastContrastRequest
+      && isContrastReport(event.data)) {
+      onContrastReport(event.data);
     }
   }
 
@@ -180,6 +189,12 @@
     if (request === lastLayoutRequest || !isFrameReady) return;
     lastLayoutRequest = request;
     iframeElement?.contentWindow?.postMessage({ type: 'request-layout-report', requestId: request }, '*');
+  });
+
+  $effect(() => {
+    if (!isFrameReady) return;
+    lastContrastRequest += 1;
+    iframeElement?.contentWindow?.postMessage({ type: 'request-contrast-report', requestId: lastContrastRequest }, '*');
   });
 
   $effect(() => {

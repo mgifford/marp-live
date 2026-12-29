@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 88 Vitest tests and 73 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 98 Vitest tests and 79 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -117,6 +117,19 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 3. Deny fullscreen permission or use a browser without the API: confirm the `Fullscreen is unavailable in this browser.` alert is announced and the control can retry (ACC automates the injected rejection; record the real-browser path).
 4. Repeat with NVDA/VoiceOver: slide position announcements should occur on real slide changes but not spam on every key up. Check the live region and that inactive slides are not exposed in presentation mode.
 5. Open standalone exported HTML directly (M-EXPORT-01) and repeat: Present slides button is keyboard reachable, Next/Previous/Exit work, exit returns focus, and it works without the editor or a server.
+
+## M-REPAIR-01 — Preview/apply/cancel repair and undo
+
+1. Open **Show outline** on a deck with a heading jump, a generic link, an empty image alt and a plain-language phrase. Use **Preview fix** on each. Confirm the named dialog, heading focus, changed-lines before/after diff, Tab order and that Cancel/Escape leaves the source unchanged and returns focus.
+2. Heading: confirm the only change is H3 → H2. Apply, confirm editor focus/caret and Undo/Redo. Generic link and image alt: edit the proposal; try empty input and bracket characters to check validation/escaping. Confirm Apply is disabled until a real change, only the intended span changes, and no silent replacement occurs.
+3. Apply a fix, wait for “Saved on this device”, reload and confirm it persisted. Then Undo and confirm the exact original source; check Redo. Exercise a finding with no Preview fix (e.g. invalid language) and confirm it gives a suggestion only. Check ignored/restored state and no autosave conflict. Repeat in compact Support tab and at 320px/200% zoom with screen reader.
+4. Confirm heuristic text says Preview fix is optional/judgment-based and that an accepted repair is not a conformance claim. Record false positives, ambiguous-range fallbacks, unexpected caret or focus behavior, and observed announcements.
+
+## M-HEUR-01 — Extended heuristics and contrast uncertainty
+
+1. Use the review panel with a generic alt (“photo”), a filename-like alt, a Mermaid fence missing `accTitle`/`accDescr`, a notes-only slide and plain-language phrases. Confirm each shows severity + “Heuristic — needs review” vs “Detected pattern”, explanatory why, suggestion and proper source line. Confirm explicit `![decorative]` is not flagged as missing alt.
+2. Create a slide with solid low-contrast colours (e.g. `#222` on `#111`), then one with a gradient background. Confirm the first appears as a sampled contrast warning (ratio and thresholds) and Go to source lands on the slide content. Confirm the gradient produces “Contrast cannot be verified automatically” (uncertainty), never a pass. Check the known starter-deck invert slide is readable after the scoped dark-background fix.
+3. Inspect the same content in preview, presentation mode and exported HTML separately; check editor chrome separately. Try gradients, background images, transparency, images behind text and custom CSS: verify uncertainty is visible and no automated “pass” is stated. Use forced colors, dark/enhanced appearance, 320px/200% zoom, keyboard and NVDA/VoiceOver. Record any missed low contrast, false warning or misleading result; no automated result is a WCAG/ATAG guarantee.
 
 ## M-REVIEW-01 — Review findings panel
 

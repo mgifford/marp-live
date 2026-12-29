@@ -12,6 +12,7 @@
     onSelect,
     onIgnore,
     onRestore,
+    onPreviewFix,
   }: {
     deck: DeckOutline | null;
     report: ReviewReport | null;
@@ -20,6 +21,7 @@
     onSelect: (finding: ReviewFinding) => void;
     onIgnore: (id: string) => void;
     onRestore: (id: string) => void;
+    onPreviewFix: (finding: ReviewFinding) => void;
   } = $props();
 
   let sectionElement: HTMLElement | undefined = $state();
@@ -114,8 +116,8 @@
     {/if}
   </div>
   <p class="review-intro">
-    Deterministic checks from Marp tokens and source maps. Heuristics need human judgment;
-    this is not a conformance result and never edits the source.
+    Patterns from Marp tokens/source maps plus sampled rendered text contrast. Heuristics need human
+    judgment; this is not a conformance result and never edits the source.
   </p>
 
   {#if error}
@@ -155,6 +157,14 @@
                       aria-label={`Go to source for “${finding.title}” (${scopeLabel(finding)})`}
                       onclick={() => onSelect(finding)}
                     >Go to source</button>
+                    {#if finding.repair}
+                      <button
+                        type="button"
+                        class="button review-action"
+                        aria-label={`Preview fix for “${finding.title}” (${scopeLabel(finding)})`}
+                        onclick={() => onPreviewFix(finding)}
+                      >Preview fix</button>
+                    {/if}
                     <button
                       type="button"
                       class="button review-action"

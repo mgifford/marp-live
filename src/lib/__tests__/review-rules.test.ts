@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderDeck } from '../marp';
-import { reviewDeck } from '../review';
+import { reviewDeck, reviewRepairCandidate } from '../review';
 import type { DeckOutline, DeckToken } from '../deck';
 
 async function review(markdown: string) {
@@ -67,5 +67,85 @@ describe('token-derived review findings', () => {
     const token: DeckToken = { type: 'inline', map: null, children: [{ type: 'image', attrs: [['src', 'a.png'], ['alt', '']] }] };
     const result = reviewDeck('', [[token]], deck);
     expect(result.findings.find(finding => finding.rule === 'image-alt')).toEqual(expect.objectContaining({ slideIndex: 0, line: 8 }));
+  });
+});
+
+describe('Phase 3.5 editorial heuristics and repair candidates', () => {
+  it('flags generic or filename-like alt text, but accepts a descriptive alternative', async () => {
+    const generic = await review('---\nlang: en\n---\n![photo](https://example.com/sunset.png)');
+    expect(generic?.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ rule: 'image-alt-quality', basis: 'heuristic', severity: 'warning' }),
+    ]));
+    const descriptive = await review('---\nlang: en\n---\n![A red bridge at sunset](https://example.com/bridge.png)');
+    expect(descriptive?.findings).toEqual([]);
+  });
+
+  it('reports missing Mermaid accTitle/accDescr and stays silent when both are present', () => {
+    const make = (content: string) => {
+      const source = '---\nlang: en\n---\n```mermaid\n' + content + '\n```';
+      const deck: DeckOutline = {
+        title: 'Diagram', metadata: { lang: 'en' },
+        slides: [{ index: 0, startLine: 3, endLine: 8, contentLine: 3, title: '', headings: [], notes: [], resources: [], script: [] }],
+      };
+      const fence: DeckToken = { type: 'fence', info: 'mermaid', content, map: [3, 7] };
+      return reviewDeck(source, [[fence]], deck);
+    };
+    const missing = make('flowchart LR\n  A --> B');
+    expect(missing.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ rule: 'diagram-description', basis: 'detected', title: expect.stringContaining('accTitle') }),
+    ]));
+    const described = make('flowchart LR\n  accTitle: Two steps\n  accDescr: A leads to B\n  A --> B');
+    expect(described.findings.filter(finding => finding.rule === 'diagram-description')).toEqual([]);
+  });
+
+  it('flags a notes-only slide as a heuristic without calling notes proof of accessible content', async () => {
+    const result = await review('---\nlang: en\n---\n<!-- notes: Only the presenter can read this. -->\n\n---\n\n# Visible slide');
+    const notesOnly = result?.findings.filter(finding => finding.rule === 'notes-only');
+    expect(notesOnly).toEqual([expect.objectContaining({ slideIndex: 0, basis: 'heuristic', severity: 'warning' })]);
+    expect(notesOnly?.[0].why).toContain('may contain essential detail');
+  });
+
+  it('offers optional local plain-language tips with a case-preserving replacement', async () => {
+    const source = '---\nlang: en\n---\nIn order to finish, utilize this.';
+    const result = await review(source);
+    const tips = result?.findings.filter(finding => finding.rule === 'plain-language') ?? [];
+    expect(tips).toHaveLength(2);
+    expect(tips.map(tip => tip.title)).toEqual(['Could “In order to” be simpler?', 'Could “utilize” be simpler?']);
+    expect(tips[0].repair).toMatchObject({ kind: 'plain-language', replacement: 'To' });
+    expect(tips[0].why).toContain('not an accessibility error');
+  });
+
+  it('attaches exact heading, generic-link, image-alt and plain-language repair ranges', async () => {
+    const source = '---\nlang: en\n---\n# Heading\n\n### Deeper\n\n[click here](https://example.com/guide)\n\n![](https://example.com/photo.png)\n\nIn order to finish.';
+    const result = await review(source);
+    const findings = result?.findings ?? [];
+    const heading = findings.find(finding => finding.rule === 'heading-level')!;
+    expect(heading.repair).toBeDefined();
+    expect(source.slice(heading.repair!.start, heading.repair!.end)).toBe('###');
+    const candidate = reviewRepairCandidate(source, heading.repair!);
+    expect(candidate).not.toBeNull();
+    expect(candidate!.split('\n').find(line => line.includes('Deeper'))).toBe('## Deeper');
+
+    const link = findings.find(finding => finding.rule === 'link-text' && finding.repair)!;
+    expect(source.slice(link.repair!.start, link.repair!.end)).toBe('click here');
+    expect(reviewRepairCandidate(source, link.repair!, 'Read the guide')).toContain('[Read the guide](https://example.com/guide)');
+
+    const image = findings.find(finding => finding.rule === 'image-alt' && finding.repair)!;
+    expect(image.repair).toMatchObject({ kind: 'image-alt', editable: true });
+    expect(reviewRepairCandidate(source, image.repair!)).toBeNull();
+    const withAlt = reviewRepairCandidate(source, image.repair!, 'Sunset over a bridge');
+    expect(withAlt).toContain('![Sunset over a bridge](https://example.com/photo.png)');
+
+    const plain = findings.find(finding => finding.rule === 'plain-language')!;
+    expect(source.slice(plain.repair!.start, plain.repair!.end)).toBe('In order to');
+    expect(reviewRepairCandidate(source, plain.repair!)).toContain('To finish.');
+  });
+
+  it('escapes brackets in authored inline replacements rather than breaking Markdown', () => {
+    const source = '[click here](https://example.com)';
+    const repair = { kind: 'link-text' as const, label: '', description: '', start: 1, end: 11, replacement: '', editable: true };
+    expect(reviewRepairCandidate(source, repair, 'Read [the] guide')).toBe('[Read \\[the\\] guide](https://example.com)');
+    expect(reviewRepairCandidate(source, repair, '   ')).toBeNull();
+    expect(reviewRepairCandidate(source, { ...repair, start: -1 }, 'guide')).toBeNull();
   });
 });
