@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 29 December 2026, merged main `040de15544b754616799891684d4abc24add4d28` after PR #35; the test plan was first added on the earlier acceptance branch.
+Snapshot: 29 December 2026, merged main `4d29fb16e7ca5c2768596c9340205c0f8717bc32` after PR #36 and the Phase 4A audience branch.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -25,7 +25,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-DRAFT-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 98 Vitest tests and 79 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 104 Vitest tests and 84 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -130,6 +130,14 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 1. Use the review panel with a generic alt (“photo”), a filename-like alt, a Mermaid fence missing `accTitle`/`accDescr`, a notes-only slide and plain-language phrases. Confirm each shows severity + “Heuristic — needs review” vs “Detected pattern”, explanatory why, suggestion and proper source line. Confirm explicit `![decorative]` is not flagged as missing alt.
 2. Create a slide with solid low-contrast colours (e.g. `#222` on `#111`), then one with a gradient background. Confirm the first appears as a sampled contrast warning (ratio and thresholds) and Go to source lands on the slide content. Confirm the gradient produces “Contrast cannot be verified automatically” (uncertainty), never a pass. Check the known starter-deck invert slide is readable after the scoped dark-background fix.
 3. Inspect the same content in preview, presentation mode and exported HTML separately; check editor chrome separately. Try gradients, background images, transparency, images behind text and custom CSS: verify uncertainty is visible and no automated “pass” is stated. Use forced colors, dark/enhanced appearance, 320px/200% zoom, keyboard and NVDA/VoiceOver. Record any missed low contrast, false warning or misleading result; no automated result is a WCAG/ATAG guarantee.
+
+## M-AUDIENCE-01 — Audience snapshot window
+
+1. Open a 3-slide deck, set the editor focus to slide 2, then choose **File → Open audience view**. Confirm a new window uses the base-path `/audience/?session=…#slide=2` URL, shows the appropriate slide/status, has no editor, review, outline or notes text, and still works after reload. Confirm the browser-blocked-pop-up alert separately.
+2. With keyboard only: from the initial focused stage use arrow/Page/Home/End; Tab to Show controls and inspect first/last disabled states. Open Slide contents: confirm current item focus/`aria-current`, Escape returns to the trigger, selecting a slide returns focus to the slide iframe. Check Space/Enter don't activate a hidden control accidentally and no keyboard trap exists.
+3. Check pointer/touch: tap left/right slide areas and all revealed buttons; verify targets and no accidental text selection. Open Fullscreen and exit via browser/UI/Escape; force a denial if possible and confirm the fallback alert. Check the controls remain reachable/dismissible in fullscreen and on 320px/200% zoom.
+4. Change Presentation appearance Original/Light/Dark/Enhanced, reload and copy the URL into a new same-origin tab. Confirm slide and appearance restore without moving source or exposing editor; confirm invalid hash/slide/appearance falls back visually with a status notice and no console error. Check notes privacy in DOM and in the iframe.
+5. Read a slide with NVDA/VoiceOver in the audience window; check status announcements after next/previous from both parent and iframe, TOC dialog reading/focus, fullscreen label, appearance select, and invalid-session error. Check forced colors, reduced motion, high contrast and actual projector rendering. Record browser/AT/version, result and evidence; do not mark pass from axe alone.
 
 ## M-REVIEW-01 — Review findings panel
 

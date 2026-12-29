@@ -8,6 +8,7 @@
   import './styles.css';
   import { getSlideIndexForLine, getSlideJumpLine } from '$lib/deck';
   import type { DeckOutline } from '$lib/deck';
+  import { buildAudienceUrl, createAudienceSession, saveAudienceSession } from '$lib/audience';
   import { contrastFindings } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
   import { reviewRepairCandidate } from '$lib/review';
@@ -539,6 +540,23 @@ Your audience is waiting!
 
   function requestPresent(): void {
     if (canPresent) presentRequest += 1;
+  }
+
+  function openAudienceView(): void {
+    if (!draftReady) return;
+    const snapshot = createAudienceSession(get(markdown), deckTitle, presentationAppearance);
+    if (!saveAudienceSession(snapshot)) {
+      deckMessage = 'The audience snapshot could not be saved on this device. Check browser storage, then try again.';
+      return;
+    }
+    const url = buildAudienceUrl(document.baseURI, snapshot.id, activeSlideIndex, presentationAppearance);
+    if (fileDetails) fileDetails.open = false;
+    const opened = window.open(url, '_blank');
+    if (!opened) {
+      deckMessage = 'The audience window was blocked. Allow pop-ups for this page and choose Open audience view again.';
+      return;
+    }
+    try { opened.opener = null; } catch { /* The new window already has its own browsing context. */ }
   }
 
   function setEditorPercent(value: number): void {
@@ -1843,6 +1861,7 @@ Your audience is waiting!
           <button type="button" class="menu-item" onclick={openLegacyPicker} disabled={!draftReady}>Convert legacy deck…</button>
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>
+          <button type="button" class="menu-item" onclick={openAudienceView} disabled={!draftReady}>Open audience view</button>
           <hr class="menu-divider" />
           <button type="button" class="menu-item" onclick={exportMarkdown} disabled={!draftReady}>Export Markdown (.md)</button>
           <button type="button" class="menu-item" onclick={exportJson} disabled={!draftReady}>Export JSON (.json)</button>
@@ -2127,6 +2146,12 @@ Your audience is waiting!
           findings are stored only in this browser. The review is a limited aid, not an
           accessibility guarantee; use <strong>Advanced → Check slide layout…</strong> separately
           for rendered geometry.
+        </p>
+        <p>
+          <strong>File → Open audience view</strong> opens a clean snapshot of the slides in a new window,
+          without the editor or presenter notes. That window has its own slide controls, contents dialog,
+          appearance selector, deep links and fullscreen fallback. This editor's slide position is included;
+          later source edits do not change the snapshot until you open it again.
         </p>
         <h3>Keyboard</h3>
         <ul>

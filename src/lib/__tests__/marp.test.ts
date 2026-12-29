@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getMarpThemeCatalog, renderMarp } from '../marp';
+import { getMarpThemeCatalog, renderDeck, renderMarp } from '../marp';
 
 describe('renderMarp', () => {
   it('should render basic markdown to HTML', async () => {
@@ -134,5 +134,16 @@ describe('Marp theme catalog', () => {
       const sixteenNine = theme.sizes.find(size => size.name === '16:9');
       expect(sixteenNine).toMatchObject({ width: 1280, height: 720 });
     }
+  });
+});
+
+describe('audience mode runtime', () => {
+  it('adds audience-mode chrome and parent slide messages without exposing internal controls', async () => {
+    const { html } = await renderDeck('# Audience slide', 'light', 'original', true);
+    expect(html).toContain('class="audience-mode"');
+    expect(html).toContain('body.audience-mode #deck-controls { display: none !important; }');
+    expect(html).toContain("type: 'audience-slide'");
+    const normal = await renderDeck('# Normal slide');
+    expect(normal.html).not.toContain('class="audience-mode"');
   });
 });
