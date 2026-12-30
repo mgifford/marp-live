@@ -47,6 +47,8 @@ No generalized plugin framework or npm package split is planned. This record sho
 
 ## Slice 2 — explicit render work and redundant projection
 
+Historical note: slice 2 added a `review` render option. Slice 4 below removes that option and review from the render result entirely; review is now an explicit editor-only service.
+
 `renderDeck` now accepts optional `{ review, enhanceMermaid }` work flags (defaults true for the editor Preview). Callers declare what they actually consume:
 
 - Editor Preview keeps editorial review and Mermaid enhancement on.
@@ -68,3 +70,14 @@ The next extraction leaves one official Marp Core boundary and thin orchestratio
 `renderer-boundaries.test.ts` exercises the native result contract and wrapper contract and guards the source import boundaries (adapter has the only `new Marp(`, document builder has the HTML/CSP wrapper, orchestrator has neither). This is a boundary extraction, not the complete service refactor: review still needs its own explicit service split and further export-render reuse remains.
 
 Cold routes add about 56–58 bytes after extraction (editor 1,288,888→1,288,944; audience 1,251,158→1,251,214; presenter 1,254,466→1,254,524), still 7 requests and inside the unchanged 1.30 MB / 8-request budgets. Body bytes, requests and budgets are deterministic; elapsed samples remain noisy and non-gated.
+
+## Slice 4 — explicit editorial-review service
+
+`renderDeck` no longer computes, returns or catches editorial review. It returns the typed `slideTokens` produced for the existing render so the editor can hand them to the explicit review boundary.
+
+- New **`src/lib/review-service.ts`** is the only application caller of `reviewDeck`. `reviewRenderedDeck({markdown, deck, slideTokens})` returns `{review, reviewError}`, keeping the same safe failure message when a review throws.
+- `Preview.svelte` (editor only) explicitly calls that service after rendering and passes its result to `onDeckChange`. AudienceApp, PresenterApp, `renderMarp`, `renderAudienceMarp`, handout/notes and bundle exports no longer accept or pass a review flag.
+- `RenderDeckOptions` now has only `enhanceMermaid`; `RenderedDeck` has no `review`/`reviewError` fields. This is intentional API tightening, with all review-dependent tests migrated to the explicit service.
+- `renderer-boundaries.test.ts` now also guards that `marp.ts` has no `reviewDeck` reference and that `review-service.ts` owns it. The service imports pure review/token types only (no DOM/editor imports).
+
+Cold route deltas after this split: editor 1,288,944→1,289,070 (+126 bytes for the explicit service boundary), audience 1,251,214→1,245,923 (−5,291), presenter 1,254,524→1,249,270 (−5,254). All 7 requests; editor headroom 10,930 bytes under the unchanged 1.30 MB cap. **157 unit / 104 browser** tests remain green; no dependency/CSP/privacy/output semantics changed.

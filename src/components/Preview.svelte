@@ -8,6 +8,7 @@
   import { isSlideLayoutMeasurement } from '$lib/layout-check';
   import type { SlideLayoutMeasurement } from '$lib/layout-check';
   import type { ReviewReport } from '$lib/review';
+  import { reviewRenderedDeck } from '$lib/review-service';
   import { isContrastReport } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
 
@@ -65,8 +66,14 @@
     version: number,
   ): Promise<void> {
     try {
-      const { html, deck, review, reviewError } = await renderDeck(content, renderTheme, presentationAppearance);
+      const rendered = await renderDeck(content, renderTheme, presentationAppearance);
       if (version !== renderVersion) return;
+      const { review, reviewError } = reviewRenderedDeck({
+        markdown: content,
+        deck: rendered.deck,
+        slideTokens: rendered.slideTokens,
+      });
+      const { html, deck } = rendered;
       isFrameReady = false;
       slideCount = deck.slides.length;
       iframeContent = html;

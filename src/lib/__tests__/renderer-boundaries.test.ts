@@ -4,6 +4,7 @@ import { documentLanguage, wrapInHtmlDocument } from '../presentation-html';
 import marpSource from '../marp.ts?raw';
 import nativeSource from '../marp-native.ts?raw';
 import presentationSource from '../presentation-html.ts?raw';
+import reviewServiceSource from '../review-service.ts?raw';
 
 describe('renderer adapter and presentation document boundaries', () => {
   it('returns the typed native Marp render result from one adapter entry', async () => {
@@ -32,5 +33,7 @@ describe('renderer adapter and presentation document boundaries', () => {
     expect(marpSource).toContain("from './marp-native'");
     expect(marpSource).not.toContain('new Marp(');
     expect(marpSource).not.toContain('<!DOCTYPE html>');
+    expect(marpSource).not.toContain('reviewDeck');
+    expect(reviewServiceSource).toContain('reviewDeck');
   });
 });

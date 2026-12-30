@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { renderDeck } from '../marp';
 import { reviewDeck, reviewRepairCandidate } from '../review';
+import { reviewRenderedDeck } from '../review-service';
 import type { DeckOutline, DeckToken } from '../deck';
 
 async function review(markdown: string) {
   const rendered = await renderDeck(markdown);
-  return rendered.review;
+  return reviewRenderedDeck({ markdown, deck: rendered.deck, slideTokens: rendered.slideTokens }).review;
 }
 
 const VALID = '---\nmarp: true\nlang: en-CA\n---\n# A title\n\n## A clear section\n\n[Read the accessibility guide](https://example.com/guide)\n\n![A labelled chart](https://example.com/chart.png)';
@@ -46,10 +47,11 @@ describe('token-derived review findings', () => {
 
   it('reports malformed front matter without crashing the render or review', async () => {
     const rendered = await renderDeck('---\ntitle: [broken\n---\n# Deck');
-    expect(rendered.review?.findings).toEqual([
+    const outcome = reviewRenderedDeck({ markdown: '---\ntitle: [broken\n---\n# Deck', deck: rendered.deck, slideTokens: rendered.slideTokens });
+    expect(outcome.review?.findings).toEqual([
       expect.objectContaining({ rule: 'front-matter', severity: 'error', basis: 'detected', slideIndex: null }),
     ]);
-    expect(rendered.reviewError).toBe('');
+    expect(outcome.reviewError).toBe('');
     expect(rendered.html).toContain('<!DOCTYPE html>');
   });
 
@@ -155,7 +157,8 @@ describe('deck-wide heading order and first-heading accessibility', () => {
     const source = '---\nmarp: true\nlang: en\n---\nwhat will happen here\n## testing\nfishing fly\n# bigger\n#### jumping\n#####asdfewf';
     const rendered = await renderDeck(source);
     expect(rendered.deck.slides[0].headings.map(heading => heading.level)).toEqual([2, 1, 4]);
-    const headingFindings = rendered.review?.findings.filter(finding => finding.rule === 'heading-level') ?? [];
+    const outcome = reviewRenderedDeck({ markdown: source, deck: rendered.deck, slideTokens: rendered.slideTokens });
+    const headingFindings = outcome.review?.findings.filter(finding => finding.rule === 'heading-level') ?? [];
     expect(headingFindings).toHaveLength(2);
     expect(headingFindings[0]).toEqual(expect.objectContaining({
       severity: 'warning', basis: 'heuristic', slideIndex: 0, line: 5,
@@ -168,7 +171,7 @@ describe('deck-wide heading order and first-heading accessibility', () => {
       title: 'Heading jumps from H1 to H4',
     }));
     expect(headingFindings[1].repair).toMatchObject({ replacement: '##' });
-    expect(rendered.review?.findings.some(finding => finding.title.includes('asdfewf') || finding.why.includes('asdfewf'))).toBe(false);
+    expect(outcome.review?.findings.some(finding => finding.title.includes('asdfewf') || finding.why.includes('asdfewf'))).toBe(false);
     expect(rendered.html).toContain('<p>#####asdfewf</p>');
 
     const fixed = source.replace('## testing', '# testing').replace('#### jumping', '## jumping');

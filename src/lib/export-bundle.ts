@@ -183,7 +183,7 @@ export async function buildExportBundle(
 ): Promise<ExportBundleResult> {
   const options = normalizeHandoutOptions(rawOptions);
   const hasSpeakerMaterial = options.notes || options.resources || options.script;
-  const rendered = await renderDeck(markdown, 'light', undefined, false, { review: false, enhanceMermaid: false });
+  const rendered = await renderDeck(markdown, 'light', undefined, false, { enhanceMermaid: false });
   const assetRows = [...assets].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   const used = new Set(['deck.md', 'audience.html', 'handout.html', 'manifest.json', 'speaker/handout.html', 'speaker/speaker-notes.md']);
   const assetByBase = new Map<string, string>();
@@ -198,7 +198,7 @@ export async function buildExportBundle(
   const publicSource = rewriteMarkdownImages(rendered.audienceMarkdown, assetByBase);
   const publicSourceBytes = encoder.encode(publicSource);
   // Reuse the public projection already derived above; a second projection pass would be redundant.
-  const publicHtml = await stableNonce(rewriteHtmlAssets((await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, { review: false })).html, assetByBase));
+  const publicHtml = await stableNonce(rewriteHtmlAssets((await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, {})).html, assetByBase));
   const publicHandout = await stableNonce(rewriteHtmlAssets(await buildHandoutDocument(markdown, {
     notes: false, resources: false, script: false, layout: options.layout,
   }), assetByBase));
