@@ -370,8 +370,8 @@
   <header class="presenter-panel-header">
     <h2 id={`presenter-${id}-heading`}>{label}</h2>
     <div class="presenter-panel-controls">
-      <button type="button" class="presenter-panel-button" disabled={position === 0} aria-label={`Move ${label} panel earlier`} onclick={() => movePanel(id, -1)}>Earlier</button>
-      <button type="button" class="presenter-panel-button" disabled={position === preferences.order.length - 1} aria-label={`Move ${label} panel later`} onclick={() => movePanel(id, 1)}>Later</button>
+      <button type="button" class="presenter-panel-button" disabled={position === 0} aria-label={`Move up ${label} panel`} onclick={() => movePanel(id, -1)}>Move up</button>
+      <button type="button" class="presenter-panel-button" disabled={position === preferences.order.length - 1} aria-label={`Move down ${label} panel`} onclick={() => movePanel(id, 1)}>Move down</button>
       <button type="button" class="presenter-panel-button" aria-expanded={!preferences.minimized.includes(id)} aria-controls={`presenter-${id}-body`} aria-label={`${preferences.minimized.includes(id) ? 'Restore' : 'Minimize'} ${label} panel`} onclick={() => togglePanelMinimized(id)}>{preferences.minimized.includes(id) ? 'Restore' : 'Minimize'}</button>
       <button type="button" class="presenter-panel-button" aria-pressed={preferences.wide.includes(id)} aria-label={`${preferences.wide.includes(id) ? 'Make narrower' : 'Make wider'} ${label} panel`} onclick={() => togglePanelWide(id)}>{preferences.wide.includes(id) ? 'Narrower' : 'Wider'}</button>
     </div>

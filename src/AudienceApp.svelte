@@ -42,6 +42,7 @@
     || 'Untitled slide',
   );
   const statusText = $derived(slideCount > 0 ? `Slide ${currentSlide + 1} of ${slideCount} — ${slideTitle}` : 'Preparing audience view…');
+  const progressPercent = $derived(slideCount > 0 ? Math.max(0, Math.min(100, ((currentSlide + 1) / slideCount) * 100)) : 0);
 
   $effect(() => {
     if (phase === 'ready' && session) document.title = presentationDocumentTitle('Audience', session.title, slideTitle);
@@ -322,18 +323,28 @@
     </main>
 
     <footer class="audience-bar">
-      <p class="audience-status" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
+      <p class="audience-status visually-hidden" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
+      <div
+        class="audience-progress"
+        role="progressbar"
+        aria-label="Presentation progress"
+        aria-valuemin="1"
+        aria-valuemax={Math.max(1, slideCount)}
+        aria-valuenow={slideCount > 0 ? currentSlide + 1 : undefined}
+        aria-valuetext={slideCount > 0 ? `Slide ${currentSlide + 1} of ${slideCount}` : undefined}
+      ><span class="audience-progress-fill" style={`width: ${progressPercent}%`}></span></div>
+      {#if slideCount > 0}<span class="audience-progress-label" aria-hidden="true">{currentSlide + 1} / {slideCount}</span>{/if}
       <button
         bind:this={controlsButton}
         type="button"
-        class="audience-button"
+        class="audience-button audience-controls-toggle"
         aria-expanded={controlsOpen}
         aria-controls="audience-controls"
         onclick={toggleControls}
       >{controlsOpen ? 'Hide controls' : 'Show controls'}</button>
-      <p class="audience-hint">Use arrow keys, Page Up/Down, Home or End. The slide area also responds to tapping.</p>
 
       <section id="audience-controls" class="audience-controls" aria-label="Audience controls" hidden={!controlsOpen}>
+        <p class="audience-hint">Use arrow keys, Page Up/Down, Home or End. The slide area also responds to tapping.</p>
         <nav class="audience-nav" aria-label="Slide navigation">
           <button type="button" class="audience-button" onclick={() => goToSlide(currentSlide - 1)} disabled={currentSlide === 0}>Previous slide</button>
           <button type="button" class="audience-button" onclick={() => goToSlide(currentSlide + 1)} disabled={currentSlide === slideCount - 1}>Next slide</button>
@@ -420,21 +431,52 @@
     background-color: #000000;
   }
 
-  .audience-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.75rem;
-    align-items: center;
-    justify-content: center;
-    padding: 0.55rem 0.75rem;
-    border-top: 2px solid #94a3b8;
-    background-color: #111827;
-  }
-
   .audience-status {
     margin: 0;
     font-weight: 700;
     overflow-wrap: anywhere;
+  }
+
+  .audience-bar {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.55rem 0.3rem;
+    border-top: 0;
+    background-color: #0b1220;
+  }
+
+  .audience-progress {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    background-color: #334155;
+  }
+
+  .audience-progress-fill {
+    display: block;
+    height: 100%;
+    background-color: #fde047;
+  }
+
+  .audience-progress-label {
+    margin-inline-end: auto;
+    padding-inline-start: 0.25rem;
+    color: #cbd5e1;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .audience-controls-toggle {
+    min-height: 2.75rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
   }
 
   .audience-hint {
@@ -446,12 +488,25 @@
   }
 
   .audience-controls {
+    position: absolute;
+    inset: auto 0.5rem calc(100% + 0.5rem) auto;
+    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 0.75rem;
     align-items: center;
     justify-content: center;
-    width: 100%;
+    width: min(44rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 4rem);
+    padding: 0.75rem;
+    overflow: auto;
+    border: 1px solid #64748b;
+    border-radius: 0.5rem;
+    background-color: #111827;
+  }
+
+  .audience-controls[hidden] {
+    display: none;
   }
 
   .audience-nav,
@@ -600,8 +655,9 @@
   }
 
   @media (max-width: 36rem) {
-    .audience-bar {
-      justify-content: flex-start;
+    .audience-controls {
+      inset: auto 0.5rem calc(100% + 0.5rem) 0.5rem;
+      width: auto;
     }
 
     .audience-hint {
