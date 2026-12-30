@@ -15,7 +15,8 @@
     "measure": "node scripts/measure-load.mjs",
     "sbom": "node scripts/generate-sbom.mjs",
     "screenshots": "node scripts/capture-workspace-screenshots.mjs",
-    "verify:production": "node scripts/verify-production.mjs"
+    "verify:production": "node scripts/verify-production.mjs",
+    "check:pr-base": "node scripts/pr-base-guard.mjs --self-test"
   },
   "keywords": [
     "marp",
