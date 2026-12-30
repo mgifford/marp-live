@@ -1,6 +1,9 @@
-# Module boundaries — route entries, render work, adapter split, export reuse, diagnostics and enhancements (#51 slices 1–7)
+# Module boundaries — #51 implementation slices 1–7
 
-Status: small, behavior-preserving slices of #51. This is not the full renderer/diagnostics/export architecture refactor.
+Status: the behavior-preserving implementation slices of #51 (1–7) are merged;
+#51 remains open for maintainer acceptance. See the
+[module dependency map](module-dependency-map.md) for the consolidated
+dependency graph, final before/after timings and contract/evidence index.
 
 ## Starting evidence
 
