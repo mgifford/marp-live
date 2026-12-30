@@ -12,6 +12,7 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:browser": "playwright test",
+    "test:compat": "vitest run tests/compat",
     "measure": "node scripts/measure-load.mjs",
     "sbom": "node scripts/generate-sbom.mjs",
     "screenshots": "node scripts/capture-workspace-screenshots.mjs",

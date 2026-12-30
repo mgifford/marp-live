@@ -5,7 +5,7 @@ import path from 'path';
 export default defineConfig({
   plugins: [svelte()],
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/compat/**/*.test.ts'],
     globals: true,
     environment: 'jsdom',
     coverage: {
