@@ -1,4 +1,4 @@
-# Module boundaries — route entries, render work, adapter split, export reuse and diagnostics (#51 slices 1–6)
+# Module boundaries — route entries, render work, adapter split, export reuse, diagnostics and enhancements (#51 slices 1–7)
 
 Status: small, behavior-preserving slices of #51. This is not the full renderer/diagnostics/export architecture refactor.
 
@@ -43,12 +43,11 @@ Remaining #51 work as of the first slice (future, separate PRs):
 - move editor-only panels/export builders further behind demand boundaries;
 - measure the cost of each change (first useful render, long-deck, warm, optional chunks) before deciding.
 
-Slices 3–6 below complete the adapter, review, export-reuse and browser-diagnostics
-items in this plan. Remaining #51 work is extracting optional Mermaid/MathJax
-enhancement work from orchestration and completing the documented dependency and
-evidence map, including any further editor-only boundary justified by
-measurement. No generalized plugin framework or npm package split is planned.
-This record should not be read as completing #51.
+Slices 3–7 below complete the adapter, review, export-reuse, browser-diagnostics
+and optional-enhancement items in this plan. Remaining #51 work is the final
+dependency/evidence map and acceptance review. No generalized plugin framework
+or npm package split is planned. This record should not be read as completing
+#51.
 
 ## Slice 2 — explicit render work and redundant projection
 
@@ -106,3 +105,13 @@ The shared presentation runtime no longer embeds layout/contrast measurement cod
 - Contract tests cover default omission versus explicit inclusion, single-script/nonce preservation, and source boundaries. The editor remains the only application opt-in.
 
 Measured deterministic output on `accessible-workshop.md`: default rendered HTML length **87,381→78,454**; exported `audience.html` **87,385→78,458 bytes** (−8,927); `handout.html` remains **13,065 bytes**. Cold route bytes after the split: editor **1,289,066→1,289,438** (+372, because diagnostics now live in its lazy Preview chunk), audience **1,245,923→1,243,943** (−1,980), presenter **1,249,270→1,247,288** (−1,982); all 7 requests; editor headroom **10,562 bytes** under the unchanged 1.30 MB cap. Timings remain noisy and not gated. **161 unit / 104 browser** tests; lint, type-check, build, audit and SBOM pass. No dependency, CSP, privacy or output-semantics change.
+
+## Slice 7 — optional enhancement boundary
+
+`marp.ts` no longer contains the Mermaid rendering or MathJax labeling implementation. MathJax accessibility labels live in `presentation-math.ts` and are applied unconditionally as before. Mermaid moves to `presentation-mermaid.ts`; `renderDeck` detects actual `pre > code.language-mermaid` blocks, optionally imports that module, and preserves the editable source if the wrapper or Mermaid fails. `enhanceMermaid: false` skips the dynamic import entirely. No second parser or dialect was introduced.
+
+- `presentation-mermaid.ts` owns the lazy `import('mermaid')`, strict security configuration, SVG title/description-to-alt behavior, per-diagram source fallback and DOM-only enhancement. It contains no diagnostics.
+- `presentation-math.ts` owns token traversal and MathJax aria-label assignment. Keeping this small module static preserves the math scenario's zero additional requests.
+- `presentation-enhancements.test.ts` mocks the optional module to verify it is called only when a Mermaid fence exists and enhancement is enabled, and guards that `marp.ts` no longer owns Mermaid or MathJax implementation.
+
+Measured deterministic cost: editor **1,289,438→1,289,136** (−302), audience **1,243,943→1,243,641** (−302), presenter **1,247,288→1,246,988** (−300); all 7 requests, editor headroom **10,864 bytes** under the unchanged 1.30 MB cap. The Mermaid diagram increment is **14→15 requests** and **139,904→140,642 body bytes** (+738) for the 1.2 KB lazy wrapper chunk, still inside the 16-request/150 KB budget. Math and 60-slide scenarios remain at 0 additional requests and bytes. **163 unit / 104 browser** tests; lint, type-check, build, measure, audit and SBOM pass. No dependency, CSP, privacy or output-semantics change.
