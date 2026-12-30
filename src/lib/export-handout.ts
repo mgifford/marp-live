@@ -165,12 +165,17 @@ const HANDOUT_CSS = `
 `;
 
 /** Build a standalone text-oriented handout from the current snapshot and its public slides. */
-export async function buildHandoutDocument(markdown: string, rawOptions: unknown): Promise<string> {
+/** Inputs for building a handout once a caller already has the rendered deck and public HTML. */
+export interface RenderedHandoutSource {
+  deck: DeckOutline;
+  /** Fully wrapped public HTML from renderDeck(audienceMarkdown). Never use an unprojected render for public slides. */
+  publicHtml: string;
+}
+
+/** Build handout HTML synchronously from an already-rendered public deck. */
+export function buildHandoutDocumentFromRendered({ deck, publicHtml }: RenderedHandoutSource, rawOptions: unknown): string {
   const options = normalizeHandoutOptions(rawOptions);
-  const rendered = await renderDeck(markdown, 'light', undefined, false, { enhanceMermaid: false });
-  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, {});
-  const doc = new DOMParser().parseFromString(publicRender.html, 'text/html');
-  const deck: DeckOutline = rendered.deck;
+  const doc = new DOMParser().parseFromString(publicHtml, 'text/html');
   const title = deck.title.trim() || 'Untitled deck';
   const language = doc.documentElement.lang || 'en';
   const nonce = anonymousNonce();
@@ -179,7 +184,7 @@ export async function buildHandoutDocument(markdown: string, rawOptions: unknown
   const slideHtml: string[] = [];
   for (let index = 0; index < deck.slides.length; index += 1) {
     const slide = deck.slides[index];
-    const content = slideContent(doc, publicRender.html, index);
+    const content = slideContent(doc, publicHtml, index);
     const support = [
       options.notes ? supportSection('Speaker notes', slide.notes, 'No speaker notes for this slide.') : '',
       options.resources ? supportSection('References and resources', slide.resources, 'No references or resources for this slide.') : '',
@@ -232,6 +237,13 @@ export async function buildHandoutDocument(markdown: string, rawOptions: unknown
 </body>
 </html>
 `;
+}
+
+/** Build a standalone text-oriented handout from the current snapshot and its public slides. */
+export async function buildHandoutDocument(markdown: string, rawOptions: unknown): Promise<string> {
+  const rendered = await renderDeck(markdown, 'light', undefined, false, { enhanceMermaid: false });
+  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, {});
+  return buildHandoutDocumentFromRendered({ deck: rendered.deck, publicHtml: publicRender.html }, rawOptions);
 }
 
 function noteSection(label: string, items: string[], empty: string): string[] {

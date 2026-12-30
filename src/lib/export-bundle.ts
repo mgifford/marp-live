@@ -1,5 +1,5 @@
 import type { HandoutOptions } from './export-handout';
-import { buildHandoutDocument, buildSpeakerNotesMarkdown, normalizeHandoutOptions } from './export-handout';
+import { buildHandoutDocumentFromRendered, buildSpeakerNotesMarkdown, normalizeHandoutOptions } from './export-handout';
 import { exportFileName } from './export-names';
 import { renderDeck } from './marp';
 import { createStoredZip } from './zip';
@@ -198,8 +198,10 @@ export async function buildExportBundle(
   const publicSource = rewriteMarkdownImages(rendered.audienceMarkdown, assetByBase);
   const publicSourceBytes = encoder.encode(publicSource);
   // Reuse the public projection already derived above; a second projection pass would be redundant.
-  const publicHtml = await stableNonce(rewriteHtmlAssets((await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, {})).html, assetByBase));
-  const publicHandout = await stableNonce(rewriteHtmlAssets(await buildHandoutDocument(markdown, {
+  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false);
+  const publicHtml = await stableNonce(rewriteHtmlAssets(publicRender.html, assetByBase));
+  const renderedHandout = { deck: rendered.deck, publicHtml: publicRender.html };
+  const publicHandout = await stableNonce(rewriteHtmlAssets(buildHandoutDocumentFromRendered(renderedHandout, {
     notes: false, resources: false, script: false, layout: options.layout,
   }), assetByBase));
 
@@ -212,7 +214,7 @@ export async function buildExportBundle(
   await add('handout.html', 'text/html;charset=utf-8', 'public', 'handout', encoder.encode(publicHandout));
 
   if (hasSpeakerMaterial) {
-    const speakerHandout = await stableNonce(rewriteHtmlAssets(await buildHandoutDocument(markdown, options), assetByBase));
+    const speakerHandout = await stableNonce(rewriteHtmlAssets(buildHandoutDocumentFromRendered(renderedHandout, options), assetByBase));
     const speakerNotes = buildSpeakerNotesMarkdown(rendered.deck, options);
     await add('speaker/handout.html', 'text/html;charset=utf-8', 'speaker', 'speaker-handout', encoder.encode(speakerHandout));
     await add('speaker/speaker-notes.md', 'text/markdown;charset=utf-8', 'speaker', 'speaker-notes', encoder.encode(speakerNotes));

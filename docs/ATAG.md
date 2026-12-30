@@ -28,7 +28,7 @@ This document does not claim ATAG or WCAG conformance. It maps criteria to curre
 - **UNIT** — `src/lib/__tests__/`: deck/outline, Marp rendering, metadata, insertions, legacy conversion, draft/storage, layout and security-sensitive paths.
 - **AXE** — axe-core scans in Playwright with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`; the sandboxed authored iframe is excluded in editor scans and representative exported top-level HTML is scanned separately.
 - **Manual scenarios** — [accessibility manual test plan](accessibility-manual-tests.md). No live screen-reader, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot; those are explicitly tracked there.
-- At this snapshot: **157 unit tests and 104 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6, Phase 4A audience, Phase 4B presenter, heading-order follow-up, discoverability/starter, export, print and offline-bundle slices. Automated results are indicators, not conformance.
+- At this snapshot: **158 unit tests and 104 Chromium browser tests** pass. Chrome for Testing 161.0.8219.4 through Playwright 1.66.1 on macOS 27.3 arm64. The counts include the Phase 3.1–3.6, Phase 4A audience, Phase 4B presenter, heading-order follow-up, discoverability/starter, export, print and offline-bundle slices. Automated results are indicators, not conformance.
 
 ## Part A — accessibility of the authoring tool UI
 

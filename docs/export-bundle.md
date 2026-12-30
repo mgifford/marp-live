@@ -39,6 +39,10 @@ The manifest is deterministic JSON with:
 
 `scope` is `speaker` when any speaker option is enabled; every artifact has its own `audience` value so a public reader can tell exactly which files are speaker-only. Without opt-in the archive contains no speaker entries or sentinel content. The manifest never includes artifact content. `manifest.json` is not self-checksummed (a file cannot contain its own final hash); all other artifacts have byte length, MIME type and SHA-256.
 
+## Rendering reuse and privacy
+
+The bundle renders the original deck once and the audience projection once. `audience.html` and both handout variants then reuse that single public render; the public and opted-in speaker handouts also reuse the original rendered deck/outline. This removes the extra renders done by the standalone handout builder (4→2 full `renderDeck` calls for a public-only bundle, 6→2 with speaker material). Public artifacts still use only HTML rendered from `rendered.audienceMarkdown`; speaker support content still appears only when opted in.
+
 ## Reproducible archive rules
 
 - Files have a fixed order by path, UTF-8 names, stored (uncompressed) content, no platform extras and a fixed 1980-01-01 DOS timestamp. Repeated builds of the same source/options/assets yield identical bytes. The normally random CSP nonce is canonicalized from the document content hash for bundle HTML only; regular standalone exports keep random nonces.
@@ -62,6 +66,6 @@ The manifest is deterministic JSON with:
 
 ## Remaining limits and evidence
 
-- Unit: `src/lib/__tests__/zip.test.ts` (CRC, stored structure, UTF-8 ordering/fixed time) and `export-bundle.test.ts` (manifest, hashes/sizes, determinism, speaker sentinels, assets/rewrites, unbundled references).
+- Unit: `src/lib/__tests__/zip.test.ts` (CRC, stored structure, UTF-8 ordering/fixed time), `export-bundle.test.ts` (manifest, hashes/sizes, determinism, speaker sentinels, assets/rewrites, unbundled references) and `export-render-reuse.test.ts` (two renderer calls for both handout variants).
 - Browser: `tests/browser/bundle.spec.ts` covers real download, system `unzip -t`/listing/read, public-only contents, opt-in speaker labels/contents, explicit local file picker and rewritten HTML/source.
 - Manual review still needed: screen readers, OS archive tools other than `unzip`, very large assets, non-image local resources, custom CSS/theme URLs, fonts and real offline playback. No security claim beyond the stated CSP/sanitization and no claim that every referenced URL is discoverable.

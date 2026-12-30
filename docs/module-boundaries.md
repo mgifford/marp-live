@@ -1,4 +1,4 @@
-# Module boundaries — route entries, render work and adapter/document split (#51 slices 1–3)
+# Module boundaries — route entries, render work, adapter split and export reuse (#51 slices 1–5)
 
 Status: small, behavior-preserving slices of #51. This is not the full renderer/diagnostics/export architecture refactor.
 
@@ -34,7 +34,7 @@ The cold editor remains under the unchanged **1,300,000-byte** cap at **1,288,84
 
 The split demonstrates a measured byte saving for both non-editor routes while preserving the one Marp renderer and all existing features. It avoids loading editor code in audience/presenter startup; it does not yet reduce the dominant shared Marp chunk or reorganize the adapter.
 
-Remaining #51 work (future, separate PRs):
+Remaining #51 work as of the first slice (future, separate PRs):
 
 - split the Marp adapter into typed render result, metadata/source mapping, optional enhancements and pure HTML/runtime wrapper;
 - separate source projection/privacy from rendering and stop needless double renders;
@@ -43,7 +43,12 @@ Remaining #51 work (future, separate PRs):
 - move editor-only panels/export builders further behind demand boundaries;
 - measure the cost of each change (first useful render, long-deck, warm, optional chunks) before deciding.
 
-No generalized plugin framework or npm package split is planned. This record should not be read as completing #51.
+Slices 3–5 below complete the adapter, review and export-reuse items in this
+plan. Remaining #51 work is separating optional browser-dependent
+enhancements/diagnostics from pure token checks and measuring any further
+editor-only panel/export boundary before adding one. No generalized plugin
+framework or npm package split is planned. This record should not be read as
+completing #51.
 
 ## Slice 2 — explicit render work and redundant projection
 
@@ -81,3 +86,13 @@ Cold routes add about 56–58 bytes after extraction (editor 1,288,888→1,288,9
 - `renderer-boundaries.test.ts` now also guards that `marp.ts` has no `reviewDeck` reference and that `review-service.ts` owns it. The service imports pure review/token types only (no DOM/editor imports).
 
 Cold route deltas after this split: editor 1,288,944→1,289,070 (+126 bytes for the explicit service boundary), audience 1,251,214→1,245,923 (−5,291), presenter 1,254,524→1,249,270 (−5,254). All 7 requests; editor headroom 10,930 bytes under the unchanged 1.30 MB cap. **157 unit / 104 browser** tests remain green; no dependency/CSP/privacy/output semantics changed.
+
+## Slice 5 — export render reuse
+
+`buildExportBundle` now uses its original render for the deck/outline and its single projected public render for both `audience.html` and the handout slide HTML. After slice 2, a public-only bundle used **4** full-deck `renderDeck` calls and a bundle with speaker material used **6**; both now use **2**: one original render and one public render. No review runs in these paths.
+
+- `export-handout.ts` exposes synchronous `buildHandoutDocumentFromRendered({deck, publicHtml}, rawOptions)` and the typed `RenderedHandoutSource`. `buildHandoutDocument()` remains the standalone two-render convenience wrapper (an original data render with Mermaid off, then a public render), with its contract unchanged.
+- The public `handout.html` (no speaker material) and the opt-in `speaker/handout.html` share the rendered deck and public HTML. Selected notes/resources/script still come only from the explicit options. `publicHtml` is always produced from `renderDeck(rendered.audienceMarkdown)`; an unprojected render is never used for public slides. The artifact set, privacy boundary, CSP and output semantics are unchanged.
+- New `export-render-reuse.test.ts` mocks the renderer, builds a speaker bundle and asserts exactly **2** `renderDeck` calls plus both handout artifacts.
+
+Indicative warmed 5-sample vitest/jsdom medians on `accessible-workshop.md`, using the same method in an untouched `origin/main` (`ea63a12`) worktree: standalone handout **88.7→88.5 ms** (expected unchanged), public bundle **149.1→97.3 ms** (about 35% lower). Timings are noisy and not gated. Deterministic cold-load bytes after reuse: editor 1,289,070→**1,289,066** (−4), audience **1,245,923** and presenter **1,249,270** unchanged, all 7 requests; editor headroom is **10,934 bytes** under the unchanged 1.30 MB cap. **158 unit / 104 browser** tests; lint, type-check, build, audit and SBOM pass.
