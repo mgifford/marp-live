@@ -26,7 +26,7 @@ The preview's HTML hides none of the selected content from a determined reader; 
 ## Files/chrome
 
 - Filenames use the existing safe title/date stem with suffixes: `<stem>-handout.html` and `<stem>-speaker-notes.md`. Example: `handout-test-2026-03-22-handout.html`.
-- The File menu now includes **Handout and notes…** and an explanatory privacy note beside the export items. Export actions never change Markdown, undo history or appearance/layout preferences.
+- The File menu now includes **Handout and notes…** and an explanatory privacy note beside the export items. **Save offline bundle (.zip)** in that dialog uses the same options/layout and local-asset picker; see [offline bundle and manifest](export-bundle.md). Export actions never change Markdown, undo history or appearance/layout preferences.
 - No new dependency; the handout/notes builder is dynamically imported when the dialog action is used. The exact handout HTML includes no editor UI/localStorage payload.
 
 ## Evidence and remaining limits

@@ -342,6 +342,8 @@ Replace this starter text with your first slide.
   let handoutLayout = $state<'one-up' | 'four-up'>('one-up');
   let handoutBusy = $state(false);
   let handoutError = $state('');
+  let bundleAssetFiles = $state<File[]>([]);
+  let bundleAssetsInput: HTMLInputElement | undefined = $state();
   let editorPaneElement: HTMLElement | undefined = $state();
   let previewPaneElement: HTMLElement | undefined = $state();
   let resizeSession: ResizeSession | null = null;
@@ -1810,6 +1812,8 @@ Replace this starter text with your first slide.
     handoutScript = false;
     handoutLayout = 'one-up';
     handoutError = '';
+    bundleAssetFiles = [];
+    if (bundleAssetsInput) bundleAssetsInput.value = '';
     if (fileDetails) fileDetails.open = false;
     handoutDialog?.showModal();
     queueMicrotask(() => handoutDialog?.querySelector<HTMLElement>('#handout-heading')?.focus());
@@ -1892,14 +1896,44 @@ Replace this starter text with your first slide.
     }
   }
 
-  function downloadText(content: string, filename: string, type: string): void {
-    const blob = new Blob([content], { type });
+  function handleBundleAssetsChange(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    bundleAssetFiles = Array.from(input.files ?? []);
+  }
+
+  async function downloadBundle(): Promise<void> {
+    if (handoutBusy) return;
+    handoutBusy = true;
+    handoutError = '';
+    try {
+      const { buildExportBundle } = await import('$lib/export-bundle');
+      const assets = await Promise.all(bundleAssetFiles.map(async file => ({
+        name: file.name,
+        mimeType: file.type || undefined,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      })));
+      const result = await buildExportBundle(get(markdown), handoutSelection(), assets);
+      downloadBytes(result.bytes, exportFileName(deckTitle, deck?.metadata.date ?? '', 'zip', 'bundle'), 'application/zip');
+    } catch (error) {
+      reportHandoutError(error, 'The offline bundle could not be saved. Check the deck preview and selected assets, then try again.');
+    } finally {
+      handoutBusy = false;
+    }
+  }
+
+  function downloadBytes(content: Uint8Array, filename: string, type: string): void {
+    const buffer = content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer;
+    const blob = new Blob([buffer], { type });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = filename;
     anchor.click();
     URL.revokeObjectURL(url);
+  }
+
+  function downloadText(content: string, filename: string, type: string): void {
+    downloadBytes(new TextEncoder().encode(content), filename, type);
   }
 
   function exportMarkdown(): void {
@@ -2891,6 +2925,24 @@ Replace this starter text with your first slide.
           The handout preview has a Print or save as PDF button. The text handout is not a collection
           of slide screenshots; check complex diagrams and external links in the printed context.
         </p>
+        <fieldset class="settings-group">
+          <legend>Offline ZIP bundle</legend>
+          <p class="settings-hint" id="handout-bundle-hint">
+            The bundle contains the public source Markdown, audience HTML, public handout and a manifest.
+            With a speaker option selected above it adds speaker-only files under speaker/ and labels them in the manifest.
+            Choose local assets below to explicitly include them under assets/; remote URLs are reported, never fetched.
+          </p>
+          <div class="settings-field">
+            <label for="handout-bundle-assets">Local assets to include (optional)</label>
+            <input id="handout-bundle-assets" type="file" multiple accept="image/*,video/*,audio/*,font/*,text/css" aria-describedby="handout-bundle-hint" onchange={handleBundleAssetsChange} bind:this={bundleAssetsInput} />
+            {#if bundleAssetFiles.length > 0}
+              <p class="settings-hint">Selected: {bundleAssetFiles.map(file => file.name).join(', ')}</p>
+            {/if}
+          </div>
+          <button type="button" class="button" onclick={() => void downloadBundle()} disabled={handoutBusy}>
+            {handoutBusy ? 'Working…' : 'Save offline bundle (.zip)'}
+          </button>
+        </fieldset>
 
         <fieldset class="settings-group">
           <legend>Print layout</legend>
