@@ -41,17 +41,17 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 6 | 1,351,186 → 1,295,979 | 1,081 → 1,079 |
-| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 903 |
-| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,884 | 931 → 914 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 388 |
-| 60-slide update | 0 → 0 | 0 → 0 | 954 → 538 |
+| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,288,840 | 1,081 → 1,066 |
+| Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 910 |
+| First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,916 | 931 → 904 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 395 → 379 |
+| 60-slide update | 0 → 0 | 0 → 0 | 954 → 544 |
 
-The cold plain load saves **55,207 encoded bytes** and two requests.
+The cold plain load saves **62,346 encoded bytes** and one request.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(6 requests, 1,295,979 bytes), still below baseline. The legacy migration
+(currently 7 requests, 1,288,840 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
@@ -62,14 +62,41 @@ Mermaid. The long-deck timing median was lower after the change, but it is
 noticeably noisy (one later local run was close to the baseline value), which
 is why timings are recorded rather than gated.
 
-What the cold plain load consists of: a shared main entry is about 106.3 KB
-(encoded body, including Svelte, the audience view and the presenter workspace
-code) and 6.5 KB of CSS, plus a 0.5 KB Preview stylesheet and a 2.1 KB Preview
-script. The 1.17 MB Marp chunk (the dominant cost) remains the main cost. The
-shared-entry build serves the editor, `audience/` and `presenter/` routes from
-one JS entry, reducing the cold plain load from 8 requests to 6. The optional legacy-migration chunk is
-paid for only when File → Convert legacy deck… is used. Math adds no new requests after Marp has loaded; the Mermaid chunks are
-the only heavy code loaded on demand by an authoring feature.
+### #51 route-entry split (30 December 2026)
+
+The first #51 slice replaces the single all-app `src/main.ts` with separate
+`src/main.ts`, `src/audience.ts` and `src/presenter.ts` entries; each HTML page
+uses its own entry. A shared CSS bundle (`build.cssCodeSplit: false`) avoids
+extra stylesheet requests. Baseline is an untouched `origin/main` worktree
+(`6061419`) measured with the same route-aware script; both columns are median
+of three runs.
+
+| Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
+| --- | ---: | ---: | ---: |
+| Editor, cold | 6 → 7 | 1,295,983 → 1,288,840 | 1,138 → 1,066 |
+| Audience, cold | 4 → 7 | 1,293,598 → 1,251,105 | 710 → 687 |
+| Presenter, cold | 4 → 7 | 1,293,620 → 1,254,414 | 691 → 695 |
+
+The audience route saves 42,493 body bytes and the presenter 39,206; the
+editor saves 7,143 (within the unchanged 1.30 MB byte cap). Request count rises
+by one for the editor and three for the other routes because the split adds
+shared runtime/style chunks. A split with per-route CSS produced 9/8/8 requests,
+so I chose the single shared CSS: all three routes are at 7 requests, inside the
+existing 8-request budget. Timings are recorded and noisy; they are not gated.
+Warm reload stays 1 request / 0 body; the diagram, math and 60-slide incremental
+costs changed by small amounts only (see raw report). Optional chunks remain
+lazy; this slice did not move Marp or diagnostics.
+
+Remaining #51 work includes the extraction of rendering/diagnostics/export
+boundaries and eliminating avoidable double-renders. This route split must not
+be read as completion of the architecture issue.
+
+What the cold plain load now consists of: a smaller editor entry plus shared
+runtime/preview/route chunks, a single CSS bundle, and the 1.17 MB Marp chunk
+(the dominant cost). The optional legacy-migration chunk is paid for only when
+File → Convert legacy deck… is used. Math adds no new requests after Marp has
+loaded; the Mermaid chunks are the only heavy code loaded on demand by an
+authoring feature.
 
 ## Enforced budgets
 
@@ -78,6 +105,8 @@ the only heavy code loaded on demand by an authoring feature.
 | Scenario | Budget |
 | --- | --- |
 | Plain deck, cold load | ≤ 8 requests, ≤ 1,300,000 encoded body bytes |
+| Audience cold (valid local session) | ≤ 8 requests, ≤ 1,300,000 encoded body bytes |
+| Presenter cold (valid local session) | ≤ 8 requests, ≤ 1,300,000 encoded body bytes |
 | Warm reload | ≤ 1 request, ≤ 2,000 network bytes |
 | Mermaid diagram, after load | ≤ 16 requests, ≤ 150,000 encoded body bytes |
 | Inline math, after load | 0 requests, 0 encoded body bytes |
@@ -96,7 +125,7 @@ audience route adds 3,648 while consolidating startup chunks from 8 requests to
 6; the #38 reload-race hotfix adds 27; and the Phase 4B presenter workspace adds
 7,261; the deck-wide heading-order review adds 213; the workspace discoverability, starter and example refinement adds 3,856;
 the presentation appearance canvas and route-title refinement adds 126; the export filename/public-projection foundation adds 689; the handout and speaker-notes exports add 1,237; the 1-up/four-up print layout adds 463; the offline ZIP bundle adds 717; the independent contrast-level and default AA-warning follow-up adds 901; the subtle audience chrome adds 350. All remain within the unchanged cap, so no second budget increase is
-needed. The cap leaves about 0.3% (4,021 bytes) headroom over 1,295,979 and is still 55,207
+needed. The cap leaves about 0.9% (11,160 bytes) headroom over 1,288,840 and is still 62,346
 bytes below the original 1,351,186 baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table

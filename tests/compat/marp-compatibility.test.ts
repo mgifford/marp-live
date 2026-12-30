@@ -11,6 +11,8 @@ const compatibilityRoot = path.join(root, 'tests', 'fixtures', 'compatibility');
 const manifest = JSON.parse(readFileSync(path.join(compatibilityRoot, 'manifest.json'), 'utf8'));
 const cliSpec = `@marp-team/marp-cli@${manifest.versions.marpCli}`;
 const tempRoot = mkdtempSync(path.join(tmpdir(), 'marp-live-compat-'));
+const dlxCacheRoot = process.env.XDG_CACHE_HOME ?? path.join(tempRoot, 'pnpm-cache');
+mkdirSync(dlxCacheRoot, { recursive: true });
 afterAll(() => rmSync(tempRoot, { recursive: true, force: true }));
 
 const normalizeText = (value: string | null | undefined): string =>
@@ -18,7 +20,11 @@ const normalizeText = (value: string | null | undefined): string =>
 const hash = (value: string | Buffer): string => createHash('sha256').update(value).digest('hex');
 
 function runDlx(args: string[]) {
-  return spawnSync('pnpm', ['dlx', cliSpec, ...args], { cwd: root, encoding: 'utf8' });
+  return spawnSync('pnpm', ['dlx', cliSpec, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, XDG_CACHE_HOME: dlxCacheRoot },
+  });
 }
 
 function versionOutput(): string {

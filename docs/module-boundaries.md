@@ -1,0 +1,46 @@
+# Module boundaries — route-entry split (#51 first slice)
+
+Status: first small, behavior-preserving slice of #51. This is not the full renderer/diagnostics/export architecture refactor.
+
+## Starting evidence
+
+At the beginning of this slice `src/main.ts` statically imported `App.svelte`, `AudienceApp.svelte` and `PresenterApp.svelte`; all three HTML entry pages (`index.html`, `audience/index.html`, `presenter/index.html`) loaded that one module and picked the Svelte component from the mount-target id. As a result the audience and presenter routes downloaded almost the whole editor startup graph (about 1.29 MB each cold).
+
+`src/lib/marp.ts` remains the single rendering adapter with Marp Core. No second parser, renderer, wrapper, or runtime was introduced.
+
+## Change
+
+- `src/main.ts` now imports only the editor `App.svelte` and mounts `#app`.
+- New `src/audience.ts` imports/mounts only `AudienceApp.svelte`; `audience/index.html` references it.
+- New `src/presenter.ts` imports/mounts only `PresenterApp.svelte`; `presenter/index.html` references it.
+- `build.cssCodeSplit: false` keeps one shared CSS bundle so the split does not add two more stylesheet requests on every route.
+- Shared modules (Marp adapter, presentation runtime, sync, appearance, review, exports) are unchanged and still shared. No new dependencies; CSP/sandbox and Vite base path unchanged.
+
+`src/lib/__tests__/route-entries.test.ts` guards the boundary by reading the three raw entry modules and HTML references. Browser and build tests exercise the real entries.
+
+## Measured result
+
+Route-aware scenarios are now part of `scripts/measure-load.mjs`; they seed a local audience session then load the real audience/presenter UIs, not just their HTML. Before is an untouched `origin/main` worktree at `6061419` with the same script; after is this branch. Medians of three local runs, encoded body bytes:
+
+| Scenario | Requests before → after | Body bytes before → after | Median ms before → after |
+| --- | ---: | ---: | ---: |
+| Editor cold | 6 → 7 | 1,295,983 → 1,288,840 (−7,143) | 1,138 → 1,066 |
+| Audience cold | 4 → 7 | 1,293,598 → 1,251,105 (−42,493) | 710 → 687 |
+| Presenter cold | 4 → 7 | 1,293,620 → 1,254,414 (−39,206) | 691 → 695 |
+
+The cold editor remains under the unchanged **1,300,000-byte** cap at **1,288,840 bytes**, 11,160 bytes (~0.9%) headroom. The editor and both route cases use 7 requests and stay within the existing 8-request budget. Warm reload (1 request, 0 body), diagram/math/long-deck incremental costs and their budgets are unchanged in shape; current numbers and budgets are in [load budget](load-budget.md). A variant with per-route CSS was measured at 9/8/8 requests, so it was not kept. Aggregate elapsed times are noisy; the modest before/after deltas are not presented as a speed win.
+
+## Why this split and what remains
+
+The split demonstrates a measured byte saving for both non-editor routes while preserving the one Marp renderer and all existing features. It avoids loading editor code in audience/presenter startup; it does not yet reduce the dominant shared Marp chunk or reorganize the adapter.
+
+Remaining #51 work (future, separate PRs):
+
+- split the Marp adapter into typed render result, metadata/source mapping, optional enhancements and pure HTML/runtime wrapper;
+- separate source projection/privacy from rendering and stop needless double renders;
+- make review and export projection explicit service calls instead of always-on work in presentation paths;
+- separate browser-dependent diagnostics from pure token checks;
+- move editor-only panels/export builders further behind demand boundaries;
+- measure the cost of each change (first useful render, long-deck, warm, optional chunks) before deciding.
+
+No generalized plugin framework or npm package split is planned. This record should not be read as completing #51.
