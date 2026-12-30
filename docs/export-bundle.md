@@ -41,7 +41,7 @@ The manifest is deterministic JSON with:
 
 ## Rendering reuse and privacy
 
-The bundle renders the original deck once and the audience projection once. `audience.html` and both handout variants then reuse that single public render; the public and opted-in speaker handouts also reuse the original rendered deck/outline. This removes the extra renders done by the standalone handout builder (4→2 full `renderDeck` calls for a public-only bundle, 6→2 with speaker material). Public artifacts still use only HTML rendered from `rendered.audienceMarkdown`; speaker support content still appears only when opted in.
+The bundle renders the original deck once and the audience projection once. `audience.html` and both handout variants then reuse that single public render; the public and opted-in speaker handouts also reuse the original rendered deck/outline. This removes the extra renders done by the standalone handout builder (4→2 full `renderDeck` calls for a public-only bundle, 6→2 with speaker material). Public artifacts still use only HTML rendered from `rendered.audienceMarkdown`; speaker support content still appears only when opted in. Public audience HTML also omits the editor-only DOM diagnostics runtime, so exported `audience.html` does not carry geometry/contrast measurement code that only the authoring preview uses.
 
 ## Reproducible archive rules
 

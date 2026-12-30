@@ -114,6 +114,8 @@ function labelMathJax(templateContent: DocumentFragment, slideTokens: DeckToken[
 export interface RenderDeckOptions {
   /** Render optional Mermaid images. Projection/notes-only calls may skip it. */
   enhanceMermaid?: boolean;
+  /** Editor-preview-only DOM diagnostics body; public, presenter and export callers omit it. */
+  diagnosticsScript?: string;
 }
 
 export interface RenderedDeck {
@@ -155,7 +157,7 @@ export function renderDeck(
         const customStyles = extractCustomStyles(template.content);
         if (options.enhanceMermaid !== false) await renderMermaidDiagrams(template.content);
         resolve({
-          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance, audienceMode),
+          html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance, audienceMode, { diagnosticsScript: options.diagnosticsScript }),
           audienceMarkdown: projectAudienceMarkdown(markdown, slideTokens.flat()),
           deck,
           slideTokens,

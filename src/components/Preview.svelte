@@ -11,6 +11,7 @@
   import { reviewRenderedDeck } from '$lib/review-service';
   import { isContrastReport } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
+  import { PRESENTATION_DIAGNOSTICS_SCRIPT } from '$lib/presentation-diagnostics';
 
   let {
     markdown,
@@ -66,7 +67,9 @@
     version: number,
   ): Promise<void> {
     try {
-      const rendered = await renderDeck(content, renderTheme, presentationAppearance);
+      const rendered = await renderDeck(content, renderTheme, presentationAppearance, false, {
+        diagnosticsScript: PRESENTATION_DIAGNOSTICS_SCRIPT,
+      });
       if (version !== renderVersion) return;
       const { review, reviewError } = reviewRenderedDeck({
         markdown: content,

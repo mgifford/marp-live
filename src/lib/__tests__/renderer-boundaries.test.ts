@@ -4,6 +4,7 @@ import { documentLanguage, wrapInHtmlDocument } from '../presentation-html';
 import marpSource from '../marp.ts?raw';
 import nativeSource from '../marp-native.ts?raw';
 import presentationSource from '../presentation-html.ts?raw';
+import diagnosticsSource from '../presentation-diagnostics.ts?raw';
 import reviewServiceSource from '../review-service.ts?raw';
 
 describe('renderer adapter and presentation document boundaries', () => {
@@ -30,7 +31,13 @@ describe('renderer adapter and presentation document boundaries', () => {
     expect(nativeSource).not.toContain('wrapInHtmlDocument');
     expect(presentationSource).toContain('export function wrapInHtmlDocument(');
     expect(presentationSource).not.toContain('@marp-team/marp-core');
+    expect(presentationSource).not.toContain('measureAllContrast');
+    expect(presentationSource).not.toContain('measureAllSlides');
+    expect(presentationSource).not.toContain('request-contrast-report');
+    expect(diagnosticsSource).toContain('measureAllContrast');
+    expect(diagnosticsSource).toContain('request-contrast-report');
     expect(marpSource).toContain("from './marp-native'");
+    expect(marpSource).not.toContain('presentation-diagnostics');
     expect(marpSource).not.toContain('new Marp(');
     expect(marpSource).not.toContain('<!DOCTYPE html>');
     expect(marpSource).not.toContain('reviewDeck');

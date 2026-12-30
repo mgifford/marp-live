@@ -1,4 +1,4 @@
-# Module boundaries — route entries, render work, adapter split and export reuse (#51 slices 1–5)
+# Module boundaries — route entries, render work, adapter split, export reuse and diagnostics (#51 slices 1–6)
 
 Status: small, behavior-preserving slices of #51. This is not the full renderer/diagnostics/export architecture refactor.
 
@@ -43,12 +43,12 @@ Remaining #51 work as of the first slice (future, separate PRs):
 - move editor-only panels/export builders further behind demand boundaries;
 - measure the cost of each change (first useful render, long-deck, warm, optional chunks) before deciding.
 
-Slices 3–5 below complete the adapter, review and export-reuse items in this
-plan. Remaining #51 work is separating optional browser-dependent
-enhancements/diagnostics from pure token checks and measuring any further
-editor-only panel/export boundary before adding one. No generalized plugin
-framework or npm package split is planned. This record should not be read as
-completing #51.
+Slices 3–6 below complete the adapter, review, export-reuse and browser-diagnostics
+items in this plan. Remaining #51 work is extracting optional Mermaid/MathJax
+enhancement work from orchestration and completing the documented dependency and
+evidence map, including any further editor-only boundary justified by
+measurement. No generalized plugin framework or npm package split is planned.
+This record should not be read as completing #51.
 
 ## Slice 2 — explicit render work and redundant projection
 
@@ -96,3 +96,13 @@ Cold route deltas after this split: editor 1,288,944→1,289,070 (+126 bytes for
 - New `export-render-reuse.test.ts` mocks the renderer, builds a speaker bundle and asserts exactly **2** `renderDeck` calls plus both handout artifacts.
 
 Indicative warmed 5-sample vitest/jsdom medians on `accessible-workshop.md`, using the same method in an untouched `origin/main` (`ea63a12`) worktree: standalone handout **88.7→88.5 ms** (expected unchanged), public bundle **149.1→97.3 ms** (about 35% lower). Timings are noisy and not gated. Deterministic cold-load bytes after reuse: editor 1,289,070→**1,289,066** (−4), audience **1,245,923** and presenter **1,249,270** unchanged, all 7 requests; editor headroom is **10,934 bytes** under the unchanged 1.30 MB cap. **158 unit / 104 browser** tests; lint, type-check, build, audit and SBOM pass.
+
+## Slice 6 — editor-only DOM diagnostics
+
+The shared presentation runtime no longer embeds layout/contrast measurement code. `wrapInHtmlDocument` accepts typed `PresentationDocumentOptions.diagnosticsScript` and appends it inside the existing nonce-protected runtime script; `renderDeck` exposes it as an option. `Preview.svelte` is the only opt-in via `PRESENTATION_DIAGNOSTICS_SCRIPT` from new `presentation-diagnostics.ts`, which is bundled into the already lazy Preview chunk. Audience, presenter, standalone and export renders omit it.
+
+- DOM geometry and contrast measurement plus the `layout-report`/`contrast-report` message handlers moved into `presentation-diagnostics.ts`; the shared runtime retains presentation, navigation, appearance, sync and preview theme/selection messages.
+- Diagnostic requests are unchanged: editor Preview still sends `request-layout-report` and `request-contrast-report` and receives the same payloads. The existing layout and contrast browser tests pass, the CSP nonce is unchanged and the preview still has exactly one script element.
+- Contract tests cover default omission versus explicit inclusion, single-script/nonce preservation, and source boundaries. The editor remains the only application opt-in.
+
+Measured deterministic output on `accessible-workshop.md`: default rendered HTML length **87,381→78,454**; exported `audience.html` **87,385→78,458 bytes** (−8,927); `handout.html` remains **13,065 bytes**. Cold route bytes after the split: editor **1,289,066→1,289,438** (+372, because diagnostics now live in its lazy Preview chunk), audience **1,245,923→1,243,943** (−1,980), presenter **1,249,270→1,247,288** (−1,982); all 7 requests; editor headroom **10,562 bytes** under the unchanged 1.30 MB cap. Timings remain noisy and not gated. **161 unit / 104 browser** tests; lint, type-check, build, audit and SBOM pass. No dependency, CSP, privacy or output-semantics change.
