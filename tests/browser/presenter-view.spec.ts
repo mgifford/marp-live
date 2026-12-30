@@ -200,7 +200,7 @@ test('Presenter panel order, minimize, width, lock and reset are keyboard-operab
   const popup = await openPresenterFromEditor(page);
   await expect(popup.locator('#presenter-main h2')).toHaveText(['Current slide', 'Next slide', 'Speaker notes and support', 'Deck outline', 'Timer and progress']);
 
-  const moveTimer = popup.getByRole('button', { name: 'Move Timer and progress panel earlier', exact: true });
+  const moveTimer = popup.getByRole('button', { name: 'Move up Timer and progress panel', exact: true });
   await moveTimer.click();
   await expect(popup.locator('#presenter-main h2')).toHaveText(['Current slide', 'Next slide', 'Speaker notes and support', 'Timer and progress', 'Deck outline']);
   await expect(moveTimer).toBeFocused();
