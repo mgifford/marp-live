@@ -7,7 +7,7 @@ import { buildDeckOutline } from './deck';
 import type { DeckOutline, DeckToken } from './deck';
 import { parseDeckMetadataFromSource } from './metadata';
 import { reviewDeck } from './review';
-import { DEFAULT_PRESENTATION_APPEARANCE, isPresentationAppearance } from './presentation-appearance';
+import { DEFAULT_PRESENTATION_APPEARANCE, PRESENTATION_APPEARANCE_OPTIONS, normalizePresentationAppearance } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
 import type { ReviewReport } from './review';
 import { projectAudienceMarkdown } from './export-source';
@@ -134,25 +134,32 @@ function documentLanguage(lang: string | undefined): string {
   }
 }
 
-const PRESENTATION_APPEARANCE_CANVAS_SELECTOR = 'body.presentation-mode:is([data-presentation-appearance="light"], [data-presentation-appearance="dark"], [data-presentation-appearance="enhanced"])';
+const PRESENTATION_APPEARANCE_CANVAS_SELECTOR = 'body.presentation-mode:is([data-presentation-appearance="light"], [data-presentation-appearance="light-enhanced"], [data-presentation-appearance="dark"], [data-presentation-appearance="dark-enhanced"])';
 const PRESENTATION_APPEARANCE_SELECTOR = `${PRESENTATION_APPEARANCE_CANVAS_SELECTOR} .marpit > svg > foreignObject > section:not([data-marpit-advanced-background])`;
 
 function presentationAppearanceStyles(): string {
   return `
     /* Runtime-only presentation appearance. Source, exports and editor preference are separate. */
-    body.presentation-mode[data-presentation-appearance="light"] {
+    body.presentation-mode:is([data-presentation-appearance="light"], [data-presentation-appearance="light-enhanced"]) {
       --ml-pa-scheme: light; --ml-pa-bg: #ffffff; --ml-pa-fg: #17212b;
       --ml-pa-muted: #374151; --ml-pa-heading: #0b3b6f; --ml-pa-link: #0b4fa8;
       --ml-pa-code: #eef2f6; --ml-pa-cell: #e8eef5; --ml-pa-border: #64748b;
       --ml-pa-focus: #0a4a9e;
     }
-    body.presentation-mode[data-presentation-appearance="dark"] {
+    body.presentation-mode:is([data-presentation-appearance="dark"], [data-presentation-appearance="dark-enhanced"]) {
       --ml-pa-scheme: dark; --ml-pa-bg: #0b1220; --ml-pa-fg: #f8fafc;
       --ml-pa-muted: #cbd5e1; --ml-pa-heading: #ffffff; --ml-pa-link: #7dd3fc;
       --ml-pa-code: #1e293b; --ml-pa-cell: #172033; --ml-pa-border: #94a3b8;
       --ml-pa-focus: #9ed4ff;
     }
-    body.presentation-mode[data-presentation-appearance="enhanced"] {
+    /* Enhanced contrast is a level on either base, not a third dark-only theme. */
+    body.presentation-mode[data-presentation-appearance="light-enhanced"] {
+      --ml-pa-scheme: light; --ml-pa-bg: #ffffff; --ml-pa-fg: #000000;
+      --ml-pa-muted: #1f2937; --ml-pa-heading: #000000; --ml-pa-link: #0645ad;
+      --ml-pa-code: #f2f2f2; --ml-pa-cell: #ececec; --ml-pa-border: #000000;
+      --ml-pa-focus: #003a75;
+    }
+    body.presentation-mode[data-presentation-appearance="dark-enhanced"] {
       --ml-pa-scheme: dark; --ml-pa-bg: #000000; --ml-pa-fg: #ffffff;
       --ml-pa-muted: #f2f2f2; --ml-pa-heading: #ffffff; --ml-pa-link: #ffff00;
       --ml-pa-code: #111111; --ml-pa-cell: #111111; --ml-pa-border: #ffffff;
@@ -274,8 +281,8 @@ function wrapInHtmlDocument(
       background: ButtonFace; color: ButtonText; border: 1px solid ButtonText;
       border-radius: 0.25rem; cursor: pointer;
     }
-    #deck-controls label { display: inline-flex; align-items: center; gap: 0.4rem; }
-    #deck-controls select { cursor: default; }
+    #deck-controls label { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4rem; max-width: 100%; }
+    #deck-controls select { cursor: default; min-width: 0; max-width: min(22rem, 100%); }
     #deck-start { margin-bottom: 1rem; }
     #deck-start, #deck-controls { color-scheme: ${theme}; }
     #deck-controls button[aria-disabled="true"] { color: GrayText; cursor: default; }
@@ -300,7 +307,7 @@ function wrapInHtmlDocument(
     ${presentationAppearanceStyles()}
   </style>
 </head>
-<body data-presentation-appearance="${isPresentationAppearance(appearance) ? appearance : DEFAULT_PRESENTATION_APPEARANCE}"${audienceMode ? ' class="audience-mode"' : ''}>
+<body data-presentation-appearance="${normalizePresentationAppearance(appearance)}"${audienceMode ? ' class="audience-mode"' : ''}>
   <button id="deck-start" type="button" hidden>Present slides</button>
   <main id="deck-content" aria-label="Slides" tabindex="-1">
     ${htmlContent}
@@ -311,10 +318,7 @@ function wrapInHtmlDocument(
     <button id="deck-next" type="button">Next slide</button>
     <label for="deck-appearance">Presentation appearance
       <select id="deck-appearance">
-        <option value="original">Original</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="enhanced">Enhanced contrast</option>
+        ${PRESENTATION_APPEARANCE_OPTIONS.map(option => `<option value="${option.value}">${option.label}</option>`).join('\n        ')}
       </select>
     </label>
     <button id="deck-exit" type="button">Exit presentation</button>
@@ -331,7 +335,7 @@ function wrapInHtmlDocument(
       const position = document.getElementById('deck-position');
       const exit = document.getElementById('deck-exit');
       const appearanceSelect = document.getElementById('deck-appearance');
-      const appearanceValues = ['original', 'light', 'dark', 'enhanced'];
+      const appearanceValues = ${JSON.stringify([...PRESENTATION_APPEARANCE_OPTIONS.map(option => option.value)])};
       let currentSlideIndex = 0;
       let isPresentation = false;
       let audienceSlideReady = false;

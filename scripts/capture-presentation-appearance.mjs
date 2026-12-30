@@ -50,9 +50,9 @@ paginate: true
 Choose a comfortable view for this room.
 
 - **Original** keeps the authored design.
-- **Light** uses a white background and dark text.
-- **Dark** uses a deep background and pale text.
-- **Enhanced contrast** uses black, white and yellow.
+- **Light / Dark** choose the base brightness.
+- **Light enhanced** keeps white and raises contrast toward AAA.
+- **Dark enhanced** uses black, white and yellow at the higher target.
 
 [Read the guidance](https://example.com/docs)
 `;
@@ -75,13 +75,13 @@ try {
   await frame.locator('body.presentation-mode').waitFor({ state: 'visible', timeout: 10000 });
   const appearance = frame.getByLabel('Presentation appearance');
 
-  for (const value of ['original', 'light', 'dark', 'enhanced']) {
+  for (const value of ['original', 'light', 'light-enhanced', 'dark', 'dark-enhanced']) {
     await appearance.selectOption(value);
     await frame.locator(`body[data-presentation-appearance="${value}"]`).waitFor({ state: 'visible', timeout: 5000 });
     await sleep(120);
     await page.screenshot({ path: path.join(outputDir, `presentation-appearance-${value}.png`) });
   }
-  console.log('Wrote docs/screenshots/presentation-appearance-{original,light,dark,enhanced}.png');
+  console.log('Wrote docs/screenshots/presentation-appearance-{original,light,light-enhanced,dark,dark-enhanced}.png');
   await context.close();
 } finally {
   await browser.close();

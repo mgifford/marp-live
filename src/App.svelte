@@ -10,7 +10,7 @@
   import type { DeckOutline } from '$lib/deck';
   import { buildAudienceUrl, buildPresenterUrl, createAudienceSession, saveAudienceSession } from '$lib/audience';
   import { exportFileName } from '$lib/export-names';
-  import { contrastFindings } from '$lib/contrast';
+  import { contrastFindings, summarizeContrast } from '$lib/contrast';
   import type { ContrastReport } from '$lib/contrast';
   import { countReviewFindings, reviewRepairCandidate } from '$lib/review';
   import type { ReviewFinding, ReviewReport } from '$lib/review';
@@ -636,6 +636,27 @@ Replace this starter text with your first slide.
         ...(contrastReport && deck ? contrastFindings(contrastReport, deck) : []),
       ],
     };
+  });
+
+  const contrastSummary = $derived(contrastReport ? summarizeContrast(contrastReport) : null);
+  const enhancedContrastActive = $derived(presentationAppearance === 'light-enhanced' || presentationAppearance === 'dark-enhanced');
+  const contrastWarning = $derived.by(() => {
+    if (!contrastSummary) return null;
+    if (contrastSummary.low > 0) {
+      return {
+        kind: 'low' as const,
+        heading: 'Contrast warning: sampled text is below WCAG 2.2 AA',
+        detail: `${contrastSummary.low} sampled text item${contrastSummary.low === 1 ? '' : 's'} on ${contrastSummary.lowSlides} slide${contrastSummary.lowSlides === 1 ? '' : 's'} measured below the 4.5:1 normal or 3:1 large-text threshold. This is a computed-style sample, not a whole-deck verdict.`,
+      };
+    }
+    if (contrastSummary.uncertain > 0) {
+      return {
+        kind: 'uncertain' as const,
+        heading: 'Contrast needs manual review',
+        detail: `${contrastSummary.uncertain} text sample${contrastSummary.uncertain === 1 ? '' : 's'} on ${contrastSummary.uncertainSlides} slide${contrastSummary.uncertainSlides === 1 ? '' : 's'} could not be verified automatically because of gradients, images, transparency or custom styles. They are not a pass.`,
+      };
+    }
+    return null;
   });
 
   const activeReviewFindings = $derived(
@@ -2026,7 +2047,7 @@ Replace this starter text with your first slide.
       </div>
 
       <div class="presentation-actions" role="group" aria-label="Presentation actions">
-        <button type="button" class="button button--primary" onclick={requestPresent} disabled={!canPresent}>
+        <button type="button" class="button button--primary" onclick={requestPresent} disabled={!canPresent} aria-describedby={contrastWarning ? 'contrast-warning' : undefined}>
           Present fullscreen
         </button>
         <button type="button" class="button" onclick={openPresenterView} disabled={!draftReady}>Open presenter view</button>
@@ -2073,6 +2094,23 @@ Replace this starter text with your first slide.
       </details>
     </div>
   </header>
+
+  {#if contrastWarning}
+    <aside class="draft-banner contrast-banner" role="note" aria-label="Contrast check">
+      <p id="contrast-warning">
+        <strong>{contrastWarning.heading}.</strong>
+        {contrastWarning.detail}
+        {#if enhancedContrastActive}
+          Enhanced contrast is currently selected in the presentation preview. Confirm the result visually and re-check any media or advanced backgrounds.
+        {:else}
+          In presentation mode, choose Light — enhanced contrast (AAA target) or Dark — enhanced contrast (AAA target) to raise the palette target without changing the source.
+        {/if}
+      </p>
+      <div class="draft-banner__actions">
+        <button type="button" class="button" onclick={() => void openReview()}>Open Review findings</button>
+      </div>
+    </aside>
+  {/if}
 
   {#if journalRecovered}
     <div class="draft-banner draft-banner--recovery draft-banner--journal" role="status">
@@ -2338,7 +2376,7 @@ Replace this starter text with your first slide.
           </li>
           <li>
             In presentation mode, use the <strong>Presentation appearance</strong> selector for
-            Original, Light, Dark or Enhanced contrast. It changes this tab's show only: your
+            Original, Light, Dark, or a Light/Dark enhanced-contrast level (AAA target). It changes this tab's show only: your
             Markdown and exports are unchanged, and a page reload returns to Original.
           </li>
           <li>

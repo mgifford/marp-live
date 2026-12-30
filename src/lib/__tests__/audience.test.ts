@@ -24,8 +24,8 @@ describe('audience sessions and deep links', () => {
   });
 
   it('preserves the deployment base path and encodes session, appearance and hash position', () => {
-    expect(buildAudienceUrl('https://example.test/marp-live/', 'a b', 2, 'enhanced'))
-      .toBe('https://example.test/marp-live/audience/?session=a+b&appearance=enhanced#slide=3');
+    expect(buildAudienceUrl('https://example.test/marp-live/', 'a b', 2, 'light-enhanced'))
+      .toBe('https://example.test/marp-live/audience/?session=a+b&appearance=light-enhanced#slide=3');
     expect(buildAudienceUrl('https://example.test/marp-live/index.html', 's1'))
       .toBe('https://example.test/marp-live/audience/?session=s1#slide=1');
   });
@@ -37,14 +37,23 @@ describe('audience sessions and deep links', () => {
       .toMatchObject({ slideIndex: 3 });
     expect(parseAudienceLocation({ search: '?session=s1&appearance=neon', hash: '#slide=0' }))
       .toMatchObject({ slideIndex: null, appearance: null, problem: expect.stringContaining('not valid') });
+    expect(parseAudienceLocation({ search: '?session=s1&appearance=enhanced', hash: '#slide=2' }))
+      .toMatchObject({ slideIndex: 1, appearance: 'dark-enhanced', problem: '' });
   });
 
   it('updates the URL in place while dropping default appearance and preserving the path', () => {
     let state = '';
     updateAudienceUrl('https://example.test/marp-live/audience/?session=s1&appearance=dark#slide=2', 's1', 4, 'original', url => { state = url; });
     expect(state).toBe('/marp-live/audience/?session=s1#slide=5');
-    updateAudienceUrl('https://example.test/marp-live/audience/?session=s1#slide=2', 's1', 0, 'enhanced', url => { state = url; });
-    expect(state).toBe('/marp-live/audience/?session=s1&appearance=enhanced#slide=1');
+    updateAudienceUrl('https://example.test/marp-live/audience/?session=s1#slide=2', 's1', 0, 'dark-enhanced', url => { state = url; });
+    expect(state).toBe('/marp-live/audience/?session=s1&appearance=dark-enhanced#slide=1');
+  });
+
+  it('normalizes legacy enhanced appearance in stored sessions and deep links', () => {
+    const legacy = { ...createAudienceSession('# Hi', 'Talk', 'dark', { id: 'old', now: 5 }), appearance: 'enhanced' };
+    localStorage.setItem(AUDIENCE_SESSIONS_STORAGE_KEY, JSON.stringify([legacy]));
+    expect(loadAudienceSession('old')?.appearance).toBe('dark-enhanced');
+    expect(parseAudienceLocation({ search: '?session=old&appearance=enhanced', hash: '#slide=1' })).toMatchObject({ appearance: 'dark-enhanced', problem: '' });
   });
 
   it('stores a bounded lookup of audience snapshots in localStorage', () => {
@@ -58,7 +67,7 @@ describe('audience sessions and deep links', () => {
 });
 
 it('builds a presenter window under the same base path', () => {
-  expect(buildPresenterUrl('https://example.test/marp-live/', 'a b', 2, 'enhanced')).toBe('https://example.test/marp-live/presenter/?session=a+b&appearance=enhanced#slide=3');
+  expect(buildPresenterUrl('https://example.test/marp-live/', 'a b', 2, 'dark-enhanced')).toBe('https://example.test/marp-live/presenter/?session=a+b&appearance=dark-enhanced#slide=3');
   expect(buildPresenterUrl('https://example.test/marp-live/', 's1')).toBe('https://example.test/marp-live/presenter/?session=s1#slide=1');
 });
 

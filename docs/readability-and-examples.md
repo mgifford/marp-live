@@ -44,7 +44,7 @@ Representative screenshots (all `1280×900` unless noted; all generated from the
 | --- | --- |
 | Built-in themes on the accessible workshop | [default](screenshots/example-theme-default.png), [gaia](screenshots/example-theme-gaia.png), [uncover](screenshots/example-theme-uncover.png) |
 | Safe custom theme | [custom theme](screenshots/example-custom-theme.png) |
-| Presentation appearance — authored and runtime light/dark/enhanced | [original](screenshots/presentation-appearance-original.png), [light](screenshots/presentation-appearance-light.png), [dark](screenshots/presentation-appearance-dark.png), [enhanced](screenshots/presentation-appearance-enhanced.png) |
+| Presentation appearance — authored and runtime light/dark/enhanced | [original](screenshots/presentation-appearance-original.png), [light](screenshots/presentation-appearance-light.png), [dark](screenshots/presentation-appearance-dark.png), [enhanced](screenshots/presentation-appearance-dark-enhanced.png) |
 | Forced colors and narrow workspace | [high contrast](screenshots/workspace-high-contrast.png), [narrow](screenshots/workspace-narrow.png) |
 | Rendered overflow warning dialog | [layout-check-overflow.png](screenshots/layout-check-overflow.png) |
 | Print-media rendering of the exported custom-theme example | [example-print.png](screenshots/example-print.png) |
@@ -59,7 +59,7 @@ The new screenshot script is `scripts/capture-layout-examples.mjs` (run after `p
 
 ## Evidence summary
 
-- Current unit/browser totals on this branch: **146 unit / 104 browser tests**. This slice added 4 `layout-check.test.ts` cases and 2 browser dialog tests; the print assertion extends an existing browser test. Later review/repair/contrast tests are included in the current total.
+- Current unit/browser totals on this branch: **150 unit / 104 browser tests**. This slice added 4 `layout-check.test.ts` cases and 2 browser dialog tests; the print assertion extends an existing browser test. Later review/repair/contrast tests are included in the current total.
 - `tests/browser/layout-check.spec.ts`: clean deck → no warnings, overflow deck → measured warning, `Show slide 1` focus/caret, dialog axe scan, no source edits, Escape/focus restoration.
 - `src/lib/__tests__/layout-check.test.ts`: no warning for normal metrics, height/width overflow, explicitly heuristic near-edge/dense labels, malformed message validation.
 - The current `docs/design-system.md` and [ATAG baseline](ATAG.md) link here for the remaining #10 readability/example work.

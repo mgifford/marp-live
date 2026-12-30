@@ -1,4 +1,4 @@
-import { DEFAULT_PRESENTATION_APPEARANCE, isPresentationAppearance } from './presentation-appearance';
+import { DEFAULT_PRESENTATION_APPEARANCE, normalizePresentationAppearance, parsePresentationAppearance } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
 import { removePresentationState } from './presentation-sync';
 
@@ -41,7 +41,7 @@ export function createAudienceSession(
     id: options.id ?? freshId(),
     title: title.trim() || 'Untitled deck',
     markdown,
-    appearance: isPresentationAppearance(appearance) ? appearance : DEFAULT_PRESENTATION_APPEARANCE,
+    appearance: normalizePresentationAppearance(appearance),
     createdAt: options.now ?? Date.now(),
   };
 }
@@ -54,7 +54,7 @@ export function isAudienceSession(value: unknown): value is AudienceSession {
     && typeof session.title === 'string'
     && typeof session.markdown === 'string'
     && typeof session.createdAt === 'number' && Number.isFinite(session.createdAt)
-    && isPresentationAppearance(session.appearance);
+    && parsePresentationAppearance(session.appearance) !== null;
 }
 
 function readSessions(): AudienceSession[] {
@@ -63,7 +63,9 @@ function readSessions(): AudienceSession[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isAudienceSession).slice(0, AUDIENCE_SESSION_LIMIT);
+    return parsed.filter(isAudienceSession)
+      .map(session => ({ ...session, appearance: normalizePresentationAppearance(session.appearance) }))
+      .slice(0, AUDIENCE_SESSION_LIMIT);
   } catch {
     return [];
   }
@@ -130,7 +132,8 @@ export function parseAudienceLocation(location: Pick<Location, 'search' | 'hash'
   const rawAppearance = query.get('appearance') ?? hashQuery.get('appearance');
   let appearance: PresentationAppearance | null = null;
   if (rawAppearance !== null) {
-    if (isPresentationAppearance(rawAppearance)) appearance = rawAppearance;
+    const parsedAppearance = parsePresentationAppearance(rawAppearance);
+    if (parsedAppearance) appearance = parsedAppearance;
     else problem = `${problem} The appearance link is not recognised; the session setting is used.`.trim();
   }
   return { sessionId, slideIndex, appearance, problem };

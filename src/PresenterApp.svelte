@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { renderDeck } from '$lib/marp';
   import type { DeckOutline } from '$lib/deck';
-  import { isPresentationAppearance, PRESENTATION_APPEARANCE_VALUES } from '$lib/presentation-appearance';
+  import { isPresentationAppearance, PRESENTATION_APPEARANCE_OPTIONS } from '$lib/presentation-appearance';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
   import { buildAudienceUrl, loadAudienceSession, parseAudienceLocation, updateAudienceUrl } from '$lib/audience';
   import type { AudienceSession } from '$lib/audience';
@@ -40,13 +40,6 @@
     outline: 'Deck outline',
     timer: 'Timer and progress',
   };
-  const appearanceLabels: Record<PresentationAppearance, string> = {
-    original: 'Original',
-    light: 'Light',
-    dark: 'Dark',
-    enhanced: 'Enhanced contrast',
-  };
-
   let phase = $state<Phase>('loading');
   let errorMessage = $state('');
   let notice = $state('');
@@ -411,8 +404,8 @@
         <label class="presenter-inline-field">
           Presentation appearance
           <select value={appearance} onchange={changeAppearance}>
-            {#each PRESENTATION_APPEARANCE_VALUES as option (option)}
-              <option value={option}>{appearanceLabels[option]}</option>
+            {#each PRESENTATION_APPEARANCE_OPTIONS as option (option.value)}
+              <option value={option.value}>{option.label}</option>
             {/each}
           </select>
         </label>

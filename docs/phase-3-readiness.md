@@ -24,7 +24,7 @@ The manual gaps are **acceptance debt**, not permission to claim coverage, and n
 
 ### In scope for the next implementation sequence
 
-1. **#23 presentation appearance** — a temporary, reversible presentation-time choice: Original, Light, Dark and Enhanced contrast. It must not mutate Markdown, authored theme/directives, export defaults or undo history.
+1. **#23 presentation appearance** — a temporary, reversible presentation-time choice: Original, Light, Dark and independent enhanced-contrast levels on either Light or Dark. It must not mutate Markdown, authored theme/directives, export defaults or undo history.
 2. **#10 design system** — a theme menu based on what Marp actually supports; size/aspect/pagination; an explicit, editable Markdown template catalogue; safe custom-CSS guidance; local QR only if adopted; measured overflow/density feedback and accessible examples.
 3. **#11 authoring review** — a source-linked, non-destructive review panel combining deterministic checks and clearly labelled human-review heuristics, optional local spelling/plain-language help, and explicit repair previews.
 4. **#24 evaluation upkeep** — update criterion statuses and manual evidence for each slice.
@@ -69,9 +69,9 @@ No implementation. Reviewer questions: accept the three-layer appearance model, 
 
 **Goal:** a presenter can adjust the in-page presentation for the room without touching source or OS settings.
 
-- Extend the presentation runtime with a labelled keyboard-accessible control for Original / Light / Dark / Enhanced contrast. Keep it separate from the editor theme picker and from authored `theme`/`style`/`backgroundColor`.
+- Extend the presentation runtime with a labelled keyboard-accessible control for Original / Light / Dark plus Light/Dark enhanced levels. Keep it separate from the editor theme picker and from authored `theme`/`style`/`backgroundColor`.
 - Apply the temporary override via a scoped runtime layer that does not mutate `markdown`, exports or undo. Preserve current slide index and focus; do not reset the Marp document. Avoid blanket image/diagram/logo inversion.
-- Document the accepted rendering model for backgrounds, text, links, tables, code, math/Mermaid, custom CSS/gradients and media. Enhanced contrast is an aim where practical, not a blanket AAA or WCAG conformity claim.
+- Document the accepted rendering model for backgrounds, text, links, tables, code, math/Mermaid, custom CSS/gradients and media. The enhanced levels aim for 7:1 sampled text where practical, not a blanket AAA or WCAG conformity claim.
 - Tests: state separation and source byte equality; no export/history change; keyboard/focus/fullscreen; light/dark/enhanced/forced colors/reduced motion; representative built-in themes and the gradient/custom-style example from #23; screenshots and real-device/projector guidance.
 - Add manual row(s) to the #24 ledger and update the matrix. Do not claim complete contrast coverage from computed colors alone.
 
