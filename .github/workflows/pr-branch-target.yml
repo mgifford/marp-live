@@ -3,6 +3,9 @@ name: PR branch target
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,6 +13,7 @@ permissions:
 
 jobs:
   branch-target:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -30,3 +34,33 @@ jobs:
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/pr-base-guard.mjs
+
+  retire-stale-stacks:
+    # A check result is a snapshot for a commit. After a parent PR merges, its
+    # child PR usually gets no pull_request event, so an old success can linger.
+    # This main-push job refreshes a failing check for those stale children.
+    # It reads PR metadata and writes check runs only; it never checks out or
+    # executes PR code and never changes a base ref or merges anything.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+    steps:
+      - name: Check out the guard and self-test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Self-test the PR base guard
+        run: node scripts/pr-base-guard.mjs --self-test
+      - name: Fail checks for open PRs whose stacked base is now stale
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/pr-base-guard.mjs --fail-stale
