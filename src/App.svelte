@@ -339,6 +339,7 @@ Replace this starter text with your first slide.
   let handoutNotes = $state(false);
   let handoutResources = $state(false);
   let handoutScript = $state(false);
+  let handoutLayout = $state<'one-up' | 'four-up'>('one-up');
   let handoutBusy = $state(false);
   let handoutError = $state('');
   let editorPaneElement: HTMLElement | undefined = $state();
@@ -1807,6 +1808,7 @@ Replace this starter text with your first slide.
     handoutNotes = false;
     handoutResources = false;
     handoutScript = false;
+    handoutLayout = 'one-up';
     handoutError = '';
     if (fileDetails) fileDetails.open = false;
     handoutDialog?.showModal();
@@ -1823,8 +1825,8 @@ Replace this starter text with your first slide.
     if (event.target === handoutDialog) handoutDialog?.close();
   }
 
-  function handoutSelection(): { notes: boolean; resources: boolean; script: boolean } {
-    return { notes: handoutNotes, resources: handoutResources, script: handoutScript };
+  function handoutSelection(): { notes: boolean; resources: boolean; script: boolean; layout: 'one-up' | 'four-up' } {
+    return { notes: handoutNotes, resources: handoutResources, script: handoutScript, layout: handoutLayout };
   }
 
   function reportHandoutError(error: unknown, message: string): void {
@@ -2889,6 +2891,18 @@ Replace this starter text with your first slide.
           The handout preview has a Print or save as PDF button. The text handout is not a collection
           of slide screenshots; check complex diagrams and external links in the printed context.
         </p>
+
+        <fieldset class="settings-group">
+          <legend>Print layout</legend>
+          <div class="settings-checkbox">
+            <input id="handout-layout-one-up" type="radio" name="handout-layout" value="one-up" bind:group={handoutLayout} />
+            <label for="handout-layout-one-up">One slide per page</label>
+          </div>
+          <div class="settings-checkbox">
+            <input id="handout-layout-four-up" type="radio" name="handout-layout" value="four-up" bind:group={handoutLayout} />
+            <label for="handout-layout-four-up">Four slides per page (2 × 2)</label>
+          </div>
+        </fieldset>
         {#if handoutError}
           <p class="global-error" role="alert">{handoutError}</p>
         {/if}
