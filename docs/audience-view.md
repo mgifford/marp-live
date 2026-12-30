@@ -1,8 +1,8 @@
 # Audience view (Phase 4A / #12)
 
-Snapshot: 29 December 2026, on top of merged #36 (`4d29fb1`). A clean, read-only audience snapshot opened from the authoring workspace. It shares the Marp Core rendering and presentation runtime; it is not a second renderer or Markdown dialect.
+Snapshot: 30 December 2026, after the Phase 5A export slices and independent contrast-level refinement. A clean, read-only audience snapshot opened from the authoring workspace. It shares the Marp Core rendering and presentation runtime; it is not a second renderer or Markdown dialect.
 
-![Audience view with the slide-only canvas and minimal status bar](screenshots/audience-view.png)
+![Audience view with the slide-only canvas, a thin bottom progress line and a small corner controls button](screenshots/audience-view.png)
 
 ## Opening it
 
@@ -18,7 +18,7 @@ If the browser blocks the new window, the editor shows an alert and tells the au
 
 - **Session:** a random UUID identifies one immutable snapshot in `localStorage` under `marp-live:audience-sessions:v1`. This same-browser presenter/audience snapshot intentionally keeps the complete Markdown because the presenter window needs speaker support; it is not a portable export. Its visual audience view never renders notes, but only a downloaded audience HTML artifact is projected to remove speaker-only comments (see [export inventory](export-inventory.md)). Up to the eight most recent snapshots are kept on this origin. Clearing all local app data removes them because they use the `marp-live:` prefix. They are not uploaded, synced or exported.
 - **Slide:** the canonical hash is `#slide=3` (one-based for people). It is kept in place on navigation with `history.replaceState`, so Back does not walk through every slide and reload restores the same slide. The parser also accepts `?slide=3` and a bare `#3` index for copied links.
-- **Appearance:** a non-Original runtime choice is carried as `?appearance=dark` (or `light` / `enhanced`). It applies only to the rendered audience runtime; it does not change the source or exported HTML. Reload and copied links retain it.
+- **Appearance:** a non-Original runtime choice is carried as `?appearance=dark` (or `light`, `light-enhanced`, `dark-enhanced`; legacy `enhanced` normalizes to `dark-enhanced`). It applies only to the rendered audience runtime; it does not change the source or exported HTML. Reload and copied links retain it.
 - **Invalid state:** a malformed slide link, a slide outside the deck, or an unknown appearance falls back to a valid state and shows a polite status notice. Missing session storage or a session from another browser produces a clear error page and a **Return to the editor** link. After reload, the runtime does not announce its initial slide until the parent has selected the restored index, so a deep link cannot be overwritten by an early slide-1 message.
 - **Same-origin only:** the session is a local capability URL for same-origin windows on this browser profile. A copied link does not carry the deck; no server or portable deck payload is introduced. Future presenter-window sync (#9/#12 Phase 4B) can use the same session id and channel model; no presenter sync is implemented here.
 
@@ -26,7 +26,7 @@ The route is a separate Vite entry (`audience/index.html`), not an editor query 
 
 ## Controls, keyboard, fullscreen and focus
 
-The default view is the slide canvas plus a minimal persistent **Slide N of M — title** status and **Show controls** button. That button is a native disclosure (`aria-expanded` / `aria-controls`); revealing controls adds named Previous/Next, Slide contents, Presentation appearance, Fullscreen and Editor actions. Previous/Next disable at the first/last slide. No autoplay or decorative transition is added.
+The default view is just the slide canvas, a **4 px bottom progress line** with a small `3 / 6`-style label, and a small **Show controls** button in the bottom-right corner. The progress bar is a labelled native `progressbar` (`Presentation progress`, value/min/max and an accessible `Slide N of M` value text). The descriptive **Slide N of M — title** announcement stays in the DOM as a visually hidden live status so screen readers still receive it without putting a headline over the audience. The shortcut hint is visually hidden until controls open. That button is a native disclosure (`aria-expanded` / `aria-controls`); revealing controls opens a compact popover above it with named Previous/Next, Slide contents, Presentation appearance, Fullscreen and Editor actions. Previous/Next disable at the first/last slide. No autoplay or decorative transition is added.
 
 The slide surface has a focus outline and the runtime's tap zones: clicking/tapping the left 20% goes back and the rest goes forward (links and controls inside the slide are guarded). The keyboard handler ignores modifiers and interactive elements: Arrow Right/Down, Page Down and Space go next; Left/Up/Page Up go back; Home/End go first/last. When focus is inside the sandboxed slide iframe, the same shared runtime handles the keys and posts `audience-slide` so the parent status, hash and TOC stay in sync. Escape with controls open hides them and returns focus to **Show controls**; Escape inside the iframe requests exit (fullscreen is exited if active, otherwise controls are dismissed).
 
@@ -34,7 +34,7 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 
 **Fullscreen** uses the browser Fullscreen API on the audience document. If the API is unavailable or denied, an alert says to continue with the in-page controls. Browser fullscreen failure never loads a second renderer or changes source.
 
-**Presentation appearance** is the same Original/Light/Dark/Enhanced runtime palette as the workspace presentation. It is keyboard-operable in the controls and survives reload through the URL. It does not alter the authored theme, Markdown, export output, editor chrome or notes. Gradients/background images remain as authored and are not blanket-inverted; the #23 limits still apply.
+**Presentation appearance** is the same runtime choice as the workspace presentation: Original, Light, Dark and their independent light/dark enhanced-contrast levels (AAA target). It is keyboard-operable in the controls and survives reload through the URL. It does not alter the authored theme, Markdown, export output, editor chrome or notes. Gradients/background images remain as authored and are not blanket-inverted; the #23 limits still apply.
 
 ## Screens and evidence
 
@@ -52,7 +52,7 @@ The slide surface has a focus outline and the runtime's tap zones: clicking/tapp
 ## Limitations and deferred work
 
 - **Progressive disclosure/reveal is not implemented.** Standard Marp renders the complete substantive slide; there is no legacy reveal parser or opt-in extension yet. This is the permitted documented gap in #12.
-- **Presenter view/synchronized windows (#9, Phase 4B) are not implemented.** The data model is a versioned immutable audience snapshot with a stable session id, ready for authorized same-origin windows; no timing/progress sharing or presenter controls exist here. This is not a substitute for #9.
+- **Presenter view and synchronized windows (#9, Phase 4B) are implemented separately** in [presenter view](presenter-view.md). This route remains a read-only audience view and does not include presenter controls, timing or notes.
 - **Caption area is not implemented** (#17); reserved for a later phase and not claimed as a pass.
 - Audience view is same-browser/same-origin only. It is not a portable exported handout/PDF or a substitute for #14. Offline caching (#13), printing handouts, and URL shortening are out of scope.
 - The header `Open audience view` action intentionally opens a new window; the live app and automated tooling do not do so otherwise. Tests use one browser context per test for isolation.

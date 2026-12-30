@@ -47,9 +47,20 @@ test('Header Open audience view opens a clean snapshot at the base path with no 
   expect(new URL(popup.url()).searchParams.get('session')).toBeTruthy();
   expect(new URL(popup.url()).hash).toBe('#slide=1');
   await expect(popup.locator('.audience-status')).toHaveText('Slide 1 of 3 — Opening slide');
+  await expect(popup.locator('.audience-status')).toHaveClass(/visually-hidden/);
   await expect(popup.locator('.audience-fallback')).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Show controls', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  const progress = popup.getByRole('progressbar', { name: 'Presentation progress' });
+  await expect(progress).toHaveAttribute('aria-valuenow', '1');
+  await expect(progress).toHaveAttribute('aria-valuemax', '3');
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Slide 1 of 3');
+  await expect(popup.locator('.audience-progress-label')).toHaveText('1 / 3');
+  expect(await popup.locator('.audience-progress').evaluate(element => getComputedStyle(element).height)).toBe('4px');
+  const controlToggle = popup.getByRole('button', { name: 'Show controls', exact: true });
+  await expect(controlToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(popup.locator('#audience-controls')).toBeHidden();
+  await expect(popup.locator('.audience-hint')).toBeHidden();
+  const barHeight = await popup.locator('.audience-bar').boundingBox().then(box => box?.height ?? 0);
+  expect(barHeight).toBeLessThan(64);
   await expect(popup.getByRole('textbox', { name: 'Markdown source' })).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Open audience view', exact: true })).toHaveCount(0);
 
@@ -77,6 +88,10 @@ test('Audience keyboard, deep links, TOC and appearance stay synchronized and re
   await stage.focus();
   await popup.keyboard.press('ArrowRight');
   await expect(popup.locator('.audience-status')).toHaveText('Slide 2 of 3 — Second slide');
+  const progress = popup.getByRole('progressbar', { name: 'Presentation progress' });
+  await expect(progress).toHaveAttribute('aria-valuenow', '2');
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Slide 2 of 3');
+  await expect(popup.locator('.audience-progress-label')).toHaveText('2 / 3');
   expect(new URL(popup.url()).hash).toBe('#slide=2');
   await popup.keyboard.press('End');
   await expect(popup.locator('.audience-status')).toHaveText('Slide 3 of 3 — Third slide');
@@ -94,6 +109,7 @@ test('Audience keyboard, deep links, TOC and appearance stay synchronized and re
   await expect(popup.locator('.audience-status')).toHaveText('Slide 3 of 3 — Third slide');
   await popup.locator('.audience-button', { hasText: 'Show controls' }).click();
   await expect(popup.locator('#audience-controls')).toBeVisible();
+  await expect(popup.locator('.audience-hint')).toBeVisible();
   await popup.getByRole('button', { name: 'Slide contents', exact: true }).click();
   const toc = popup.getByRole('dialog', { name: 'Slides' });
   await expect(toc).toBeVisible();
