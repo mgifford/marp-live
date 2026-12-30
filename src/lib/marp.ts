@@ -6,10 +6,8 @@
 import { buildDeckOutline } from './deck';
 import type { DeckOutline, DeckToken } from './deck';
 import { parseDeckMetadataFromSource } from './metadata';
-import { reviewDeck } from './review';
 import { DEFAULT_PRESENTATION_APPEARANCE } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
-import type { ReviewReport } from './review';
 import { projectAudienceMarkdown } from './export-source';
 import { documentLanguage, wrapInHtmlDocument } from './presentation-html';
 import { renderNativeMarp } from './marp-native';
@@ -114,8 +112,6 @@ function labelMathJax(templateContent: DocumentFragment, slideTokens: DeckToken[
 }
 
 export interface RenderDeckOptions {
-  /** Run editorial review. Only the editor Preview needs it. */
-  review?: boolean;
   /** Render optional Mermaid images. Projection/notes-only calls may skip it. */
   enhanceMermaid?: boolean;
 }
@@ -125,8 +121,8 @@ export interface RenderedDeck {
   /** Markdown with speaker-only comments removed; use for audience-only exports. */
   audienceMarkdown: string;
   deck: DeckOutline;
-  review: ReviewReport | null;
-  reviewError: string;
+  /** Typed parser data for the explicit review service; never rendered content. */
+  slideTokens: DeckToken[][];
 }
 
 /**
@@ -153,16 +149,6 @@ export function renderDeck(
           markdown.split(/\r\n|\r|\n/).length,
           metadata,
         );
-        let review: ReviewReport | null = null;
-        let reviewError = '';
-        if (options.review !== false) {
-          try {
-            review = reviewDeck(markdown, slideTokens, deck);
-          } catch (error) {
-            console.warn('Review analysis failed for this render:', error);
-            reviewError = 'The review could not analyse this render. Preview and editing still work.';
-          }
-        }
         const template = document.createElement('template');
         template.innerHTML = result.html;
         labelMathJax(template.content, slideTokens);
@@ -172,8 +158,7 @@ export function renderDeck(
           html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance, audienceMode),
           audienceMarkdown: projectAudienceMarkdown(markdown, slideTokens.flat()),
           deck,
-          review,
-          reviewError,
+          slideTokens,
         });
       } catch (error) {
         reject(error);
@@ -190,7 +175,7 @@ export async function renderMarp(
   markdown: string,
   theme: 'light' | 'dark' = 'light'
 ): Promise<string> {
-  return (await renderDeck(markdown, theme, undefined, false, { review: false })).html;
+  return (await renderDeck(markdown, theme, undefined, false)).html;
 }
 
 /**
@@ -201,8 +186,6 @@ export async function renderAudienceMarp(
   markdown: string,
   theme: 'light' | 'dark' = 'light'
 ): Promise<string> {
-  const projected = (await renderDeck(markdown, theme, undefined, false, {
-    review: false, enhanceMermaid: false,
-  })).audienceMarkdown;
-  return (await renderDeck(projected, theme, undefined, false, { review: false })).html;
+  const projected = (await renderDeck(markdown, theme, undefined, false, { enhanceMermaid: false })).audienceMarkdown;
+  return (await renderDeck(projected, theme, undefined, false)).html;
 }
