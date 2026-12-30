@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "name": "marp-live-compatibility-contract",
+  "description": "Shared native Marp compatibility fixtures for Marp Live and the pinned official Marp CLI.",
+  "versions": {
+    "marpCore": "4.4.0",
+    "marpCli": "4.5.1"
+  },
+  "fixtures": [
+    {
+      "id": "project-16x9",
+      "path": "project/deck.md",
+      "kind": "native-project",
+      "expect": {
+        "slides": 4,
+        "viewBoxes": [
+          "0 0 1280 720",
+          "0 0 1280 720",
+          "0 0 1280 720",
+          "0 0 1280 720"
+        ],
+        "headingLevels": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "linkTexts": [
+          "compatibility guide",
+          "closing link"
+        ],
+        "imageAlts": [
+          "Accessibility mark: three ascending steps"
+        ],
+        "language": "en-CA",
+        "tableCount": 1,
+        "codeFenceLanguages": [
+          "js",
+          "mermaid"
+        ],
+        "hasMath": true,
+        "notesInclude": [
+          "COMPAT_PRIVATE_NOTES_SENTINEL",
+          "COMPAT_SECOND_NOTE_SENTINEL"
+        ],
+        "publicExcludes": [
+          "COMPAT_PRIVATE_NOTES_SENTINEL",
+          "COMPAT_SECOND_NOTE_SENTINEL",
+          "COMPAT_PRIVATE_SCRIPT_SENTINEL",
+          "COMPAT_UNLABELLED_SENTINEL"
+        ],
+        "theme": "default",
+        "linkHrefs": [
+          "https://example.com/guide",
+          "https://example.com/closing"
+        ],
+        "imageSrcs": [
+          "assets/accessibility-mark.svg"
+        ]
+      },
+      "sourceSha256": "f62c605ef3ec671a600cda1ba2310681f4f51705be4c0c129c61bac4e0c22db9",
+      "optionalEnhancement": "Mermaid source fence is shared; Marp Live may render it as an optional image in a browser."
+    },
+    {
+      "id": "four-three",
+      "path": "project/four-three.md",
+      "kind": "native-size",
+      "expect": {
+        "slides": 1,
+        "viewBoxes": [
+          "0 0 960 720"
+        ],
+        "headingLevels": [
+          1
+        ],
+        "linkTexts": [],
+        "imageAlts": [
+          "Un rep\u00e8re de compatibilit\u00e9"
+        ],
+        "language": "fr-CA",
+        "tableCount": 0,
+        "codeFenceLanguages": [],
+        "hasMath": false,
+        "hasMermaid": false,
+        "theme": "default",
+        "linkHrefs": [],
+        "imageSrcs": [
+          "../project/assets/accessibility-mark.svg"
+        ]
+      },
+      "sourceSha256": "c7ec9cd92571b25adcea14866844569b93791a06cb5381fd8646a58fb5264b77"
+    },
+    {
+      "id": "theme-css",
+      "path": "project/theme-css.md",
+      "themeSet": "project/theme.css",
+      "kind": "theme-css",
+      "sourceSha256": "e0276c2bf7193951647b7eca2dfa1a925887b5a498e9a484e05c85563c272f9f",
+      "expect": {
+        "slides": 1,
+        "viewBoxes": [
+          "0 0 1280 720"
+        ],
+        "headingLevels": [
+          1
+        ],
+        "linkTexts": [],
+        "imageAlts": [],
+        "language": "en",
+        "tableCount": 0,
+        "codeFenceLanguages": [],
+        "hasMath": false,
+        "notesInclude": [
+          "THEME_CSS_PRIVATE_NOTE"
+        ],
+        "theme": null,
+        "linkHrefs": [],
+        "imageSrcs": []
+      },
+      "intentionalDifferences": [
+        "Marp Live does not load external --theme-set CSS yet (#54); it preserves the theme name but renders with fallback. The CLI does apply compat-fixture."
+      ],
+      "cliTheme": "compat-fixture"
+    },
+    {
+      "id": "negative-raw-html",
+      "path": "negative/raw-html.md",
+      "kind": "security-negative",
+      "expect": {
+        "slides": 1,
+        "sectionScripts": 0,
+        "sectionEventHandlers": 0,
+        "textIncludes": [
+          "Raw HTML stays text",
+          "window.__compatAttack"
+        ]
+      },
+      "sourceSha256": "186961f596e282951cf3f7a179ef92c2acf726031debc07573e6712d21120b06"
+    },
+    {
+      "id": "negative-unsupported-diagram",
+      "path": "negative/unsupported-diagram.md",
+      "kind": "unsupported",
+      "expect": {
+        "slides": 1,
+        "codeFenceLanguages": [
+          "plantuml"
+        ],
+        "hasMermaid": false,
+        "textIncludes": [
+          "Alice -> Bob: not a supported Marp diagram"
+        ]
+      },
+      "sourceSha256": "b2a566fb23df6d94af095cd3a5d14ad56858592ac810eca4b348f57eb73530c4"
+    },
+    {
+      "id": "negative-heading-skip",
+      "path": "negative/heading-skip.md",
+      "kind": "diagnostic",
+      "expect": {
+        "slides": 1,
+        "headingLevels": [
+          1,
+          4
+        ]
+      },
+      "sourceSha256": "c39d5c1c4cf879f91f9006b65d4114670ea5e782c7560868825de0370fa19be2"
+    }
+  ],
+  "existingFixtures": [
+    "tests/fixtures/native-marp.md",
+    "tests/fixtures/export-privacy.md",
+    "tests/fixtures/export-bundle.md",
+    "docs/examples/accessible-workshop.md",
+    "docs/examples/custom-theme.md"
+  ],
+  "tools": {
+    "marpCore": "4.4.0",
+    "marpCli": "4.5.1",
+    "node": "22.23.5",
+    "browserForCliHtml": "none (HTML conversion uses Node, no browser)"
+  }
+}

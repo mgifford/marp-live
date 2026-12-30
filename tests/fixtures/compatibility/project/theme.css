@@ -1,0 +1,18 @@
+/* @theme compat-fixture */
+/* Original MIT-licensed test theme for the Marp Live compatibility contract. */
+@import 'default';
+
+section {
+  background: #ffffff;
+  color: #17212b;
+  font-family: system-ui, sans-serif;
+}
+
+h1, h2, h3 {
+  color: #0b3b6f;
+}
+
+a {
+  color: #0b4fa8;
+  text-decoration: underline;
+}
