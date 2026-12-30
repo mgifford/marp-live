@@ -49,7 +49,7 @@ try {
   const popupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Open audience view', exact: true }).click();
   const audience = await popupPromise;
-  await audience.locator('.audience-status').filter({ hasText: 'Slide 1 of 4 — Accessible workshop' }).waitFor({ state: 'visible', timeout: 30000 });
+  await audience.getByRole('progressbar', { name: 'Presentation progress' }).waitFor({ state: 'visible', timeout: 30000 });
   await audience.waitForTimeout(500);
   await audience.screenshot({ path: path.join(outputDir, 'audience-view.png') });
   await audience.getByRole('button', { name: 'Show controls', exact: true }).click();
