@@ -1,6 +1,7 @@
 import privacyFixture from '../../../tests/fixtures/export-privacy.md?raw';
+import workshop from '../../../docs/examples/accessible-workshop.md?raw';
 import { describe, expect, it } from 'vitest';
-import { buildHandoutDocument, buildSpeakerNotesMarkdown } from '../export-handout';
+import { buildHandoutDocument, buildSpeakerNotesMarkdown, normalizeHandoutOptions } from '../export-handout';
 import { renderDeck } from '../marp';
 import { buildSpeakerNotesDocument } from '../export-handout';
 
@@ -65,5 +66,51 @@ describe('accessible handout and speaker notes exports', () => {
     const all = await buildSpeakerNotesDocument(privacyFixture, OPTIONS_ON);
     expect(all).toContain('PRIVATE_RESOURCES_SENTINEL');
     expect(all).toContain('PRIVATE_SCRIPT_SENTINEL');
+  });
+});
+
+describe('handout print layouts', () => {
+  const five = ['# One', '---', '## Two', '---', '## Three', '---', '## Four', '---', '## Five'].join('\n');
+
+  it('groups four slides per sheet and sets browser-chosen landscape rules only for four-up', async () => {
+    const four = await buildHandoutDocument(five, { notes: false, resources: false, script: false, layout: 'four-up' });
+    const fourDoc = new DOMParser().parseFromString(four, 'text/html');
+    expect(fourDoc.body.className).toContain('handout-layout-four-up');
+    expect(fourDoc.querySelectorAll('main .handout-sheet')).toHaveLength(2);
+    expect(fourDoc.querySelectorAll('main .handout-sheet')[0]?.querySelectorAll('.handout-slide')).toHaveLength(4);
+    expect(fourDoc.querySelectorAll('main .handout-sheet')[1]?.querySelectorAll('.handout-slide')).toHaveLength(1);
+    expect(four).toContain('@page { size: landscape; margin: 20mm; }');
+    const one = await buildHandoutDocument(five, { layout: 'one-up' });
+    const oneDoc = new DOMParser().parseFromString(one, 'text/html');
+    expect(oneDoc.querySelectorAll('main .handout-sheet')).toHaveLength(5);
+    expect(one).toContain('@page { margin: 20mm; }');
+  });
+
+  it('normalizes missing or unknown layouts to one-up', () => {
+    expect(normalizeHandoutOptions({ notes: true }).layout).toBe('one-up');
+    expect(normalizeHandoutOptions({ layout: 'four-up' }).layout).toBe('four-up');
+    expect(normalizeHandoutOptions({ layout: 'six-up' }).layout).toBe('one-up');
+  });
+});
+
+describe('handout content fidelity for print', () => {
+  it('keeps table, diagram, math, code and image-alt content in the semantic handout', async () => {
+    const workshopHtml = await buildHandoutDocument(workshop, { layout: 'one-up' });
+    expect(workshopHtml).toContain('<table>');
+    expect(workshopHtml).toMatch(/<svg[^>]*>/);
+    expect(workshopHtml).toContain('Math: a^2 + b^2 = c^2');
+    expect(workshopHtml).toContain('<pre');
+    const imageHtml = await buildHandoutDocument('# Image slide\n\n![Missing remote image alt text](https://example.com/missing.png)', { layout: 'one-up' });
+    expect(imageHtml).toContain('alt="Missing remote image alt text"');
+    expect(imageHtml).toContain('src="https://example.com/missing.png"');
+  });
+
+  it('retains all visible text for both 16:9 and 4:3 decks without relying on fixed slide geometry', async () => {
+    for (const size of ['16:9', '4:3']) {
+      const source = `---\nmarp: true\nsize: ${size}\n---\n# Geometry ${size}\n\nA long explanation stays as text in the print-oriented handout.`;
+      const html = await buildHandoutDocument(source, { layout: 'one-up' });
+      expect(html).toContain(`Geometry ${size}`);
+      expect(html).toContain('A long explanation stays as text');
+    }
   });
 });

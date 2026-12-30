@@ -8,7 +8,7 @@ The **File → Handout and notes…** dialog turns the current snapshot into two
 - Each slide becomes an `<article>` labelled by its heading. Headings from the rendered slide are shifted one level (`h1` → `h2`, etc.) below the handout title, preserving nested order; a headingless slide gets a simple slide heading. Duplicate element ids within and across slides are prefixed for the handout, and internal fragment links are rewritten.
 - A contents nav links to each slide. Slide number, title, a useful link, lists, table, image alt, code, math and diagrams from the authored slide are retained as text/vector content. No image-text transcription or alt description is invented; authored semantics and complex-diagram alternatives must still be checked. External links/media keep their authored destinations and may need network access.
 - The document has a `lang` from the deck, a descriptive `<title>`, a table of contents, a `main` landmark, Page landmarks/headings, keyboard-focusable links and a `Print or save as PDF` button. The button uses a nonce-authorized script and calls `window.print()` only. The handout CSP is `default-src 'none'; script-src 'nonce-…'; style-src 'unsafe-inline'; img-src https: data: blob:; font-src https: data:; base-uri 'none'; form-action 'none'; object-src 'none'`.
-- Screen CSS is readable text, not tiny slide copies. Print CSS removes controls and borders and starts each slide section on a new page (single-column 1-up). Four-up and tuned page/typography choices are Phase 5A.4; browser PDF output is never claimed to be tagged or accessible automatically.
+- Screen CSS is readable text, not tiny slide copies. Print CSS removes controls/borders and has **One slide per page** (1-up) and **Four slides per page (2 × 2)** layouts, 20 mm page margins, browser-chosen paper, landscape for four-up, printed external link URLs, and orphan/widow/table-heading safeguards. See [print and PDF guidance](print-and-pdf.md); browser PDF output is never claimed to be tagged or accessible automatically.
 - Handout preview is a popup. If the browser blocks it, the dialog shows a `role=alert` message. The dialog returns focus to the File summary on close/Escape.
 
 ## Optional speaker material
@@ -26,7 +26,7 @@ The preview's HTML hides none of the selected content from a determined reader; 
 ## Files/chrome
 
 - Filenames use the existing safe title/date stem with suffixes: `<stem>-handout.html` and `<stem>-speaker-notes.md`. Example: `handout-test-2026-03-22-handout.html`.
-- The File menu now includes **Handout and notes…** and an explanatory privacy note beside the export items. Export actions never change Markdown, undo history or appearance/layout preferences.
+- The File menu now includes **Handout and notes…** and an explanatory privacy note beside the export items. **Save offline bundle (.zip)** in that dialog uses the same options/layout and local-asset picker; see [offline bundle and manifest](export-bundle.md). Export actions never change Markdown, undo history or appearance/layout preferences.
 - No new dependency; the handout/notes builder is dynamically imported when the dialog action is used. The exact handout HTML includes no editor UI/localStorage payload.
 
 ## Evidence and remaining limits
