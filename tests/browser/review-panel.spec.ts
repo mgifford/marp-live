@@ -59,6 +59,7 @@ test.beforeEach(async ({ page }) => {
 test('Review header summary is visible before opening support and opens focused review content', async ({ page }) => {
   const entry = page.getByRole('button', { name: /^Review / });
   await expect(entry).toContainText('No active findings', { timeout: 10000 });
+  await expect(page.locator('#contrast-warning')).toHaveCount(0);
   await expect(page.locator('#support-pane')).toBeHidden();
   expect(await entry.getAttribute('aria-live')).toBeNull();
   await expect(entry).toHaveAttribute('aria-expanded', 'false');
@@ -297,8 +298,16 @@ test('Contrast heuristic warns on a solid low-contrast slide and sends Go to sou
   ].join('\n');
   await input.fill(source);
   await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 1', { timeout: 20000 });
-  const review = await showSupport(page);
-  const finding = review.locator('.review-finding').filter({ hasText: 'Text contrast may be too low' });
+  const banner = page.locator('aside[aria-label="Contrast check"]');
+  await expect(banner).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#contrast-warning')).toContainText('Contrast warning: sampled text is below WCAG 2.2 AA');
+  await expect(page.locator('#contrast-warning')).toContainText('Light — enhanced contrast (AAA target)');
+  await expect(page.locator('#contrast-warning')).toContainText('Dark — enhanced contrast (AAA target)');
+  await expect(page.getByRole('button', { name: 'Present fullscreen', exact: true })).toHaveAttribute('aria-describedby', 'contrast-warning');
+  await banner.getByRole('button', { name: 'Open Review findings', exact: true }).click();
+  const review = page.locator('#support-pane .review-section');
+  await expect(review.getByRole('heading', { name: 'Review findings', exact: true })).toBeVisible();
+  const finding = review.locator('.review-finding').filter({ hasText: 'Text contrast below the WCAG 2.2 AA sampled threshold' });
   await expect(finding).toContainText('Heuristic — needs review', { timeout: 10000 });
   await expect(finding).toContainText('computed-style sample');
   await expect(finding).toContainText('4.5:1');
@@ -321,12 +330,13 @@ test('Contrast heuristic reports gradient/image uncertainty instead of claiming 
   ].join('\n');
   await input.fill(source);
   await expect(page.locator('#slide-position')).toHaveText('Slide 1 of 1', { timeout: 20000 });
+  await expect(page.locator('#contrast-warning')).toContainText('Contrast needs manual review', { timeout: 10000 });
   const review = await showSupport(page);
   const finding = review.locator('.review-finding').filter({ hasText: 'Contrast cannot be verified automatically' });
   await expect(finding).toContainText('Heuristic — needs review', { timeout: 10000 });
   await expect(finding).toContainText('reported as uncertainty rather than a pass');
   await expect(finding).toContainText('gradient');
-  await expect(review.locator('.review-finding').filter({ hasText: 'Text contrast may be too low' })).toHaveCount(0);
+  await expect(review.locator('.review-finding').filter({ hasText: 'Text contrast below the WCAG 2.2 AA sampled threshold' })).toHaveCount(0);
 });
 
 

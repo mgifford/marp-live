@@ -44,6 +44,12 @@ describe('presentation session synchronization', () => {
     expect(isNewerPresentationState(a, a)).toBe(false);
   });
 
+  it('normalizes legacy enhanced state read from storage', () => {
+    localStorage.setItem(presentationStateKey('s1'), JSON.stringify({ ...state(), appearance: 'enhanced' }));
+    expect(isPresentationState({ ...state(), appearance: 'enhanced' })).toBe(true);
+    expect(readPresentationState('s1')?.appearance).toBe('dark-enhanced');
+  });
+
   it('round-trips a validated state through localStorage and ignores foreign sessions', () => {
     const valid = state({ slideIndex: 4, appearance: 'dark' });
     expect(writePresentationState(valid)).toBe(true);

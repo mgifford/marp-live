@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrastFindings, contrastRatio, isContrastReport, relativeLuminance, srgbChannel } from '../contrast';
+import { contrastFindings, contrastRatio, isContrastReport, relativeLuminance, srgbChannel, summarizeContrast } from '../contrast';
 import type { ContrastReport } from '../contrast';
 import type { DeckOutline } from '../deck';
 
@@ -25,7 +25,7 @@ describe('computed-style contrast heuristics', () => {
     const findings = contrastFindings(report, deck);
     expect(findings).toEqual([expect.objectContaining({
       rule: 'contrast', severity: 'warning', basis: 'heuristic', slideIndex: 0, line: 5,
-      title: 'Text contrast may be too low (1 sample)', why: expect.stringContaining('2.1:1'), suggestion: expect.stringContaining('4.5:1'),
+      title: 'Text contrast below the WCAG 2.2 AA sampled threshold (1 sample)', why: expect.stringContaining('2.1:1'), suggestion: expect.stringContaining('4.5:1'),
     })]);
   });
 
@@ -50,5 +50,15 @@ describe('computed-style contrast heuristics', () => {
     expect(isContrastReport(report)).toBe(true);
     expect(isContrastReport({ slides: [{ ...report.slides[0], low: [{ text: 'x' }] }] })).toBe(false);
     expect(isContrastReport({ slides: 'nope' })).toBe(false);
+  });
+});
+
+describe('default contrast warning summary', () => {
+  it('aggregates sampled, low and uncertain counts across slides', () => {
+    const summary = summarizeContrast({ slides: [
+      { slideIndex: 0, sampled: 4, lowCount: 1, uncertainCount: 0, low: [], uncertain: [] },
+      { slideIndex: 1, sampled: 2, lowCount: 2, uncertainCount: 1, low: [], uncertain: [] },
+    ] });
+    expect(summary).toEqual({ slides: 2, sampled: 6, low: 3, uncertain: 1, lowSlides: 2, uncertainSlides: 1 });
   });
 });

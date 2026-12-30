@@ -140,7 +140,7 @@ test('presentation appearance is keyboard-operable, reversible and leaves source
   const frame = page.frameLocator('iframe[title="Slide preview"]');
   await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
   const appearance = frame.getByLabel('Presentation appearance');
-  await expect(appearance.locator('option')).toHaveText(['Original', 'Light', 'Dark', 'Enhanced contrast']);
+  await expect(appearance.locator('option')).toHaveText(['Original', 'Light', 'Light — enhanced contrast (AAA target)', 'Dark', 'Dark — enhanced contrast (AAA target)']);
   await expect(appearance).toHaveValue('original');
   await expect(frame.locator('body')).toHaveAttribute('data-presentation-appearance', 'original');
   await expect(frame.getByRole('status')).toHaveText('Slide 2 of 3');
@@ -173,7 +173,8 @@ test('presentation appearance is keyboard-operable, reversible and leaves source
   await page.getByRole('button', { name: 'Export audience HTML (.html)', exact: true }).click();
   const html = await readFile(await (await download).path(), 'utf8');
   expect(html.match(/<body[^>]*data-presentation-appearance="([^"]+)"/)?.[1]).toBe('original');
-  expect(html).toContain('<option value="enhanced">Enhanced contrast</option>');
+  expect(html).toContain('<option value="light-enhanced">Light — enhanced contrast (AAA target)</option>');
+  expect(html).toContain('<option value="dark-enhanced">Dark — enhanced contrast (AAA target)</option>');
 
   await present.click();
   await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
@@ -201,9 +202,12 @@ test('presentation appearance is keyboard-operable, reversible and leaves source
 test('presentation appearance applies AA/AAA-readable palette to built-in themes and the gradient example', async ({ page }) => {
   const expectedBackgrounds: Record<string, string> = {
     light: 'rgb(255, 255, 255)',
+    'light-enhanced': 'rgb(255, 255, 255)',
     dark: 'rgb(11, 18, 32)',
-    enhanced: 'rgb(0, 0, 0)',
+    'dark-enhanced': 'rgb(0, 0, 0)',
   };
+  const enhancedModes = ['light-enhanced', 'dark-enhanced'];
+  const modes = ['light', 'light-enhanced', 'dark', 'dark-enhanced'];
 
   for (const theme of ['default', 'gaia', 'uncover']) {
     await fillMarkdown(page, themeDeck(theme));
@@ -212,11 +216,12 @@ test('presentation appearance applies AA/AAA-readable palette to built-in themes
     const frame = page.frameLocator('iframe[title="Slide preview"]');
     await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
     const appearance = frame.getByLabel('Presentation appearance');
-    for (const mode of ['light', 'dark', 'enhanced']) {
+    for (const mode of modes) {
       await appearance.selectOption(mode);
       await expect(frame.locator('body')).toHaveAttribute('data-presentation-appearance', mode);
       await expect(frame.locator('section').first()).toHaveCSS('background-color', expectedBackgrounds[mode]);
-      await assertReadableText(frame, mode === 'enhanced' ? 7 : 4.5);
+      await expect(frame.locator('section').first()).toHaveCSS('color-scheme', mode.startsWith('light') ? 'light' : 'dark');
+      await assertReadableText(frame, enhancedModes.includes(mode) ? 7 : 4.5);
       await expect(frame.getByRole('img', { name: 'A small descriptive photo' })).toHaveCSS('filter', 'none');
     }
     await page.keyboard.press('Escape');
@@ -227,12 +232,12 @@ test('presentation appearance applies AA/AAA-readable palette to built-in themes
   await page.getByRole('button', { name: 'Present fullscreen', exact: true }).click();
   const frame = page.frameLocator('iframe[title="Slide preview"]');
   const appearance = frame.getByLabel('Presentation appearance');
-  for (const mode of ['light', 'dark', 'enhanced']) {
+  for (const mode of modes) {
     await appearance.selectOption(mode);
     const section = frame.locator('section').first();
     await expect(section).toHaveCSS('background-color', expectedBackgrounds[mode]);
     expect(await section.evaluate(element => getComputedStyle(element).backgroundImage)).toBe('none');
-    await assertReadableText(frame, mode === 'enhanced' ? 7 : 4.5);
+    await assertReadableText(frame, enhancedModes.includes(mode) ? 7 : 4.5);
   }
 });
 
@@ -291,17 +296,18 @@ test('standalone exported HTML starts Original and offers the appearance control
   await page.getByRole('button', { name: 'Present slides' }).click();
   const appearance = page.getByLabel('Presentation appearance');
   await expect(appearance).toHaveValue('original');
-  await appearance.selectOption('enhanced');
+  await appearance.selectOption('dark-enhanced');
   await expect(page.locator('section').first()).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(page.getByRole('status')).toHaveText('Slide 1 of 2');
   await page.getByRole('button', { name: 'Next slide' }).click();
   await expect(page.getByRole('status')).toHaveText('Slide 2 of 2');
-  await expect(appearance).toHaveValue('enhanced');
+  await expect(appearance).toHaveValue('dark-enhanced');
 });
 
 test('the slide letterbox follows Light, Dark and Enhanced without changing 16:9 or 4:3 content', async ({ page }) => {
   const expected: Record<string, string> = {
-    light: 'rgb(255, 255, 255)', dark: 'rgb(11, 18, 32)', enhanced: 'rgb(0, 0, 0)',
+    light: 'rgb(255, 255, 255)', 'light-enhanced': 'rgb(255, 255, 255)',
+    dark: 'rgb(11, 18, 32)', 'dark-enhanced': 'rgb(0, 0, 0)',
   };
   for (const [size, viewBox] of [['16:9', '0 0 1280 720'], ['4:3', '0 0 960 720']] as const) {
     const source = `---
@@ -321,7 +327,7 @@ Body text for the ${size} canvas.`;
     const svg = frame.locator('.marpit > svg.active');
     await expect(svg).toHaveAttribute('viewBox', viewBox);
     const appearance = frame.getByLabel('Presentation appearance');
-    for (const mode of ['light', 'dark', 'enhanced']) {
+    for (const mode of ['light', 'light-enhanced', 'dark', 'dark-enhanced']) {
       await appearance.selectOption(mode);
       await expect(svg).toHaveCSS('background-color', expected[mode]);
       await expect(frame.locator('body')).toHaveCSS('background-color', expected[mode]);
@@ -344,8 +350,8 @@ test('forced colors retains presentation controls and content while enhanced is 
   const frame = page.frameLocator('iframe[title="Slide preview"]');
   await expect(frame.locator('body')).toHaveClass(/presentation-mode/);
   expect(await frame.locator('body').evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
-  await frame.getByLabel('Presentation appearance').selectOption('enhanced');
-  await expect(frame.locator('body')).toHaveAttribute('data-presentation-appearance', 'enhanced');
+  await frame.getByLabel('Presentation appearance').selectOption('dark-enhanced');
+  await expect(frame.locator('body')).toHaveAttribute('data-presentation-appearance', 'dark-enhanced');
   await expect(frame.getByRole('button', { name: 'Exit presentation' })).toBeVisible();
   await expect(frame.locator('section').first()).toContainText('Forced colors');
   await expect(frame.locator('section').first()).toContainText('Body text');

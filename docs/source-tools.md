@@ -205,7 +205,7 @@ browser tests cover settings, toolbar, support panel, templates, migration and
 axe; and production #26/#28 verification exercised source tools and undo.
 The acceptance pass additionally fixed document language propagation and
 MathJax SVG naming (see [ATAG](ATAG.md)), refreshed the regression counts to
-146 unit and 104 browser tests, and extended `scripts/verify-production.mjs` so
+150 unit and 104 browser tests, and extended `scripts/verify-production.mjs` so
 post-merge production verification opens the real conversion dialog, checks
 warnings/diff and an unchanged source, applies the converted deck, reloads and
 checks the recovery banner. That extension runs on PR #29's post-merge deploy.

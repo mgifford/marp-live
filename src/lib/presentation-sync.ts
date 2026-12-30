@@ -1,4 +1,4 @@
-import { isPresentationAppearance } from './presentation-appearance';
+import { isPresentationAppearance, normalizePresentationAppearance, parsePresentationAppearance } from './presentation-appearance';
 import type { PresentationAppearance } from './presentation-appearance';
 
 export const PRESENTATION_STATE_VERSION = 1;
@@ -44,7 +44,7 @@ export function isPresentationState(value: unknown): value is PresentationState 
     && typeof state.sessionId === 'string' && state.sessionId.length > 0
     && typeof state.revision === 'number' && Number.isInteger(state.revision) && state.revision >= 0
     && typeof state.slideIndex === 'number' && Number.isInteger(state.slideIndex) && state.slideIndex >= 0
-    && isPresentationAppearance(state.appearance)
+    && parsePresentationAppearance(state.appearance) !== null
     && typeof state.updatedBy === 'string' && state.updatedBy.length > 0
     && typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt);
 }
@@ -68,7 +68,9 @@ export function readPresentationState(sessionId: string): PresentationState | nu
     const raw = globalThis.localStorage?.getItem(presentationStateKey(sessionId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
-    return isPresentationState(parsed) && parsed.sessionId === sessionId ? parsed : null;
+    return isPresentationState(parsed) && parsed.sessionId === sessionId
+      ? { ...parsed, appearance: normalizePresentationAppearance(parsed.appearance) }
+      : null;
   } catch {
     return null;
   }
@@ -108,9 +110,10 @@ export function createPresentationSync(
   let channel: BroadcastChannel | null = null;
   const apply = (candidate: unknown): boolean => {
     if (!isPresentationState(candidate) || candidate.sessionId !== sessionId) return false;
-    if (!isNewerPresentationState(candidate, state)) return false;
-    state = candidate;
-    onState(candidate);
+    const normalized = { ...candidate, appearance: normalizePresentationAppearance(candidate.appearance) };
+    if (!isNewerPresentationState(normalized, state)) return false;
+    state = normalized;
+    onState(normalized);
     return true;
   };
   const refresh = (): PresentationState | null => {

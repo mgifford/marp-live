@@ -77,6 +77,33 @@ function shortText(value: string, max = 70): string {
  * heuristic sample; uncertainty is never a pass. No finding means "no sampled
  * low-contrast text", not "the deck meets WCAG".
  */
+
+export interface ContrastSummary {
+  slides: number;
+  sampled: number;
+  low: number;
+  uncertain: number;
+  lowSlides: number;
+  uncertainSlides: number;
+}
+
+/** Aggregate the existing sampled contrast report without turning samples into a conformance verdict. */
+export function summarizeContrast(report: ContrastReport): ContrastSummary {
+  let sampled = 0;
+  let low = 0;
+  let uncertain = 0;
+  let lowSlides = 0;
+  let uncertainSlides = 0;
+  for (const slide of report.slides) {
+    sampled += slide.sampled;
+    low += slide.lowCount;
+    uncertain += slide.uncertainCount;
+    if (slide.lowCount > 0) lowSlides += 1;
+    if (slide.uncertainCount > 0) uncertainSlides += 1;
+  }
+  return { slides: report.slides.length, sampled, low, uncertain, lowSlides, uncertainSlides };
+}
+
 export function contrastFindings(report: ContrastReport, deck: DeckOutline): ReviewFinding[] {
   const findings: ReviewFinding[] = [];
   for (const slide of report.slides) {
@@ -92,9 +119,9 @@ export function contrastFindings(report: ContrastReport, deck: DeckOutline): Rev
         basis: 'heuristic',
         slideIndex: slide.slideIndex,
         line: sourceLine,
-        title: `Text contrast may be too low (${slide.lowCount} sample${slide.lowCount === 1 ? '' : 's'})`,
+        title: `Text contrast below the WCAG 2.2 AA sampled threshold (${slide.lowCount} sample${slide.lowCount === 1 ? '' : 's'})`,
         why: `${sampleText}. This is a computed-style sample of authored slide text, not a complete WCAG evaluation. Bold/large-text thresholds and sampling are approximate.`,
-        suggestion: 'Increase text/background contrast or adjust the theme, then re-check preview, presentation and exported HTML. Aim for at least 4.5:1 for normal text and 3:1 for large text; verify visually.',
+        suggestion: 'Increase text/background contrast or adjust the theme, then re-check preview, presentation and exported HTML. Aim for at least 4.5:1 for normal text and 3:1 for large text; verify visually. In presentation mode, Light or Dark \u2014 enhanced contrast (AAA target) is also available without changing the source.',
       });
     }
     if (slide.uncertainCount > 0) {

@@ -172,7 +172,9 @@ keyboard behavior. Escape or Exit presentation returns to the preview or exporte
 document. The editor theme changes the preview surround without reloading slides.
 
 A temporary **Presentation appearance** selector offers Original, Light, Dark and
-Enhanced contrast while presenting. It never changes Markdown, authored themes,
+their Light/Dark enhanced-contrast levels (AAA target) while presenting. A default
+sampled-AA contrast warning appears above the workspace when source text measures low
+or cannot be verified. It never changes Markdown, authored themes,
 exports or undo history and resets to Original on a page reload. See
 [presentation appearance](docs/presentation-appearance.md) for palettes, limits,
 screenshots and projector guidance, and
