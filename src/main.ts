@@ -1,13 +1,10 @@
-import App from './App.svelte';
-import AudienceApp from './AudienceApp.svelte';
-import PresenterApp from './PresenterApp.svelte';
 import { mount } from 'svelte';
+import App from './App.svelte';
 
-const target = document.getElementById('audience') ?? document.getElementById('presenter') ?? document.getElementById('app');
-const Component = target?.id === 'audience' ? AudienceApp : target?.id === 'presenter' ? PresenterApp : App;
-if (!target) throw new Error('Marp Live could not find a mount target.');
+const target = document.getElementById('app');
+if (!target) throw new Error('Marp Live could not find the editor mount target.');
 target.replaceChildren();
 
-const app = mount(Component, { target });
+const app = mount(App, { target });
 
 export default app;

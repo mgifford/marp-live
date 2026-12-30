@@ -14,6 +14,7 @@ export default defineConfig({
     },
   },
   build: {
+    cssCodeSplit: false,
     chunkSizeWarningLimit: 500,
     rollupOptions: {
       input: {

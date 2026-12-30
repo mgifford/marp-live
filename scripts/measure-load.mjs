@@ -128,6 +128,19 @@ const longDeck = Array.from({ length: 60 }, (_, index) =>
   `## Slide ${index + 1}\n\n- A point about slide ${index + 1}\n- Another point`,
 ).join('\n\n---\n\n');
 
+const routeSession = {
+  version: 1,
+  id: 'measure-route',
+  title: 'Route measure',
+  markdown: '# Route measure\n\nText for the route.\n\n---\n\n## Second slide\n\nMore text.',
+  appearance: 'original',
+  createdAt: 1,
+};
+const routeScenarios = [
+  { name: 'audience-cold', path: 'audience/?session=measure-route#slide=1', ready: page => page.locator('.audience-progress').waitFor({ state: 'visible', timeout: 30000 }) },
+  { name: 'presenter-cold', path: 'presenter/?session=measure-route#slide=1', ready: page => page.locator('#presenter-main h2').first().waitFor({ state: 'visible', timeout: 30000 }) },
+];
+
 const browser = await chromium.launch();
 const results = {};
 
@@ -156,6 +169,25 @@ try {
     ...summarize(await responseSizes(warmResponses)),
   };
   await plainContext.close();
+
+  for (const scenario of routeScenarios) {
+    const context = await browser.newContext();
+    await context.addInitScript(session => {
+      localStorage.setItem('marp-live:audience-sessions:v1', JSON.stringify([session]));
+    }, routeSession);
+    const page = await context.newPage();
+    const responses = watchResponses(page);
+    const start = performance.now();
+    await page.goto(new URL(scenario.path, url).href);
+    await scenario.ready(page);
+    await page.waitForLoadState('networkidle');
+    results[scenario.name] = {
+      elapsedMs: Math.round(performance.now() - start),
+      timing: await navigationTiming(page),
+      ...summarize(await responseSizes(responses)),
+    };
+    await context.close();
+  }
 
   const scenarios = [
     { name: 'diagram', deck: diagramDeck, ready: frame => frame.locator('img.mermaid-diagram').first() },
@@ -207,6 +239,8 @@ try {
       math: { requests: 0, encodedBodyBytes: 0 },
       'long-60': { requests: 0, encodedBodyBytes: 0 },
       'warm-reload': { requests: 1, networkBytes: 2_000 },
+      'audience-cold': { requests: 8, encodedBodyBytes: 1_300_000 },
+      'presenter-cold': { requests: 8, encodedBodyBytes: 1_300_000 },
     };
     const failures = [];
     for (const [name, limits] of Object.entries(budgets)) {
