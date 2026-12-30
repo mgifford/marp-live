@@ -167,8 +167,8 @@ const HANDOUT_CSS = `
 /** Build a standalone text-oriented handout from the current snapshot and its public slides. */
 export async function buildHandoutDocument(markdown: string, rawOptions: unknown): Promise<string> {
   const options = normalizeHandoutOptions(rawOptions);
-  const rendered = await renderDeck(markdown, 'light');
-  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light');
+  const rendered = await renderDeck(markdown, 'light', undefined, false, { review: false, enhanceMermaid: false });
+  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, { review: false });
   const doc = new DOMParser().parseFromString(publicRender.html, 'text/html');
   const deck: DeckOutline = rendered.deck;
   const title = deck.title.trim() || 'Untitled deck';
@@ -254,6 +254,6 @@ export function buildSpeakerNotesMarkdown(deck: DeckOutline, rawOptions: unknown
 
 /** Render the current source and build the separate speaker-notes Markdown file. */
 export async function buildSpeakerNotesDocument(markdown: string, rawOptions: unknown): Promise<string> {
-  const rendered = await renderDeck(markdown, 'light');
+  const rendered = await renderDeck(markdown, 'light', undefined, false, { review: false, enhanceMermaid: false });
   return buildSpeakerNotesMarkdown(rendered.deck, rawOptions);
 }

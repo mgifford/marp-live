@@ -1,6 +1,6 @@
-# Module boundaries — route-entry split (#51 first slice)
+# Module boundaries — route entries and explicit render work (#51 slices 1–2)
 
-Status: first small, behavior-preserving slice of #51. This is not the full renderer/diagnostics/export architecture refactor.
+Status: small, behavior-preserving slices of #51. This is not the full renderer/diagnostics/export architecture refactor.
 
 ## Starting evidence
 
@@ -44,3 +44,15 @@ Remaining #51 work (future, separate PRs):
 - measure the cost of each change (first useful render, long-deck, warm, optional chunks) before deciding.
 
 No generalized plugin framework or npm package split is planned. This record should not be read as completing #51.
+
+## Slice 2 — explicit render work and redundant projection
+
+`renderDeck` now accepts optional `{ review, enhanceMermaid }` work flags (defaults true for the editor Preview). Callers declare what they actually consume:
+
+- Editor Preview keeps editorial review and Mermaid enhancement on.
+- AudienceApp and PresenterApp pass `review: false`; their review result was always discarded.
+- `renderMarp` skips review. `renderAudienceMarp`'s projection-only first pass skips review and Mermaid; its public render skips review.
+- Handout/notes/bundle builders skip review entirely; projection-only passes skip Mermaid; `buildExportBundle` reuses the already-derived public projection for `audience.html` rather than calling the two-pass `renderAudienceMarp` again. A public-only bundle now uses **4** full-deck `renderDeck` calls instead of 5 (7→6 with speaker material), and none of those paths run editorial review. The source is projected before every public render; no privacy boundary changed.
+- This is not the end of the boundary work: `buildHandoutDocument` still does a data render + public render, and export builders still share responsibilities that can be separated further.
+
+Indicative warmed 5-sample microbench on the accessible-workshop fixture in vitest/jsdom (medians; timing is noisy and not a gate): audience export **71.6 → 59.7 ms**, handout **106.6 → 92.8 ms**, export bundle **233.4 → 171.4 ms**. The same warmed method was run in an untouched `origin/main` (`a6c6213`) worktree for the baseline. Cold-load routes add about 50 bytes each for the option checks (editor 1,288,840→1,288,888; audience 1,251,105→1,251,158; presenter 1,254,414→1,254,466), all 7 requests and still below the same 1.30 MB byte cap/8-request budget. No dependency, vendor, CSP or output semantics changed.
