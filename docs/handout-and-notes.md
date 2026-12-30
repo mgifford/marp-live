@@ -28,9 +28,10 @@ The preview's HTML hides none of the selected content from a determined reader; 
 - Filenames use the existing safe title/date stem with suffixes: `<stem>-handout.html` and `<stem>-speaker-notes.md`. Example: `handout-test-2026-03-22-handout.html`.
 - The File menu now includes **Handout and notes…** and an explanatory privacy note beside the export items. **Save offline bundle (.zip)** in that dialog uses the same options/layout and local-asset picker; see [offline bundle and manifest](export-bundle.md). Export actions never change Markdown, undo history or appearance/layout preferences.
 - No new dependency; the handout/notes builder is dynamically imported when the dialog action is used. The exact handout HTML includes no editor UI/localStorage payload.
+- The standalone handout uses two full deck renders: a data render with Mermaid off, followed by the public render. A bundle does not repeat either: its public and optional speaker handouts reuse the bundle's original deck render and single public render through `buildHandoutDocumentFromRendered`, without changing which speaker material each artifact may include.
 
 ## Evidence and remaining limits
 
-- Unit: `src/lib/__tests__/export-handout.test.ts` covers public vs opted-in sentinels, semantic heading levels, unique ids, contents links, CSP/nonce, escaped title/notes, and notes-export filtering. `export-names.test.ts` covers suffixes.
+- Unit: `src/lib/__tests__/export-handout.test.ts` covers public vs opted-in sentinels, semantic heading levels, unique ids, contents links, CSP/nonce, escaped title/notes, and notes-export filtering. `export-render-reuse.test.ts` asserts that a bundle uses two renderer calls for both handout variants. `export-names.test.ts` covers suffixes.
 - Browser: `tests/browser/handout.spec.ts` covers dialog labels/default choices, preview heading/slide contents, print wiring, close/Escape focus return, opt-in notes then resources/script, HTML and notes downloads, names and sentinels, and blocked popup alert.
 - Manual review remains **M-EXPORT-01 — Not executed**: real screen readers, contrast/projector, actual 200%/400% zoom, print paper/ink and PDF tagging. Browser print is not a promise of accessible PDF.

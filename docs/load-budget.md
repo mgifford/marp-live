@@ -41,17 +41,17 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,289,070 | 1,081 → 1,066 |
+| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,289,066 | 1,081 → 1,066 |
 | Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 910 |
 | First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,916 | 931 → 904 |
 | Inline math, after load | 0 → 0 | 0 → 0 | 395 → 379 |
 | 60-slide update | 0 → 0 | 0 → 0 | 954 → 544 |
 
-The cold plain load saves **62,116 encoded bytes** and one request.
+The cold plain load saves **62,120 encoded bytes** and one request.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(currently 7 requests, 1,289,070 bytes), still below baseline. The legacy migration
+(currently 7 requests, 1,289,066 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
@@ -73,7 +73,7 @@ of three runs.
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 6 → 7 | 1,295,983 → 1,289,070 | 1,138 → 1,066 |
+| Editor, cold | 6 → 7 | 1,295,983 → 1,289,066 | 1,138 → 1,066 |
 | Audience, cold | 4 → 7 | 1,293,598 → 1,245,923 | 710 → 687 |
 | Presenter, cold | 4 → 7 | 1,293,620 → 1,249,270 | 691 → 695 |
 
@@ -82,14 +82,15 @@ editor saves 6,913 (within the unchanged 1.30 MB byte cap). Request count rises
 by one for the editor and three for the other routes because the split adds
 shared runtime/style chunks. A split with per-route CSS produced 9/8/8 requests,
 so I chose the single shared CSS: all three routes are at 7 requests, inside the
-existing 8-request budget. Timings are recorded and noisy; they are not gated. A later sample moved math from ~379 to ~828ms with identical bytes/requests and no math code path change, which illustrates the noise. The #51 render-option slice added about 50 bytes per cold route; the explicit review-service split then removed ~5.3 KB from both non-editor routes and added 126 bytes to the editor.
+existing 8-request budget. Timings are recorded and noisy; they are not gated. A later sample moved math from ~379 to ~828ms with identical bytes/requests and no math code path change, which illustrates the noise. The #51 render-option slice added about 50 bytes per cold route; the explicit review-service split then removed ~5.3 KB from both non-editor routes and added 126 bytes to the editor; the export-render-reuse slice reduced the editor by 4 bytes (1,289,070→1,289,066) with audience and presenter unchanged.
 Warm reload stays 1 request / 0 body; the diagram, math and 60-slide incremental
 costs changed by small amounts only (see raw report). Optional chunks remain
 lazy; this slice did not move Marp or diagnostics.
 
-Remaining #51 work includes the extraction of rendering/diagnostics/export
-boundaries and eliminating avoidable double-renders. This route split must not
-be read as completion of the architecture issue.
+Remaining #51 work includes separating optional browser-dependent
+enhancement/diagnostics from pure token checks; the render adapters, review
+service and export render reuse are now split. This route split must not be read
+as completion of the architecture issue.
 
 What the cold plain load now consists of: a smaller editor entry plus shared
 runtime/preview/route chunks, a single CSS bundle, and the 1.17 MB Marp chunk
@@ -125,7 +126,7 @@ audience route adds 3,648 while consolidating startup chunks from 8 requests to
 6; the #38 reload-race hotfix adds 27; and the Phase 4B presenter workspace adds
 7,261; the deck-wide heading-order review adds 213; the workspace discoverability, starter and example refinement adds 3,856;
 the presentation appearance canvas and route-title refinement adds 126; the export filename/public-projection foundation adds 689; the handout and speaker-notes exports add 1,237; the 1-up/four-up print layout adds 463; the offline ZIP bundle adds 717; the independent contrast-level and default AA-warning follow-up adds 901; the subtle audience chrome adds 350. All remain within the unchanged cap, so no second budget increase is
-needed. The cap leaves about 0.9% (10,930 bytes) headroom over 1,289,070 and is still 62,116
+needed. The cap leaves about 0.9% (10,934 bytes) headroom over 1,289,066 and is still 62,120
 bytes below the original 1,351,186 baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table
