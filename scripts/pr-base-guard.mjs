@@ -48,6 +48,13 @@ export function classifyPullRequestTarget({ baseRef, repository, pullRequests, c
   return { ok: false, kind: 'too-deep', message: 'The pull-request base chain is more than 20 PRs deep. Flatten or simplify the stack before merging.' };
 }
 
+export function findStaleStackedPullRequests({ repository, pullRequests }) {
+  return pullRequests
+    .filter(pullRequest => pullRequest.state === 'open' && pullRequest.base?.ref && pullRequest.base.ref !== 'main')
+    .map(pullRequest => ({ pullRequest, result: classifyPullRequestTarget({ baseRef: pullRequest.base.ref, repository, pullRequests, currentNumber: pullRequest.number }) }))
+    .filter(entry => !entry.result.ok);
+}
+
 function nextLink(linkHeader) {
   if (!linkHeader) return null;
   for (const part of linkHeader.split(',')) {
@@ -81,9 +88,41 @@ async function fetchOpenPullRequests(repository, token) {
   return pulls;
 }
 
+async function postStaleStackFailures(repository, token) {
+  const pullRequests = await fetchOpenPullRequests(repository, token);
+  const stale = findStaleStackedPullRequests({ repository, pullRequests });
+  if (stale.length === 0) {
+    console.log('No open pull requests have a stale stacked base.');
+    return;
+  }
+  for (const { pullRequest, result } of stale) {
+    const response = await fetch(`https://api.github.com/repos/${repository}/check-runs`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'marp-live-pr-base-guard',
+      },
+      body: JSON.stringify({
+        name: 'branch-target',
+        head_sha: pullRequest.head.sha,
+        status: 'completed',
+        conclusion: 'failure',
+        output: {
+          title: 'Stacked parent merged — retarget this PR to main',
+          summary: `${result.message}\n\nThis refresh was triggered by a push to main. The earlier success was a snapshot from when the parent was still open.`,
+        },
+      }),
+    });
+    if (!response.ok) throw new Error(`Could not post stale-base check for #${pullRequest.number}: HTTP ${response.status}.`);
+    console.log(`::warning title=Stale stacked base::#${pullRequest.number} — parent chain no longer reaches main; posted branch-target failure. Retarget the PR to main.`);
+  }
+}
+
 export function assertSelfTest() {
   const repository = 'owner/repo';
-  const pull = (number, head, base, state = 'open') => ({ number, state, head: { ref: head, repo: { full_name: repository } }, base: { ref: base } });
+  const pull = (number, head, base, state = 'open') => ({ number, state, head: { ref: head, sha: `sha-${number}`, repo: { full_name: repository } }, base: { ref: base } });
   const direct = classifyPullRequestTarget({ baseRef: 'main', repository, pullRequests: [] });
   assert.equal(direct.ok, true);
   assert.equal(direct.kind, 'main');
@@ -130,22 +169,33 @@ export function assertSelfTest() {
     pullRequests: [{ ...pull(10, 'feature/a', 'main'), head: { ref: 'feature/a', repo: { full_name: 'someone/fork' } } }],
   });
   assert.equal(wrongRepo.ok, false, 'a same-named branch in another repository is not a parent');
+
+  const activeStack = [pull(2, 'feature/b', 'feature/a'), pull(1, 'feature/a', 'main')];
+  assert.deepEqual(findStaleStackedPullRequests({ repository, pullRequests: activeStack }), [], 'an active stack is not stale');
+  const staleStack = findStaleStackedPullRequests({ repository, pullRequests: [pull(2, 'feature/b', 'feature/a')] });
+  assert.deepEqual(staleStack.map(entry => entry.pullRequest.number), [2], 'when the parent disappears, the child is marked stale');
+  assert.equal(staleStack[0].result.kind, 'missing-parent');
+  assert.equal(findStaleStackedPullRequests({ repository, pullRequests: [pull(3, 'feature/c', 'main')] }).length, 0, 'a direct-to-main PR is never stale');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.argv.includes('--self-test')) {
     assertSelfTest();
-    console.log('PR base guard self-test passed: main, active stack, chained stack, missing/merged parent, cycle and foreign-repo cases.');
+    console.log('PR base guard self-test passed: main, active stack, chained stack, stale-after-parent-merge, missing/merged parent, cycle and foreign-repo cases.');
   } else {
     const repository = process.env.GITHUB_REPOSITORY || '';
-    const baseRef = process.env.PR_BASE_REF || '';
     const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
-    const pulls = await fetchOpenPullRequests(repository, token);
-    const result = classifyPullRequestTarget({
-      baseRef, repository, pullRequests: pulls,
-      currentNumber: Number.isInteger(Number(process.env.PR_NUMBER)) && Number(process.env.PR_NUMBER) > 0 ? Number(process.env.PR_NUMBER) : null,
-    });
-    if (result.ok) console.log(`::notice title=PR base target OK::${result.summary}`);
-    else { console.error(`::error title=PR base target::${result.message}`); process.exitCode = 1; }
+    if (process.argv.includes('--fail-stale')) {
+      await postStaleStackFailures(repository, token);
+    } else {
+      const baseRef = process.env.PR_BASE_REF || '';
+      const pulls = await fetchOpenPullRequests(repository, token);
+      const result = classifyPullRequestTarget({
+        baseRef, repository, pullRequests: pulls,
+        currentNumber: Number.isInteger(Number(process.env.PR_NUMBER)) && Number(process.env.PR_NUMBER) > 0 ? Number(process.env.PR_NUMBER) : null,
+      });
+      if (result.ok) console.log(`::notice title=PR base target OK::${result.summary}`);
+      else { console.error(`::error title=PR base target::${result.message}`); process.exitCode = 1; }
+    }
   }
 }

@@ -403,4 +403,4 @@ markdown.subscribe(content => { });
 - Include tests for new functionality
 - Run `pnpm lint && pnpm type-check` before committing
 - Use the PR branch-target check. A non-main base is allowed only while an open parent PR chain reaches `main`; after the parent merges, **retarget the child PR to `main`**. Do not merge into a stale stacked base. Read [branch-target-guard.md](docs/branch-target-guard.md) and complete the PR template.
-- Treat deployment evidence separately from branch CI: verify the actual `main` merge and production revision before marking a phase delivered. No direct push or auto-merge without maintainer approval.
+- Treat deployment evidence separately from branch CI: verify the actual `main` merge and production revision before marking a phase delivered. No direct push or auto-merge without maintainer approval. A main push refreshes stale `branch-target` failures for children whose parent merged; do not merge a stacked PR without re-checking its base.
