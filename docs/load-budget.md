@@ -41,17 +41,17 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,288,888 | 1,081 → 1,066 |
+| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,288,944 | 1,081 → 1,066 |
 | Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 910 |
 | First Mermaid diagram, after load | 9 → 14 | 67,556 → 139,916 | 931 → 904 |
 | Inline math, after load | 0 → 0 | 0 → 0 | 395 → 379 |
 | 60-slide update | 0 → 0 | 0 → 0 | 954 → 544 |
 
-The cold plain load saves **62,298 encoded bytes** and one request.
+The cold plain load saves **62,242 encoded bytes** and one request.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(currently 7 requests, 1,288,888 bytes), still below baseline. The legacy migration
+(currently 7 requests, 1,288,944 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
@@ -73,9 +73,9 @@ of three runs.
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 6 → 7 | 1,295,983 → 1,288,888 | 1,138 → 1,066 |
-| Audience, cold | 4 → 7 | 1,293,598 → 1,251,158 | 710 → 687 |
-| Presenter, cold | 4 → 7 | 1,293,620 → 1,254,466 | 691 → 695 |
+| Editor, cold | 6 → 7 | 1,295,983 → 1,288,944 | 1,138 → 1,066 |
+| Audience, cold | 4 → 7 | 1,293,598 → 1,251,214 | 710 → 687 |
+| Presenter, cold | 4 → 7 | 1,293,620 → 1,254,524 | 691 → 695 |
 
 The audience route saves 42,440 body bytes and the presenter 39,154; the
 editor saves 7,095 (within the unchanged 1.30 MB byte cap). Request count rises
@@ -125,7 +125,7 @@ audience route adds 3,648 while consolidating startup chunks from 8 requests to
 6; the #38 reload-race hotfix adds 27; and the Phase 4B presenter workspace adds
 7,261; the deck-wide heading-order review adds 213; the workspace discoverability, starter and example refinement adds 3,856;
 the presentation appearance canvas and route-title refinement adds 126; the export filename/public-projection foundation adds 689; the handout and speaker-notes exports add 1,237; the 1-up/four-up print layout adds 463; the offline ZIP bundle adds 717; the independent contrast-level and default AA-warning follow-up adds 901; the subtle audience chrome adds 350. All remain within the unchanged cap, so no second budget increase is
-needed. The cap leaves about 0.9% (11,112 bytes) headroom over 1,288,888 and is still 62,298
+needed. The cap leaves about 0.9% (11,056 bytes) headroom over 1,288,944 and is still 62,242
 bytes below the original 1,351,186 baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table

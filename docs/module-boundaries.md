@@ -1,4 +1,4 @@
-# Module boundaries — route entries and explicit render work (#51 slices 1–2)
+# Module boundaries — route entries, render work and adapter/document split (#51 slices 1–3)
 
 Status: small, behavior-preserving slices of #51. This is not the full renderer/diagnostics/export architecture refactor.
 
@@ -56,3 +56,15 @@ No generalized plugin framework or npm package split is planned. This record sho
 - This is not the end of the boundary work: `buildHandoutDocument` still does a data render + public render, and export builders still share responsibilities that can be separated further.
 
 Indicative warmed 5-sample microbench on the accessible-workshop fixture in vitest/jsdom (medians; timing is noisy and not a gate): audience export **71.6 → 59.7 ms**, handout **106.6 → 92.8 ms**, export bundle **233.4 → 171.4 ms**. The same warmed method was run in an untouched `origin/main` (`a6c6213`) worktree for the baseline. Cold-load routes add about 50 bytes each for the option checks (editor 1,288,840→1,288,888; audience 1,251,105→1,251,158; presenter 1,254,414→1,254,466), all 7 requests and still below the same 1.30 MB byte cap/8-request budget. No dependency, vendor, CSP or output semantics changed.
+
+## Slice 3 — native render adapter and presentation document
+
+The next extraction leaves one official Marp Core boundary and thin orchestration in `src/lib/marp.ts`:
+
+- **`src/lib/marp-native.ts`** owns lazy Marp Core import/config, the typed `NativeMarpRender` result (`html`, `css`, per-slide comment arrays and token arrays) and the renderer-derived theme catalog. `renderNativeMarp()` is the single adapter call; no DOM, review or document policy lives there.
+- **`src/lib/presentation-html.ts`** owns language canonicalization, presentation-appearance CSS, the HTML document wrapper, CSP/nonce generation and the embedded presentation runtime. It has no Marp Core import.
+- **`src/lib/marp.ts`** (819→208 lines) still orchestrates metadata/outline, review, optional enhancements, audience projection and export helpers and re-exports the existing `getMarpThemeCatalog`/types so callers stay compatible. Existing APIs and output semantics are unchanged.
+
+`renderer-boundaries.test.ts` exercises the native result contract and wrapper contract and guards the source import boundaries (adapter has the only `new Marp(`, document builder has the HTML/CSP wrapper, orchestrator has neither). This is a boundary extraction, not the complete service refactor: review still needs its own explicit service split and further export-render reuse remains.
+
+Cold routes add about 56–58 bytes after extraction (editor 1,288,888→1,288,944; audience 1,251,158→1,251,214; presenter 1,254,466→1,254,524), still 7 requests and inside the unchanged 1.30 MB / 8-request budgets. Body bytes, requests and budgets are deterministic; elapsed samples remain noisy and non-gated.
