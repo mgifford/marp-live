@@ -77,7 +77,7 @@
     const shared = readPresentationState(stored.id);
     appearance = target.appearance ?? shared?.appearance ?? stored.appearance;
     try {
-      const rendered = await renderDeck(stored.markdown, 'light', appearance, true);
+      const rendered = await renderDeck(stored.markdown, 'light', appearance, true, { review: false });
       deck = rendered.deck;
       slideCount = rendered.deck.slides.length;
       if (slideCount === 0) throw new Error('No slides were produced.');

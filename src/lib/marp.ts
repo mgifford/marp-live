@@ -676,6 +676,13 @@ function wrapInHtmlDocument(
 </html>`;
 }
 
+export interface RenderDeckOptions {
+  /** Run editorial review. Only the editor Preview needs it. */
+  review?: boolean;
+  /** Render optional Mermaid images. Projection/notes-only calls may skip it. */
+  enhanceMermaid?: boolean;
+}
+
 export interface RenderedDeck {
   html: string;
   /** Markdown with speaker-only comments removed; use for audience-only exports. */
@@ -693,6 +700,7 @@ export function renderDeck(
   theme: 'light' | 'dark' = 'light',
   presentationAppearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
   audienceMode = false,
+  options: RenderDeckOptions = {},
 ): Promise<RenderedDeck> {
   return new Promise((resolve, reject) => {
     const render = async (): Promise<void> => {
@@ -716,17 +724,19 @@ export function renderDeck(
         );
         let review: ReviewReport | null = null;
         let reviewError = '';
-        try {
-          review = reviewDeck(markdown, slideTokens, deck);
-        } catch (error) {
-          console.warn('Review analysis failed for this render:', error);
-          reviewError = 'The review could not analyse this render. Preview and editing still work.';
+        if (options.review !== false) {
+          try {
+            review = reviewDeck(markdown, slideTokens, deck);
+          } catch (error) {
+            console.warn('Review analysis failed for this render:', error);
+            reviewError = 'The review could not analyse this render. Preview and editing still work.';
+          }
         }
         const template = document.createElement('template');
         template.innerHTML = result.html;
         labelMathJax(template.content, slideTokens);
         const customStyles = extractCustomStyles(template.content);
-        await renderMermaidDiagrams(template.content);
+        if (options.enhanceMermaid !== false) await renderMermaidDiagrams(template.content);
         resolve({
           html: wrapInHtmlDocument(template.innerHTML, result.css + '\n' + customStyles, theme, documentLanguage(metadata.lang), presentationAppearance, audienceMode),
           audienceMarkdown: projectAudienceMarkdown(markdown, slideTokens.flat()),
@@ -791,7 +801,7 @@ export async function renderMarp(
   markdown: string,
   theme: 'light' | 'dark' = 'light'
 ): Promise<string> {
-  return (await renderDeck(markdown, theme)).html;
+  return (await renderDeck(markdown, theme, undefined, false, { review: false })).html;
 }
 
 /**
@@ -802,6 +812,8 @@ export async function renderAudienceMarp(
   markdown: string,
   theme: 'light' | 'dark' = 'light'
 ): Promise<string> {
-  const projected = (await renderDeck(markdown, theme)).audienceMarkdown;
-  return (await renderDeck(projected, theme)).html;
+  const projected = (await renderDeck(markdown, theme, undefined, false, {
+    review: false, enhanceMermaid: false,
+  })).audienceMarkdown;
+  return (await renderDeck(projected, theme, undefined, false, { review: false })).html;
 }
