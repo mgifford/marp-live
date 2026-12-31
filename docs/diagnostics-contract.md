@@ -135,6 +135,7 @@ schema/ruleset version.
 
 This establishes the reusable source contract, Node proof and optional rendered
 measurement adapter. It does not add a CLI measurement-input flag, a published
-package, upstream posts, or a claim of upstream adoption. Reviewing upstream
-contribution guidelines and preparing a scoped proposal under `#16` remains a
-separate follow-up; no external comment or package publication has been made.
+package, upstream posts, or a claim of upstream adoption. The upstream
+guideline review, ownership map and scoped draft are recorded separately in the
+[upstream diagnostics proposal](upstream-diagnostics-proposal.md); no external
+comment or package publication has been made.
