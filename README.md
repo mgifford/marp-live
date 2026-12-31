@@ -241,7 +241,9 @@ repeatable Playwright method, measured transfers and enforced budgets, and
 runtime dependency graph, before/after render and route timings, and acceptance
 evidence, and
 [portable diagnostics contract](docs/diagnostics-contract.md) for the
-browser-independent source-diagnostics JSON/harness and rule semantics.
+browser-independent source-diagnostics JSON/harness and rule semantics, and
+[upstream diagnostics proposal](docs/upstream-diagnostics-proposal.md) for the
+guideline review, ownership map and unpublished scoped proposal.
 
 ## GitHub Pages deployment (this fork)
 
