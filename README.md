@@ -243,7 +243,9 @@ evidence, and
 [portable diagnostics contract](docs/diagnostics-contract.md) for the
 browser-independent source-diagnostics JSON/harness and rule semantics, and
 [upstream diagnostics proposal](docs/upstream-diagnostics-proposal.md) for the
-guideline review, ownership map and unpublished scoped proposal.
+guideline review, ownership map and unpublished scoped proposal, and
+[local themes](docs/local-themes.md) for validated Marp theme CSS registration,
+inheritance, provenance warnings and current #54 limits.
 
 ## GitHub Pages deployment (this fork)
 

@@ -31,7 +31,7 @@ It deliberately does **not** compare generated HTML byte-for-byte, runtime wrapp
 
 ### Known intentional differences (reported, not regressions)
 
-1. **External theme CSS:** Marp CLI loads `theme.css` via `--theme-set` and applies `compat-fixture`; Marp Live does not yet import arbitrary external theme files (#54), so it falls back. The fixture still confirms both preserve headings/text and one-slide structure, and the report records the theme difference. The shared 16:9 deck therefore uses built-in `default` plus native front-matter `style`, not an external theme.
+1. **External theme CSS:** Marp CLI loads `theme.css` via `--theme-set` and applies `compat-fixture`. Marp Live's default compatibility harness does not auto-load project CSS, so it still records the fallback; #54 now provides explicit local-theme registration and a separate test registers the shared theme fixture. The shared 16:9 deck therefore uses built-in `default` plus native front-matter `style` in the default comparison, not an external theme.
 2. **Mermaid:** the fixture contains a valid accessible Mermaid fence. Stock CLI HTML retains the fence text/code; Marp Live's optional browser Mermaid adapter turns it into an inert image when browser geometry is available. The jsdom compatibility snapshot asserts the fence is present in both and does not demand rendered diagram geometry. Existing browser Mermaid tests cover enhancement and invalid-fence fallback.
 3. **Theme CSS/structure/visual design:** generated wrapper, marp theme CSS and exact JavaScript vary by tool/version; only semantic fields are compared.
 4. **Math output:** the contract checks presence of math content in both; the exact MathJax/KaTeX structure is not required to match.
@@ -44,7 +44,7 @@ Unsupported-source cases (for example a `plantuml` fence) remain ordinary code t
 | --- | --- | --- |
 | `project-16x9` | 4 slides, all 1280×720, lang en-CA, headings 1/2/3/3, links, image alt/src, table, js+mermaid code fences, math, notes sentinels, privacy exclusion | pass in both |
 | `four-three` | 1 slide 960×720, fr-CA, relative image, default theme | pass in both |
-| `theme-css` | CLI applies `compat-fixture`; Marp Live falls back; one slide/text/language match | pass with recorded intentional difference |
+| `theme-css` | CLI applies `compat-fixture`; default Marp Live harness falls back; explicit `registerLocalTheme()` path is covered separately in `tests/compat/local-themes.test.ts`; one slide/text/language match | pass with recorded intentional difference |
 | `negative-raw-html` | 1 slide, 0 section scripts/handlers, literal text preserved | pass in both |
 | `negative-unsupported-diagram` | 1 slide, `plantuml` code preserved, no mermaid claim | pass in both |
 | `negative-heading-skip` | H1→H4 heading levels preserved | pass in both |
