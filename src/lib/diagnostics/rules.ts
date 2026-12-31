@@ -1,10 +1,11 @@
 import type {
   DiagnosticCriterionReference,
   DiagnosticEvidenceKind,
+  RenderedDiagnosticRuleId,
   SourceDiagnosticRuleId,
 } from './contract';
 
-export interface SourceDiagnosticRuleDefinition {
+export interface DiagnosticRuleDefinition {
   version: number;
   evidenceKind: DiagnosticEvidenceKind;
   evidenceSummary: string;
@@ -12,6 +13,8 @@ export interface SourceDiagnosticRuleDefinition {
   uncertainty: string;
   repairMode: 'none' | 'proposal-only';
 }
+
+export type SourceDiagnosticRuleDefinition = DiagnosticRuleDefinition;
 
 const WCAG_LANGUAGE: DiagnosticCriterionReference = {
   id: 'WCAG 2.2 SC 3.1.1',
@@ -37,6 +40,15 @@ const WCAG_READING_LEVEL: DiagnosticCriterionReference = {
   id: 'WCAG 2.2 SC 3.1.5',
   title: 'Reading Level',
   note: 'Optional editorial heuristic beyond the WCAG 2.2 AA target.',
+};
+const WCAG_CONTRAST: DiagnosticCriterionReference = {
+  id: 'WCAG 2.2 SC 1.4.3',
+  title: 'Contrast (Minimum)',
+};
+const WCAG_REFLOW: DiagnosticCriterionReference = {
+  id: 'WCAG 2.2 SC 1.4.10',
+  title: 'Reflow',
+  note: 'Related heuristic for fixed-slide geometry; it does not establish reflow conformance.',
 };
 
 /** Stable rule ids, versions and criterion references for the portable source report. */
@@ -112,5 +124,25 @@ export const SOURCE_DIAGNOSTIC_RULES: Record<SourceDiagnosticRuleId, SourceDiagn
     criteria: [WCAG_READING_LEVEL],
     uncertainty: 'Style heuristic; wording may be intentional and the local phrase list is not exhaustive.',
     repairMode: 'proposal-only',
+  },
+};
+
+/** Rule metadata for measurements that require a rendered browser DOM. */
+export const RENDERED_DIAGNOSTIC_RULES: Record<RenderedDiagnosticRuleId, DiagnosticRuleDefinition> = {
+  contrast: {
+    version: 1,
+    evidenceKind: 'rendered-dom',
+    evidenceSummary: 'Rendered text/background colour samples were collected from the authored slide DOM.',
+    criteria: [WCAG_CONTRAST],
+    uncertainty: 'Computed-style sample; gradients, images, transparency, overlays and custom CSS can make the ratio uncertain; large-text thresholds and sampling are approximate. No sample is not a pass.',
+    repairMode: 'none',
+  },
+  'layout-geometry': {
+    version: 1,
+    evidenceKind: 'rendered-dom',
+    evidenceSummary: 'Rendered slide content and box geometry were measured in the authored slide DOM.',
+    criteria: [WCAG_REFLOW],
+    uncertainty: 'Box-geometry heuristic; it does not assess reading order, overlap, clipping in another renderer/theme or actual projector output.',
+    repairMode: 'none',
   },
 };
