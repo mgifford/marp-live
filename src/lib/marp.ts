@@ -13,8 +13,20 @@ import { documentLanguage, wrapInHtmlDocument } from './presentation-html';
 import { labelMathJax } from './presentation-math';
 import { renderNativeMarp } from './marp-native';
 
-export { getMarpThemeCatalog } from './marp-native';
-export type { MarpThemeSummary, NativeMarpRender } from './marp-native';
+export {
+  clearLocalThemes,
+  getMarpThemeCatalog,
+  listLocalThemes,
+  LocalThemeError,
+  registerLocalTheme,
+  removeLocalTheme,
+} from './marp-native';
+export type {
+  LocalThemeErrorCode,
+  LocalThemeRecord,
+  MarpThemeSummary,
+  NativeMarpRender,
+} from './marp-native';
 
 /** Extract Marp's already-parsed frontmatter CSS without treating it as HTML. */
 function extractCustomStyles(fragment: DocumentFragment): string {
