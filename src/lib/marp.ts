@@ -27,6 +27,7 @@ export type {
   MarpThemeSummary,
   NativeMarpRender,
 } from './marp-native';
+export { MAX_LOCAL_THEME_BYTES } from './theme-css';
 
 /** Extract Marp's already-parsed frontmatter CSS without treating it as HTML. */
 function extractCustomStyles(fragment: DocumentFragment): string {
