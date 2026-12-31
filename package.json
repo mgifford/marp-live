@@ -13,6 +13,7 @@
     "test:ui": "vitest --ui",
     "test:browser": "playwright test",
     "test:compat": "vitest run tests/compat",
+    "evaluate:marp-v5": "node scripts/evaluate-marp-v5.mjs",
     "diagnostics": "node scripts/diagnostics.mjs",
     "measure": "node scripts/measure-load.mjs",
     "sbom": "node scripts/generate-sbom.mjs",

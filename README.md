@@ -231,6 +231,7 @@ toolbar/migration mappings and warnings. See
 audit, the tightly scoped overrides and their removal conditions, and the
 weekly/Dependabot follow-up. See [module boundaries](docs/module-boundaries.md) for the route-entry split and remaining #51 boundaries,
 [marp compatibility](docs/marp-compatibility.md) for shared golden fixtures and the pinned official CLI comparison,
+[Marp Core v5 and plugin evaluation](docs/marp-v5-evaluation.md) for the isolated stable-version comparison, measured costs and adoption recommendation,
 [export inventory](docs/export-inventory.md) for current formats, filenames and the audience/speaker privacy boundary,
 [handout and notes](docs/handout-and-notes.md) for the accessible text handout and opt-in speaker-material export,
 [print and PDF](docs/print-and-pdf.md) for 1-up/4-up layouts, print constraints and Marp CLI guidance,
