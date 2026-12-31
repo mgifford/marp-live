@@ -119,10 +119,10 @@ gated performance claims.
 | Route-specific startup | `src/main.ts`, `src/audience.ts`, `src/presenter.ts` and their HTML entries. | `route-entries.test.ts`, browser editor/audience/presenter/deployment specs, and the route measurements above. |
 | Existing behavior surfaces | Drafts, storage, source tools, keyboard/focus, responsive/axe, audience/presenter sync. | The full unit and Chromium browser suites; manual ledger in [ATAG/WCAG baseline](ATAG.md) and [accessibility manual tests](accessibility-manual-tests.md). |
 
-Current automated baseline on this branch: **180 unit tests / 107 Chromium
+Current automated baseline on this branch: **180 unit tests / 108 Chromium
 browser tests** (163 unit tests at the #68 snapshot plus 7 portable diagnostics
 tests, 7 local-theme tests and 3 theme-storage tests; 104 browser tests plus 2
-local-theme UI tests and 1 theme-persistence test).
+local-theme UI tests, 1 theme-persistence test and 1 CSS-export test).
 The suites include axe scans, keyboard/focus checks, drafts, source tools,
 audience/presenter sync, export privacy and deployment smoke checks. Manual AT,
 real print/PDF and projector checks remain recorded separately as unexecuted

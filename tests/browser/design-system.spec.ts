@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { readFile } from 'node:fs/promises';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const DESIGN_SOURCE = [
@@ -270,6 +271,25 @@ test('Local themes persist across reload, load in the audience window, and remov
   dialog = await openDesign(page);
   await expect(dialog.getByRole('list', { name: 'Registered local themes' })).toHaveCount(0);
   await expect(dialog.getByLabel('Theme', { exact: true })).toHaveValue('browser-local');
+});
+
+test('Local theme CSS exports exact source with an identifiable filename', async ({ page }) => {
+  const dialog = await openDesign(page);
+  await dialog.getByLabel('Import theme CSS (.css)').setInputFiles({
+    name: 'browser-local.css',
+    mimeType: 'text/css',
+    buffer: Buffer.from(LOCAL_THEME_CSS),
+  });
+  await expect(dialog.getByRole('status')).toContainText('Registered local theme “browser-local”');
+
+  const downloadPromise = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Save CSS for local theme browser-local', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('browser-local.css');
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  expect(await readFile(path as string, 'utf8')).toBe(LOCAL_THEME_CSS);
+  await expect(dialog.getByRole('status')).toHaveText('Downloaded “browser-local” as browser-local.css.');
 });
 
 test('Templates menu exposes native Markdown templates and inserts an undoable block', async ({ page }) => {
