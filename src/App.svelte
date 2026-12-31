@@ -23,6 +23,7 @@
     saveLayoutPreferences,
   } from '$lib/layout';
   import type { ThemePreference, WorkspacePane } from '$lib/layout';
+  import { loadPersistedLocalThemes, savePersistedLocalThemes } from '$lib/local-theme-storage';
   import {
     MAX_IMPORT_BYTES,
     MAX_JSON_IMPORT_BYTES,
@@ -318,6 +319,8 @@ Replace this starter text with your first slide.
   let designError = $state('');
   let themeRenderRevision = $state(0);
   let localThemes = $state<LocalThemeRecord[]>([]);
+  let localThemeStorageWarning = $state('');
+  let localThemeLoadPromise: Promise<void> = Promise.resolve();
   let themeImportInput: HTMLInputElement | undefined = $state();
   let themeImportBusy = $state(false);
   let themeNotice = $state('');
@@ -463,6 +466,19 @@ Replace this starter text with your first slide.
     window.addEventListener('focus', handleWindowFocus);
     window.addEventListener('storage', handleStorage);
     document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    localThemeLoadPromise = loadPersistedLocalThemes().then(result => {
+      if (result.storageUnavailable) {
+        localThemeStorageWarning = 'Browser storage is unavailable. Local themes will last for this session only.';
+      } else if (result.skipped > 0) {
+        const label = result.skipped === 1 ? 'saved local theme' : 'saved local themes';
+        localThemeStorageWarning = `${result.skipped} ${label} could not be loaded and ${result.skipped === 1 ? 'was' : 'were'} removed from this browser.`;
+      }
+      if (result.loaded > 0) themeRenderRevision += 1;
+    }).catch(error => {
+      console.warn('Could not load saved local themes:', error);
+      localThemeStorageWarning = 'Saved local themes could not be loaded. Local themes will last for this session only.';
+    });
 
     void import('$components/Preview.svelte').then(module => {
       PreviewComponent = module.default;
@@ -958,6 +974,9 @@ Replace this starter text with your first slide.
         const css = await file.text();
         const record = await marp.registerLocalTheme(css, { sourceName: file.name });
         await refreshLocalThemeCatalog();
+        const persisted = savePersistedLocalThemes();
+        if (persisted.saved) localThemeStorageWarning = '';
+        else themeListError = `The theme is registered for this session, but it could not be saved: ${persisted.message} It will be lost when the page reloads.`;
         themeRenderRevision += 1;
         themeNotice = `Registered local theme “${record.name}”. Select it in the Theme list.`;
       } catch (error) {
@@ -992,6 +1011,9 @@ Replace this starter text with your first slide.
         }
         removed = true;
         await refreshLocalThemeCatalog();
+        const persisted = savePersistedLocalThemes();
+        if (persisted.saved) localThemeStorageWarning = '';
+        else themeListError = `The theme was removed for this session, but the saved theme list could not be updated: ${persisted.message} It may return when the page reloads.`;
         themeRenderRevision += 1;
         themeNotice = `Removed local theme “${name}”. A deck that still names it will use the fallback theme until it is registered again.`;
       } catch (error) {
@@ -1050,6 +1072,7 @@ Replace this starter text with your first slide.
 
   async function openDeckDesign(): Promise<void> {
     if (!draftReady) return;
+    await localThemeLoadPromise;
     const active = document.activeElement;
     const parentDetails = active instanceof HTMLElement ? active.closest('details') : null;
     const launcher = parentDetails?.querySelector<HTMLElement>('summary')
@@ -1102,6 +1125,7 @@ Replace this starter text with your first slide.
     themeNotice = '';
     themeImportError = '';
     themeListError = '';
+    localThemeStorageWarning = '';
     designLauncher?.focus();
     designLauncher = null;
   }
@@ -2939,9 +2963,13 @@ Replace this starter text with your first slide.
         <fieldset class="settings-group local-theme-manager" aria-busy={themeImportBusy}>
           <legend>Local themes</legend>
           <p class="settings-hint" id="local-theme-hint">
-            Register a self-contained Marp theme CSS file for this session. Imported themes last
-            until this page reloads. Remote resources, local asset files and unsafe CSS are rejected.
+            Register a self-contained Marp theme CSS file. Saved themes are revalidated when the
+            page reloads; if browser storage is unavailable or full, a theme lasts for this session
+            only. Remote resources, local asset files and unsafe CSS are rejected.
           </p>
+          {#if localThemeStorageWarning}
+            <div class="metadata-error" role="note"><p>{localThemeStorageWarning}</p></div>
+          {/if}
           <div class="settings-field">
             <label for="local-theme-file">Import theme CSS (.css)</label>
             <input

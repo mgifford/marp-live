@@ -1,8 +1,9 @@
-# Local Marp theme CSS and manager UI (`#54` slices 1–2)
+# Local Marp theme CSS, manager UI and persistence (`#54` slices 1–3)
 
 Status: the validated in-memory registry and accessible Deck design dialog
-controls are implemented. Persistence across reload, CSS export, associated
-assets and editable project interchange are not wired yet.
+controls are implemented, and validated themes persist across reload in the
+browser. CSS export, associated assets and editable project interchange are
+not wired yet.
 
 ## API and lifecycle
 
@@ -26,8 +27,23 @@ registry:
   behavior. Removing a local theme does not rewrite Markdown.
 
 `renderNativeMarp()` applies registered themes to each fresh Marp instance
-before rendering, so renderer state is not globally mutated. Registration is
-currently session-only and is not stored in local storage or a draft.
+before rendering, so renderer state is not globally mutated.
+
+## Persistence
+
+Validated themes are saved in `localStorage` under
+`marp-live:local-themes:v1` as a versioned envelope containing each CSS source
+and optional source filename. The total saved envelope is bounded to 512 KiB.
+Editor import/remove actions rewrite the envelope; a failed write keeps the
+theme available for the current session and shows a warning that it may be
+lost or return after reload.
+
+On startup the editor, audience window and presenter window load and revalidate
+saved themes before rendering. Invalid, duplicate or unsafe entries are skipped
+and removed from the stored envelope, with the count surfaced in the editor's
+Deck design dialog. Storage that is unavailable, corrupt or over quota is
+reported without blocking editing. `Clear all local data` removes the envelope
+because its key uses the shared `marp-live:` prefix.
 
 ## Editor workflow
 
@@ -46,8 +62,8 @@ currently session-only and is not stored in local storage or a draft.
 
 Removing a selected theme does not rewrite front matter. The deck keeps its
 source value and uses the fallback theme until that theme is registered again.
-Imported themes remain available while the page stays open; reloading resets
-the session registry.
+Theme registrations and removals are saved immediately when browser storage is
+available.
 
 ## Validation and security
 
@@ -75,8 +91,8 @@ produces an explicit provenance warning and is never inferred or invented.
 
 ## Current limitations and next #54 work
 
-- No persistence across reload, preview/undo of theme-registry changes beyond
-  the current immediate preview, or CSS export yet.
+- No preview/undo history for theme-registry changes beyond the current
+  immediate preview, or CSS export yet.
 - No export of registered CSS, theme asset bundling, project archive or
   `.vscode/settings.json`/`.marprc` generation.
 - No automatic reading of an external file or directory; callers must pass CSS
@@ -97,8 +113,12 @@ produces an explicit provenance warning and is never inferred or invented.
   in [Marp compatibility](marp-compatibility.md).
 - `tests/browser/design-system.spec.ts` covers the accessible file input,
   provenance display, theme selection and rendered preview, session retention,
-  removal/fallback/focus, axe checks and recoverable associated errors.
+  removal/fallback/focus, axe checks, recoverable associated errors, reload
+  persistence, audience-window loading and persisted removal.
+- `src/lib/__tests__/local-theme-storage.test.ts` covers save/reload round-trip,
+  revalidation and cleanup, unavailable storage, quota failures and the total
+  size limit without dropping session themes.
 - Current route-byte cost and budgets are recorded in [load budget](load-budget.md);
-  the registry and manager UI add **3,403 bytes** to the editor and **1,573
-  bytes** to each non-editor route through the shared CSS bundle, while staying
-  under the unchanged 1.30 MB cap with 7,168 bytes of editor headroom.
+  with the registry, manager UI and persistence the current cold routes are
+  editor **1,293,829**, audience **1,246,190** and presenter **1,249,453** bytes,
+  still under the unchanged 1.30 MB cap with **6,171 bytes** of editor headroom.
