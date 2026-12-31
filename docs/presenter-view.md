@@ -72,4 +72,4 @@ The fixed-aspect slide remains the native Marp iframe at `aspect-ratio: 16 / 9`;
 | Sync revision ordering, validation, storage-event fallback, session eviction cleanup and disconnect cleanup | `presentation-sync.test.ts`, `audience.test.ts` |
 | Layout normalization/order helpers, URL builder | `presenter-preferences.test.ts`, `audience.test.ts` |
 
-Totals at this branch: **169 unit / 104 browser tests**. The presenter screenshot is reproducible with `pnpm build && node scripts/capture-presenter-view.mjs`. Manual AT/touch/zoom/forced-colors/projector verification remains unexecuted; automated results are indicators, not a conformance claim.
+Totals at this branch: **170 unit / 104 browser tests**. The presenter screenshot is reproducible with `pnpm build && node scripts/capture-presenter-view.mjs`. Manual AT/touch/zoom/forced-colors/projector verification remains unexecuted; automated results are indicators, not a conformance claim.

@@ -3,13 +3,14 @@ import type { ReviewRuleId } from '../review';
 export const DIAGNOSTICS_SCHEMA_VERSION = 1 as const;
 export const DIAGNOSTICS_RULESET_VERSION = 1 as const;
 export const DIAGNOSTICS_TOOL_NAME = 'marp-live-source-diagnostics' as const;
+export const RENDERED_DIAGNOSTICS_TOOL_NAME = 'marp-live-rendered-diagnostics' as const;
 
 export type SourceDiagnosticRuleId = Exclude<ReviewRuleId, 'contrast'>;
 export type RenderedDiagnosticRuleId = 'contrast' | 'layout-geometry';
 export type DiagnosticRuleId = SourceDiagnosticRuleId | RenderedDiagnosticRuleId;
 export type DiagnosticSeverity = 'error' | 'warning';
 export type DiagnosticBasis = 'detected' | 'heuristic' | 'manual';
-export type DiagnosticEvidenceKind = 'front-matter' | 'marp-token' | 'source-text';
+export type DiagnosticEvidenceKind = 'front-matter' | 'marp-token' | 'source-text' | 'rendered-dom';
 
 export interface DiagnosticCriterionReference {
   /** Stable criterion identifier, for example "WCAG 2.2 SC 1.1.1". */
@@ -40,10 +41,9 @@ export interface DiagnosticRepairProposal {
   requiresConfirmation: true;
 }
 
-export interface DiagnosticFinding {
+export interface DiagnosticFindingBase {
   /** Stable content-addressed key; consumers own ignore lists keyed by this id. */
   id: string;
-  rule: SourceDiagnosticRuleId;
   ruleVersion: number;
   severity: DiagnosticSeverity;
   basis: DiagnosticBasis;
@@ -57,6 +57,16 @@ export interface DiagnosticFinding {
   criteria: DiagnosticCriterionReference[];
   repair?: DiagnosticRepairProposal;
 }
+
+export interface SourceDiagnosticFinding extends DiagnosticFindingBase {
+  rule: SourceDiagnosticRuleId;
+}
+
+export interface RenderedDiagnosticFinding extends DiagnosticFindingBase {
+  rule: RenderedDiagnosticRuleId;
+}
+
+export type DiagnosticFinding = SourceDiagnosticFinding | RenderedDiagnosticFinding;
 
 export interface DiagnosticDeckSummary {
   title: string;
@@ -106,7 +116,18 @@ export interface SourceDiagnosticReport {
   tool: typeof DIAGNOSTICS_TOOL_NAME;
   deck: DiagnosticDeckSummary;
   summary: DiagnosticSummary;
-  findings: DiagnosticFinding[];
+  findings: SourceDiagnosticFinding[];
+  unavailableChecks: UnavailableDiagnosticCheck[];
+  ignore: DiagnosticIgnoreSemantics;
+}
+
+export interface RenderedDiagnosticReport {
+  schemaVersion: typeof DIAGNOSTICS_SCHEMA_VERSION;
+  rulesetVersion: typeof DIAGNOSTICS_RULESET_VERSION;
+  tool: typeof RENDERED_DIAGNOSTICS_TOOL_NAME;
+  deck: DiagnosticDeckSummary;
+  summary: DiagnosticSummary;
+  findings: RenderedDiagnosticFinding[];
   unavailableChecks: UnavailableDiagnosticCheck[];
   ignore: DiagnosticIgnoreSemantics;
 }
