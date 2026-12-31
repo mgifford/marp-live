@@ -217,6 +217,61 @@ test('Local theme CSS errors are announced, associated with the file input and r
   expect(await fileInput.getAttribute('aria-describedby')).not.toContain('local-theme-import-error');
 });
 
+test('Local themes persist across reload, load in the audience window, and removal stays removed', async ({ page }) => {
+  const input = await editor(page);
+  let dialog = await openDesign(page);
+  await dialog.getByLabel('Import theme CSS (.css)').setInputFiles({
+    name: 'browser-local.css',
+    mimeType: 'text/css',
+    buffer: Buffer.from(LOCAL_THEME_CSS),
+  });
+  await expect(dialog.getByRole('status')).toContainText('Registered local theme “browser-local”');
+  await dialog.getByLabel('Theme', { exact: true }).selectOption('browser-local');
+  await dialog.getByRole('button', { name: 'Apply design', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await input.inputValue()).toContain('theme: browser-local');
+
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  const marker = () => frame.locator('section').first().evaluate(element =>
+    getComputedStyle(element).getPropertyValue('--browser-local-marker').trim(),
+  );
+  await expect.poll(marker).toBe('#13579b');
+
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: 'Open audience view', exact: true }).click(),
+  ]);
+  await expect(popup.locator('.audience-status')).toHaveText(/^Slide \d+ of \d+/, { timeout: 30000 });
+  const audienceFrame = popup.frameLocator('iframe.audience-frame');
+  const audienceMarker = () => audienceFrame.locator('section').first().evaluate(element =>
+    getComputedStyle(element).getPropertyValue('--browser-local-marker').trim(),
+  );
+  await expect.poll(audienceMarker).toBe('#13579b');
+  await popup.close();
+
+  await page.reload();
+  await waitForDeck(page);
+  await expect.poll(marker).toBe('#13579b');
+
+  dialog = await openDesign(page);
+  const theme = dialog.getByLabel('Theme', { exact: true });
+  await expect(theme.locator('option[value="browser-local"]')).toHaveText('browser-local (local)');
+  await expect(dialog.getByRole('list', { name: 'Registered local themes' })).toContainText('browser-local');
+  await dialog.getByRole('button', { name: 'Remove local theme browser-local', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Removed local theme “browser-local”');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+  await expect(dialog).toBeHidden();
+  expect(await input.inputValue()).toContain('theme: browser-local');
+  await expect.poll(marker).toBe('');
+
+  await page.reload();
+  await waitForDeck(page);
+  await expect.poll(marker).toBe('');
+  dialog = await openDesign(page);
+  await expect(dialog.getByRole('list', { name: 'Registered local themes' })).toHaveCount(0);
+  await expect(dialog.getByLabel('Theme', { exact: true })).toHaveValue('browser-local');
+});
+
 test('Templates menu exposes native Markdown templates and inserts an undoable block', async ({ page }) => {
   const input = await editor(page);
   await input.fill('# Base slide\n\nExisting content.');

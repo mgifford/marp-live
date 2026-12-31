@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { renderDeck } from '$lib/marp';
+  import { loadPersistedLocalThemes } from '$lib/local-theme-storage';
   import type { DeckOutline } from '$lib/deck';
   import { isPresentationAppearance, PRESENTATION_APPEARANCE_OPTIONS } from '$lib/presentation-appearance';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
@@ -77,6 +78,7 @@
     const shared = readPresentationState(stored.id);
     appearance = target.appearance ?? shared?.appearance ?? stored.appearance;
     try {
+      await loadPersistedLocalThemes();
       const rendered = await renderDeck(stored.markdown, 'light', appearance, true);
       deck = rendered.deck;
       slideCount = rendered.deck.slides.length;
