@@ -1,8 +1,8 @@
-# Local Marp theme CSS registration (`#54` first slice)
+# Local Marp theme CSS and manager UI (`#54` slices 1–2)
 
-Status: foundational service and contract tests are implemented. The editor
-file picker, persistence across reload, CSS export and associated local assets
-are not wired yet; this slice does not claim a complete #54 workflow.
+Status: the validated in-memory registry and accessible Deck design dialog
+controls are implemented. Persistence across reload, CSS export, associated
+assets and editable project interchange are not wired yet.
 
 ## API and lifecycle
 
@@ -28,6 +28,26 @@ registry:
 `renderNativeMarp()` applies registered themes to each fresh Marp instance
 before rendering, so renderer state is not globally mutated. Registration is
 currently session-only and is not stored in local storage or a draft.
+
+## Editor workflow
+
+**Deck design → Local themes** now provides:
+
+- a labelled `Import theme CSS (.css)` file input with accepted-file and size
+  instructions;
+- a `Registered local themes` list showing dimensions, size presets, imported
+  themes, declared author/license and provenance warnings;
+- local theme names marked `(local)` in the Theme picker;
+- a `Remove` action per local theme, with dependency protection and focus moving
+  to the next remove button or the import input;
+- polite status updates and specific errors associated with the file input;
+- immediate preview refresh when the registry changes, even if the Markdown
+  text has not changed.
+
+Removing a selected theme does not rewrite front matter. The deck keeps its
+source value and uses the fallback theme until that theme is registered again.
+Imported themes remain available while the page stays open; reloading resets
+the session registry.
 
 ## Validation and security
 
@@ -55,8 +75,8 @@ produces an explicit provenance warning and is never inferred or invented.
 
 ## Current limitations and next #54 work
 
-- No editor file picker, accessible import/remove UI, preview/undo flow or
-  persistence across reload yet.
+- No persistence across reload, preview/undo of theme-registry changes beyond
+  the current immediate preview, or CSS export yet.
 - No export of registered CSS, theme asset bundling, project archive or
   `.vscode/settings.json`/`.marprc` generation.
 - No automatic reading of an external file or directory; callers must pass CSS
@@ -75,6 +95,10 @@ produces an explicit provenance warning and is never inferred or invented.
   `tests/fixtures/compatibility/project/theme.css` and renders the shared
   `theme-css.md` fixture. The existing pinned CLI semantic comparison remains
   in [Marp compatibility](marp-compatibility.md).
+- `tests/browser/design-system.spec.ts` covers the accessible file input,
+  provenance display, theme selection and rendered preview, session retention,
+  removal/fallback/focus, axe checks and recoverable associated errors.
 - Current route-byte cost and budgets are recorded in [load budget](load-budget.md);
-  the shared registry adds about 290 encoded bytes per cold route while staying
-  under the unchanged 1.30 MB cap.
+  the registry and manager UI add **3,403 bytes** to the editor and **1,573
+  bytes** to each non-editor route through the shared CSS bundle, while staying
+  under the unchanged 1.30 MB cap with 7,168 bytes of editor headroom.

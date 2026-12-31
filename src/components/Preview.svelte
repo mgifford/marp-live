@@ -25,6 +25,7 @@
     canPresent = $bindable(false),
     presentationAppearance = $bindable<PresentationAppearance>('original'),
     layoutRequest,
+    themeRevision,
     onLayoutReport,
     onContrastReport,
   }: {
@@ -39,6 +40,7 @@
     canPresent?: boolean;
     presentationAppearance?: PresentationAppearance;
     layoutRequest: number;
+    themeRevision: number;
     onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
     onContrastReport: (report: ContrastReport) => void;
   } = $props();
@@ -56,6 +58,8 @@
   let lastPresentRequest = 0;
   let lastLayoutRequest = 0;
   let lastContrastRequest = 0;
+  let lastThemeRevision = -1;
+  let lastScheduledMarkdown: string | undefined;
 
   const safeActiveSlide = $derived(
     slideCount > 0 ? Math.min(Math.max(activeSlideIndex, 0), slideCount - 1) : 0,
@@ -183,7 +187,12 @@
   });
 
   $effect(() => {
-    scheduleUpdate($markdown);
+    const content = $markdown;
+    const revision = themeRevision;
+    if (content === lastScheduledMarkdown && revision === lastThemeRevision) return;
+    lastScheduledMarkdown = content;
+    lastThemeRevision = revision;
+    scheduleUpdate(content);
   });
 
   $effect(() => {

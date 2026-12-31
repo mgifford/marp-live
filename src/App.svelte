@@ -61,7 +61,7 @@
   import type { SlideLayoutMeasurement } from '$lib/layout-check';
   import { diffLines } from '$lib/line-diff';
   import type { LineDiffLine } from '$lib/line-diff';
-  import type { MarpThemeSummary } from '$lib/marp';
+  import type { LocalThemeRecord, MarpThemeSummary } from '$lib/marp';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
   import type { LegacyMigrationResult, MigrationDiffLine, MigrationWarning, MigrationWarningKind } from '$lib/legacy-migration';
 
@@ -159,6 +159,7 @@
     canPresent?: boolean;
     presentationAppearance?: PresentationAppearance;
     layoutRequest: number;
+    themeRevision: number;
     onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
     onContrastReport: (report: ContrastReport) => void;
   }
@@ -315,6 +316,13 @@ Replace this starter text with your first slide.
   let designDiff = $state<LineDiffLine[]>([]);
   let designChanged = $state(false);
   let designError = $state('');
+  let themeRenderRevision = $state(0);
+  let localThemes = $state<LocalThemeRecord[]>([]);
+  let themeImportInput: HTMLInputElement | undefined = $state();
+  let themeImportBusy = $state(false);
+  let themeNotice = $state('');
+  let themeImportError = $state('');
+  let themeListError = $state('');
   let layoutDialog: HTMLDialogElement | undefined = $state();
   let layoutLauncher: HTMLElement | null = null;
   let layoutRequest = $state(0);
@@ -907,6 +915,103 @@ Replace this starter text with your first slide.
     return options;
   }
 
+  function applyDesignThemes(themes: MarpThemeSummary[], selectedTheme: string): void {
+    designThemes = themes.some(theme => theme.name === selectedTheme)
+      ? themes
+      : [...themes, { name: selectedTheme, width: 0, height: 0, sizes: [] }];
+    designSizeOptions = buildDesignSizeOptions(selectedTheme, true);
+  }
+
+  async function refreshLocalThemeCatalog(): Promise<void> {
+    const { getMarpThemeCatalog, listLocalThemes } = await import('$lib/marp');
+    const themes = await getMarpThemeCatalog();
+    localThemes = listLocalThemes();
+    applyDesignThemes(themes, designTheme);
+  }
+
+  async function handleLocalThemeChange(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (themeImportBusy) {
+      input.value = '';
+      return;
+    }
+    themeNotice = '';
+    themeImportError = '';
+    themeListError = '';
+    if (!file.name.toLowerCase().endsWith('.css')) {
+      themeImportError = 'Choose a Marp theme CSS file ending in .css.';
+      input.value = '';
+      return;
+    }
+    themeImportBusy = true;
+    themeNotice = 'Registering theme…';
+    try {
+      const marp = await import('$lib/marp');
+      if (file.size > marp.MAX_LOCAL_THEME_BYTES) {
+        themeNotice = '';
+        themeImportError = `The theme CSS is ${file.size} bytes; the limit is ${marp.MAX_LOCAL_THEME_BYTES} bytes.`;
+        return;
+      }
+      try {
+        const css = await file.text();
+        const record = await marp.registerLocalTheme(css, { sourceName: file.name });
+        await refreshLocalThemeCatalog();
+        themeRenderRevision += 1;
+        themeNotice = `Registered local theme “${record.name}”. Select it in the Theme list.`;
+      } catch (error) {
+        themeNotice = '';
+        themeImportError = error instanceof marp.LocalThemeError
+          ? error.message
+          : 'The theme CSS could not be registered. Check that it is a self-contained Marp theme file.';
+      }
+    } catch (error) {
+      console.warn('Could not load the local theme importer:', error);
+      themeNotice = '';
+      themeImportError = 'The local theme importer could not be loaded. Try again.';
+    } finally {
+      themeImportBusy = false;
+      input.value = '';
+    }
+  }
+
+  async function handleRemoveLocalTheme(name: string): Promise<void> {
+    if (themeImportBusy) return;
+    themeNotice = '';
+    themeImportError = '';
+    themeListError = '';
+    themeImportBusy = true;
+    let removed = false;
+    try {
+      const marp = await import('$lib/marp');
+      try {
+        if (!marp.removeLocalTheme(name)) {
+          themeListError = `The local theme “${name}” is no longer registered.`;
+          return;
+        }
+        removed = true;
+        await refreshLocalThemeCatalog();
+        themeRenderRevision += 1;
+        themeNotice = `Removed local theme “${name}”. A deck that still names it will use the fallback theme until it is registered again.`;
+      } catch (error) {
+        themeListError = error instanceof marp.LocalThemeError
+          ? error.message
+          : 'The local theme could not be removed.';
+      }
+    } catch (error) {
+      console.warn('Could not load the local theme manager:', error);
+      themeListError = 'The local theme manager could not be loaded. Try again.';
+    } finally {
+      themeImportBusy = false;
+    }
+    if (removed && designDialog?.open) {
+      await tick();
+      const nextRemove = designDialog.querySelector<HTMLButtonElement>('[data-local-theme-remove]');
+      (nextRemove ?? themeImportInput)?.focus();
+    }
+  }
+
   function currentDesignSelection(): DeckDesignSelection {
     return { theme: designTheme, size: designSize, pagination: designPagination };
   }
@@ -967,16 +1072,17 @@ Replace this starter text with your first slide.
       deckMessage = error instanceof DeckDesignError ? error.message : 'The deck design could not be read. The source is unchanged.';
       return;
     }
-    if (!themes.some(theme => theme.name === current.theme)) {
-      themes = [...themes, { name: current.theme, width: 0, height: 0, sizes: [] }];
-    }
     designLauncher = launcher;
-    designThemes = themes;
     designInitial = current;
     designTheme = current.theme;
     designSize = current.size;
     designPagination = current.pagination;
-    designSizeOptions = buildDesignSizeOptions(current.theme, true);
+    localThemes = (await import('$lib/marp')).listLocalThemes();
+    applyDesignThemes(themes, current.theme);
+    themeImportBusy = false;
+    themeNotice = '';
+    themeImportError = '';
+    themeListError = '';
     designError = '';
     refreshDesignPreview();
     designDialog?.showModal();
@@ -991,6 +1097,11 @@ Replace this starter text with your first slide.
     designError = '';
     designSizeOptions = [];
     designThemes = [];
+    localThemes = [];
+    themeImportBusy = false;
+    themeNotice = '';
+    themeImportError = '';
+    themeListError = '';
     designLauncher?.focus();
     designLauncher = null;
   }
@@ -2276,6 +2387,7 @@ Replace this starter text with your first slide.
           bind:canPresent
           bind:presentationAppearance
           {layoutRequest}
+          themeRevision={themeRenderRevision}
           onLayoutReport={handleLayoutReport}
           onContrastReport={handleContrastReport}
           {markdown}
@@ -2799,10 +2911,10 @@ Replace this starter text with your first slide.
             <label for="design-theme">Theme</label>
             <select id="design-theme" bind:value={designTheme} onchange={(event) => handleDesignThemeChange((event.currentTarget as HTMLSelectElement).value)}>
               {#each designThemes as theme (theme.name)}
-                <option value={theme.name}>{theme.name}</option>
+                <option value={theme.name}>{theme.name}{theme.origin === 'local' ? ' (local)' : ''}</option>
               {/each}
             </select>
-            <p class="settings-hint">Theme names come from the Marp renderer. Unknown author-specified names are shown so they are not lost.</p>
+            <p class="settings-hint">Theme names come from the Marp renderer. Local themes are marked; unknown author-specified names are shown so they are not lost.</p>
           </div>
           <div class="settings-field">
             <label for="design-size">Slide size</label>
@@ -2823,6 +2935,80 @@ Replace this starter text with your first slide.
             </select>
             <p class="settings-hint">Writes the Marp <code>paginate</code> directive only when you choose an explicit value.</p>
           </div>
+        </fieldset>
+        <fieldset class="settings-group local-theme-manager" aria-busy={themeImportBusy}>
+          <legend>Local themes</legend>
+          <p class="settings-hint" id="local-theme-hint">
+            Register a self-contained Marp theme CSS file for this session. Imported themes last
+            until this page reloads. Remote resources, local asset files and unsafe CSS are rejected.
+          </p>
+          <div class="settings-field">
+            <label for="local-theme-file">Import theme CSS (.css)</label>
+            <input
+              id="local-theme-file"
+              type="file"
+              accept=".css,text/css"
+              bind:this={themeImportInput}
+              onchange={handleLocalThemeChange}
+              aria-invalid={themeImportError ? 'true' : undefined}
+              aria-describedby={themeImportError
+                ? 'local-theme-hint local-theme-file-hint local-theme-import-error'
+                : 'local-theme-hint local-theme-file-hint'}
+            />
+            <p class="settings-hint" id="local-theme-file-hint">
+              The CSS must declare <code>@theme name</code>. Standard <code>@import "default"</code>
+              or another registered local theme is supported. Files over 128 KiB are rejected.
+            </p>
+          </div>
+          <p class="settings-hint" id="local-theme-status" role="status">{themeNotice}</p>
+          {#if themeImportError}
+            <div id="local-theme-import-error" class="metadata-error" role="alert">
+              <p>{themeImportError}</p>
+            </div>
+          {/if}
+          {#if themeListError}
+            <div class="metadata-error" role="alert"><p>{themeListError}</p></div>
+          {/if}
+          {#if localThemes.length > 0}
+            <ul class="local-theme-list" aria-label="Registered local themes">
+              {#each localThemes as localTheme (localTheme.name)}
+                <li class="local-theme-item">
+                  <h3>{localTheme.name}</h3>
+                  <p class="settings-hint">
+                    {localTheme.width > 0 && localTheme.height > 0
+                      ? `${localTheme.width} × ${localTheme.height}px`
+                      : 'Dimensions come from CSS'}
+                    {#if localTheme.sizes.length}
+                      · Sizes: {localTheme.sizes.map(size => size.name).join(', ')}
+                    {/if}
+                  </p>
+                  <p class="settings-hint">
+                    Author: {localTheme.author ?? 'not declared'}. License: {localTheme.license ?? 'not declared'}.
+                    {#if localTheme.imports.length} Imports: {localTheme.imports.join(', ')}.{/if}
+                  </p>
+                  {#if localTheme.warnings.length > 0}
+                    <ul class="local-theme-warnings" aria-label={`Provenance warnings for ${localTheme.name}`}>
+                      {#each localTheme.warnings as warning (warning)}
+                        <li>{warning}</li>
+                      {/each}
+                    </ul>
+                  {/if}
+                  <button
+                    type="button"
+                    class="button button--small"
+                    data-local-theme-remove
+                    aria-label={`Remove local theme ${localTheme.name}`}
+                    onclick={() => void handleRemoveLocalTheme(localTheme.name)}
+                    disabled={themeImportBusy}
+                  >
+                    Remove
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="settings-hint">No local themes are registered in this session.</p>
+          {/if}
         </fieldset>
         <section class="design-preview" aria-labelledby="design-preview-heading">
           <h3 id="design-preview-heading">Source change preview</h3>
@@ -3669,6 +3855,48 @@ Replace this starter text with your first slide.
 
   .design-preview {
     margin-top: 0.9rem;
+  }
+
+  .local-theme-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0.65rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .local-theme-item {
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background-color: var(--surface-subtle);
+  }
+
+  .local-theme-item h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+
+  .local-theme-item .settings-hint {
+    margin-top: 0.25rem;
+  }
+
+  .local-theme-item .button {
+    margin-top: 0.45rem;
+  }
+
+  .local-theme-warnings {
+    margin: 0.4rem 0 0;
+    padding-left: 1.2rem;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .local-theme-manager .metadata-error {
+    margin-top: 0.55rem;
   }
 
   .repair-context {

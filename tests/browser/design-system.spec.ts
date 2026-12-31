@@ -15,6 +15,16 @@ const DESIGN_SOURCE = [
   '',
   'Body text stays unchanged.',
 ].join('\n');
+const LOCAL_THEME_CSS = `/* @theme browser-local
+ * @author Test Author
+ * @license MIT
+ * @size 16:9 1280px 720px
+ */
+@import 'default';
+section {
+  --browser-local-marker: #13579b;
+}
+`;
 
 async function waitForDeck(page: Page): Promise<void> {
   await expect(page.locator('#slide-position')).toHaveText(/^Slide \d+ of \d+$/, { timeout: 30000 });
@@ -45,7 +55,7 @@ test('Deck design previews real Marp theme changes and applies one undoable sour
   await expect(page.locator('#save-status')).toHaveText('Saved on this device', { timeout: 10000 });
 
   let dialog = await openDesign(page);
-  const theme = dialog.getByLabel('Theme');
+  const theme = dialog.getByLabel('Theme', { exact: true });
   await expect(theme).toBeFocused();
   await expect(theme.locator('option')).toHaveText(['default', 'gaia', 'uncover']);
   await expect(theme).toHaveValue('default');
@@ -77,7 +87,7 @@ test('Deck design previews real Marp theme changes and applies one undoable sour
   await expect(input).toHaveValue(DESIGN_SOURCE);
 
   dialog = await openDesign(page);
-  await dialog.getByLabel('Theme').selectOption('gaia');
+  await dialog.getByLabel('Theme', { exact: true }).selectOption('gaia');
   await dialog.getByLabel('Slide size').selectOption('4:3');
   await dialog.getByLabel('Slide numbers').selectOption('on');
   await dialog.getByRole('button', { name: 'Apply design', exact: true }).click();
@@ -116,12 +126,95 @@ test('Deck design rejects malformed YAML and preserves an unknown theme name wit
   const custom = '---\nmarp: true\ntheme: partner-theme\n---\n\n# Partner theme stay';
   await input.fill(custom);
   const dialog = await openDesign(page);
-  const theme = dialog.getByLabel('Theme');
+  const theme = dialog.getByLabel('Theme', { exact: true });
   await expect(theme).toHaveValue('partner-theme');
   await expect(theme.locator('option')).toContainText(['partner-theme']);
   await expect(dialog.getByRole('button', { name: 'Apply design', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).first().click();
   await expect(input).toHaveValue(custom);
+});
+
+test('Local theme CSS imports into the design picker, renders, persists for the session and removes without rewriting source', async ({ page }) => {
+  const input = await editor(page);
+  const dialog = await openDesign(page);
+  const fileInput = dialog.getByLabel('Import theme CSS (.css)');
+  await expect(fileInput).toHaveAttribute('accept', '.css,text/css');
+  await fileInput.setInputFiles({
+    name: 'browser-local.css',
+    mimeType: 'text/css',
+    buffer: Buffer.from(LOCAL_THEME_CSS),
+  });
+
+  await expect(dialog.getByRole('status')).toHaveText('Registered local theme “browser-local”. Select it in the Theme list.');
+  const localList = dialog.getByRole('list', { name: 'Registered local themes' });
+  await expect(localList).toContainText('browser-local');
+  await expect(localList).toContainText('Author: Test Author. License: MIT.');
+  await expect(localList).toContainText('Imports: default.');
+  await expect(localList).toContainText('Sizes: 16:9');
+
+  const theme = dialog.getByLabel('Theme', { exact: true });
+  await expect(theme.locator('option[value="browser-local"]')).toHaveText('browser-local (local)');
+  await expect(dialog.getByLabel('Slide size').locator('option')).toContainText(['Theme default', '16:9 (1280 × 720)']);
+  const axe = await new AxeBuilder({ page }).exclude('iframe').withTags(WCAG_TAGS).analyze();
+  expect(axe.violations).toEqual([]);
+
+  await theme.selectOption('browser-local');
+  await dialog.getByRole('button', { name: 'Apply design', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await input.inputValue()).toContain('theme: browser-local');
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  const marker = () => frame.locator('section').first().evaluate(element =>
+    getComputedStyle(element).getPropertyValue('--browser-local-marker').trim(),
+  );
+  await expect.poll(marker).toBe('#13579b');
+
+  const reopened = await openDesign(page);
+  await expect(reopened.getByRole('list', { name: 'Registered local themes' })).toContainText('browser-local');
+  await expect(reopened.getByLabel('Theme', { exact: true })).toHaveValue('browser-local');
+  await reopened.getByRole('button', { name: 'Remove local theme browser-local', exact: true }).click();
+  await expect(reopened.getByRole('status')).toContainText('Removed local theme “browser-local”.');
+  await expect(reopened.getByRole('list', { name: 'Registered local themes' })).toHaveCount(0);
+  await expect(reopened.getByLabel('Theme', { exact: true })).toHaveValue('browser-local');
+  await expect(reopened.getByLabel('Theme', { exact: true }).locator('option[value="browser-local"]')).toHaveText('browser-local');
+  await expect(reopened.getByLabel('Import theme CSS (.css)')).toBeFocused();
+  expect(await input.inputValue()).toContain('theme: browser-local');
+  await expect.poll(marker).toBe('');
+
+  await reopened.getByLabel('Import theme CSS (.css)').setInputFiles({
+    name: 'browser-local.css',
+    mimeType: 'text/css',
+    buffer: Buffer.from(LOCAL_THEME_CSS),
+  });
+  await expect(reopened.getByRole('status')).toContainText('Registered local theme “browser-local”');
+  await expect.poll(marker).toBe('#13579b');
+  expect(await input.inputValue()).toContain('theme: browser-local');
+});
+
+test('Local theme CSS errors are announced, associated with the file input and recoverable', async ({ page }) => {
+  const dialog = await openDesign(page);
+  const fileInput = dialog.getByLabel('Import theme CSS (.css)');
+  await fileInput.setInputFiles({
+    name: 'remote-theme.css',
+    mimeType: 'text/css',
+    buffer: Buffer.from(
+      "/* @theme remote-test */\nsection { background: url('https://example.com/background.png'); }",
+    ),
+  });
+  await expect(dialog.getByRole('alert')).toContainText('remote resources, which are blocked');
+  await expect(dialog.getByRole('status')).toHaveText('');
+  await expect(fileInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(fileInput).toHaveAttribute('aria-describedby', /local-theme-import-error/);
+  await expect(dialog.getByRole('list', { name: 'Registered local themes' })).toHaveCount(0);
+
+  await fileInput.setInputFiles({
+    name: 'browser-local.css',
+    mimeType: 'text/css',
+    buffer: Buffer.from(LOCAL_THEME_CSS),
+  });
+  await expect(dialog.getByRole('status')).toContainText('Registered local theme “browser-local”');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(fileInput).not.toHaveAttribute('aria-invalid', 'true');
+  expect(await fileInput.getAttribute('aria-describedby')).not.toContain('local-theme-import-error');
 });
 
 test('Templates menu exposes native Markdown templates and inserts an undoable block', async ({ page }) => {
