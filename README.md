@@ -239,7 +239,9 @@ weekly/Dependabot follow-up. See [module boundaries](docs/module-boundaries.md) 
 repeatable Playwright method, measured transfers and enforced budgets, and
 [module dependency map](docs/module-dependency-map.md) for the final #51
 runtime dependency graph, before/after render and route timings, and acceptance
-evidence.
+evidence, and
+[portable diagnostics contract](docs/diagnostics-contract.md) for the
+browser-independent source-diagnostics JSON/harness and rule semantics.
 
 ## GitHub Pages deployment (this fork)
 

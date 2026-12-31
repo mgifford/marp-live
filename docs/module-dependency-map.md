@@ -119,12 +119,12 @@ gated performance claims.
 | Route-specific startup | `src/main.ts`, `src/audience.ts`, `src/presenter.ts` and their HTML entries. | `route-entries.test.ts`, browser editor/audience/presenter/deployment specs, and the route measurements above. |
 | Existing behavior surfaces | Drafts, storage, source tools, keyboard/focus, responsive/axe, audience/presenter sync. | The full unit and Chromium browser suites; manual ledger in [ATAG/WCAG baseline](ATAG.md) and [accessibility manual tests](accessibility-manual-tests.md). |
 
-Current automated baseline at this snapshot: **163 unit tests / 104 Chromium
-browser tests**. The suites include axe scans, keyboard/focus checks, drafts,
-source tools, audience/presenter sync, export privacy and deployment smoke
-checks. Manual AT, real print/PDF and projector checks remain recorded
-separately as unexecuted where applicable; automated results are not a
-conformance claim.
+Current automated baseline on this branch: **169 unit tests / 104 Chromium
+browser tests** (163 at the #68 snapshot plus 6 portable diagnostics tests).
+The suites include axe scans, keyboard/focus checks, drafts, source tools,
+audience/presenter sync, export privacy and deployment smoke checks. Manual AT,
+real print/PDF and projector checks remain recorded separately as unexecuted
+where applicable; automated results are not a conformance claim.
 
 The merged #68 revision `09bab10` passed the main verification, deployment and
 production-verify jobs in workflow run `52854937608`, which checks the deployed
