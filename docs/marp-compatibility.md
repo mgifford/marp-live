@@ -18,7 +18,7 @@ Checked against the official npm registry on 30 December 2026:
 - `@marp-team/marp-cli` **4.5.1** stable — invoked at an exact version through `pnpm dlx @marp-team/marp-cli@4.5.1` for the contract only. It is **not** in the app dependency graph or production bundle. The current CLI transitively pulls three high-severity dev advisories via puppeteer/browser automation (`extract-zip`, `zod`); adding it as a devDependency broke the existing audit gate, so it runs in an isolated dlx environment. This is a deliberate, documented dev-tool trade-off; the normal `pnpm audit` gate remains unchanged and no audit exception was added.
 - Its bundled `@marp-team/marp-core` **4.4.0** (matches this app's stable dependency).
 - Node **22.23.5** locally; the report records the actual Node version of each run.
-- Upstream Core `next` is **5.0.2** and is **not** used by this stable contract; #55 owns the isolated prerelease/plugin evaluation.
+- Upstream Core **5.1.0** is the first stable v5 release and **4.4.1** is the latest stable v4 patch. Neither is used by this stable contract: production remains pinned to 4.4.0. [#55's isolated evaluation](marp-v5-evaluation.md) owns the v5/plugin comparison and has no production effect.
 - The report records the Marp Live checkout commit (`GITHUB_SHA` in CI, otherwise `git rev-parse HEAD`) and the CLI version banner. CI needs registry access for the pinned dlx fetch; the CLI is only pointed at trusted fixture files and its HTML conversion path needs no browser. No imported config is executed (`--no-config-file`).
 
 Fixture theme, SVG and decks are original, MIT-licensed files authored in this repository (see `tests/fixtures/compatibility/project/LICENSE`); no third-party media is included. The theme imports only Marp's built-in `default` theme. The manifest contains SHA-256 for every new fixture and the report hashes the reused existing fixtures.
@@ -68,6 +68,6 @@ cat artifacts/marp-compatibility-report.json
 
 - **Marp for VS Code manual comparison remains untested**; no result is inferred from CLI or screenshots.
 - No PDF/PPTX/image export checks here; the CLI HTML path is browserless, while those formats need a browser. They remain documented limits in print/CLI guidance.
-- No plugin/prerelease v5 matrix yet (#55). No production upgrade is proposed.
+- The v5/plugin matrix is an isolated, opt-in evaluation in [#55's report](marp-v5-evaluation.md) and [the evaluation harness](../scripts/evaluate-marp-v5.mjs). It is not a scheduled CI job and does not change production. No production upgrade is proposed.
 - No external-theme import/relative project round-trip yet (#54); the 4:3/size and relative image *semantic* cases are present now, and theme registration is reported as an intentional difference.
 - No manual screen-reader/ATAG claim. The fixture includes descriptive image alt text/headings/links but adequacy still needs human review.
