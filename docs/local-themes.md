@@ -1,9 +1,9 @@
-# Local Marp theme CSS, manager UI and persistence (`#54` slices 1–3)
+# Local Marp theme CSS, manager UI, persistence and export (`#54` slices 1–4)
 
 Status: the validated in-memory registry and accessible Deck design dialog
 controls are implemented, and validated themes persist across reload in the
-browser. CSS export, associated assets and editable project interchange are
-not wired yet.
+browser. Registered CSS can be downloaded again through **Save CSS**.
+Associated assets and editable project interchange are not wired yet.
 
 ## API and lifecycle
 
@@ -56,6 +56,8 @@ because its key uses the shared `marp-live:` prefix.
 - local theme names marked `(local)` in the Theme picker;
 - a `Remove` action per local theme, with dependency protection and focus moving
   to the next remove button or the import input;
+- a `Save CSS` action per local theme that downloads the exact registered CSS
+  with a safe, theme-name-based `.css` filename;
 - polite status updates and specific errors associated with the file input;
 - immediate preview refresh when the registry changes, even if the Markdown
   text has not changed.
@@ -92,7 +94,7 @@ produces an explicit provenance warning and is never inferred or invented.
 ## Current limitations and next #54 work
 
 - No preview/undo history for theme-registry changes beyond the current
-  immediate preview, or CSS export yet.
+  immediate preview.
 - No export of registered CSS, theme asset bundling, project archive or
   `.vscode/settings.json`/`.marprc` generation.
 - No automatic reading of an external file or directory; callers must pass CSS
@@ -114,11 +116,12 @@ produces an explicit provenance warning and is never inferred or invented.
 - `tests/browser/design-system.spec.ts` covers the accessible file input,
   provenance display, theme selection and rendered preview, session retention,
   removal/fallback/focus, axe checks, recoverable associated errors, reload
-  persistence, audience-window loading and persisted removal.
+  persistence, audience-window loading, persisted removal and exact CSS
+  export with an identifiable filename.
 - `src/lib/__tests__/local-theme-storage.test.ts` covers save/reload round-trip,
   revalidation and cleanup, unavailable storage, quota failures and the total
   size limit without dropping session themes.
 - Current route-byte cost and budgets are recorded in [load budget](load-budget.md);
   with the registry, manager UI and persistence the current cold routes are
-  editor **1,293,829**, audience **1,246,190** and presenter **1,249,453** bytes,
-  still under the unchanged 1.30 MB cap with **6,171 bytes** of editor headroom.
+  editor **1,293,947**, audience **1,246,196** and presenter **1,249,459** bytes,
+  still under the unchanged 1.30 MB cap with **6,053 bytes** of editor headroom.

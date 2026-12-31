@@ -1034,6 +1034,15 @@ Replace this starter text with your first slide.
     }
   }
 
+  function exportLocalTheme(theme: LocalThemeRecord): void {
+    themeNotice = '';
+    themeImportError = '';
+    themeListError = '';
+    const filename = exportFileName(theme.name, '', 'css');
+    downloadText(theme.css, filename, 'text/css;charset=utf-8');
+    themeNotice = `Downloaded “${theme.name}” as ${filename}.`;
+  }
+
   function currentDesignSelection(): DeckDesignSelection {
     return { theme: designTheme, size: designSize, pagination: designPagination };
   }
@@ -3021,16 +3030,27 @@ Replace this starter text with your first slide.
                       {/each}
                     </ul>
                   {/if}
-                  <button
-                    type="button"
-                    class="button button--small"
-                    data-local-theme-remove
-                    aria-label={`Remove local theme ${localTheme.name}`}
-                    onclick={() => void handleRemoveLocalTheme(localTheme.name)}
-                    disabled={themeImportBusy}
-                  >
-                    Remove
-                  </button>
+                  <div class="local-theme-actions">
+                    <button
+                      type="button"
+                      class="button button--small"
+                      aria-label={`Save CSS for local theme ${localTheme.name}`}
+                      onclick={() => exportLocalTheme(localTheme)}
+                      disabled={themeImportBusy}
+                    >
+                      Save CSS
+                    </button>
+                    <button
+                      type="button"
+                      class="button button--small"
+                      data-local-theme-remove
+                      aria-label={`Remove local theme ${localTheme.name}`}
+                      onclick={() => void handleRemoveLocalTheme(localTheme.name)}
+                      disabled={themeImportBusy}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </li>
               {/each}
             </ul>
@@ -3912,6 +3932,13 @@ Replace this starter text with your first slide.
   }
 
   .local-theme-item .button {
+    margin-top: 0;
+  }
+
+  .local-theme-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     margin-top: 0.45rem;
   }
 

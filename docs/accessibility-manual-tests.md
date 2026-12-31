@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 29 December 2026, merged main `c797aa6` after PR #38, the Phase 4B presenter branch and the heading-order review follow-up.
+Snapshot: 31 December 2026, merged main through #77 and the local-theme CSS export slice.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -26,8 +26,9 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-TOOLS-01 | Desktop with and without AT | Chrome + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-AUDIENCE-01 | Audience snapshot window | Chrome + NVDA or Safari + VoiceOver [versions]; optional physical touch | **Not executed** |
 | M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
+| M-THEME-01 | Local theme import, persistence and CSS export | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 146 Vitest tests and 104 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 180 Vitest tests and 108 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -164,6 +165,18 @@ These are three separate sessions, not alternatives. Use both browse and focus m
 3. Apply: confirm source changes only in front-matter fields, unknown YAML/comments/body are preserved, deck preview updates, Undo restores the exact prior source and Redo reapplies. Reload and check the setting persists. Try malformed YAML: an alert must explain the refusal and the dialog must not open or change source.
 4. Open the Templates menu with keyboard. Confirm arrow/Home/End navigation, Escape returning to summary, visible scrolling if needed, and all names including Title, Section heading, Standard content, Text + image, Two-column layout, Comparison table, Quote, Callout, Chart or diagram, Code example, Math example, References and Closing. Insert Quote/Chart, confirm selection/caret and one-step undo.
 5. With NVDA/VoiceOver, confirm dialog label/description, field changes, template buttons and status. Inspect disabled/enabled Apply announcements, preview diff text and no focus lost to background. Record unknown custom CSS/theme behavior and any wording gaps.
+
+## M-THEME-01 — Local theme import, persistence and CSS export
+
+Use the shared MIT-licensed [theme fixture](../tests/fixtures/compatibility/project/theme.css) or your own self-contained Marp theme CSS with `@theme`, `@author`, `@license`, `@size` and `@import "default"`.
+
+1. Open **File → Deck design…** and inspect the **Local themes** fieldset. Confirm the file input has a visible label and format/limit hints, the empty state is explicit, and no local themes are listed in a fresh context.
+2. Import a valid CSS theme. Confirm the polite status, the listed name/dimensions/size presets/imports, declared author and license, and any missing-provenance warnings. Confirm the Theme picker marks it `(local)`. With NVDA/VoiceOver, verify the fieldset/list names, labels, status and button names.
+3. Import a blocked theme containing remote CSS/font URLs or unsafe CSS. Confirm the specific error is announced, associated with the file input, and cleared after a valid file is imported. Confirm no local theme is added.
+4. Select the local theme and apply the design. Confirm preview content and size presets use it, only front matter changes, Undo/Redo work, and authored source is not silently rewritten. Reload: confirm the theme is still available, preview renders it, and any stored-theme warning is understandable.
+5. Open an audience window (and a presenter window if testing that path) and confirm the persisted theme applies without console/network errors. Remove the theme: confirm focus moves to the next remove button or import input, status is announced, front matter keeps its theme name, and the preview uses the fallback. Reload and confirm removal persisted and the fallback remains.
+6. Choose **Save CSS** on the registered theme. Confirm the filename is safe and identifiable, the downloaded file is byte-for-byte the imported CSS, and re-importing it succeeds. Use the theme's author/license metadata to verify provenance is visible.
+7. Check keyboard-only operation, 320 CSS px reflow, 200%/400% browser zoom, dark and forced-colors modes, and reduced motion. Confirm blocked CSS makes no network request and local asset references are clearly rejected by this slice. Record commit + revision, OS/browser/AT versions, exact steps and screenshots.
 
 ## M-APPEAR-01 — Presentation appearance with assistive technology and a projector
 
