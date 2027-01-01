@@ -305,13 +305,12 @@ async function prepareAssets(
 }
 
 function buildReadme(themePaths: ProjectThemeArtifact[], assetPaths: string[]): string {
-  const themeFlag = themePaths.length > 0 ? ' --theme-set ./themes' : '';
-  const html = `npx @marp-team/marp-cli@4.5.1${themeFlag} -- deck.md`;
-  const pdf = `npx @marp-team/marp-cli@4.5.1${themeFlag} --pdf --allow-local-files -- deck.md`;
-  const pptx = `npx @marp-team/marp-cli@4.5.1${themeFlag} --pptx --allow-local-files -- deck.md`;
+  const html = 'npx @marp-team/marp-cli@4.5.1 -- deck.md';
+  const pdf = 'npx @marp-team/marp-cli@4.5.1 --pdf --allow-local-files -- deck.md';
+  const pptx = 'npx @marp-team/marp-cli@4.5.1 --pptx --allow-local-files -- deck.md';
   const themeSection = themePaths.length > 0
-    ? `\n## Local themes\n\nThe active local theme and its local dependencies are in \`themes/\`:\n\n${themePaths.map(theme => `- \`${theme.path}\` (${theme.name})`).join('\n')}\n\nThe included \`.vscode/settings.json\` registers these paths for Marp for VS Code. Built-in Marp themes are not copied.\n`
-    : '\n## Themes\n\nThe active theme is a built-in Marp theme (or no local theme was registered), so no theme CSS was copied.\n';
+    ? `\n## Local themes\n\nThe active local theme and its local dependencies are in \`themes/\`:\n\n${themePaths.map(theme => `- \`${theme.path}\` (${theme.name})`).join('\n')}\n\nThe included \`.marprc.yml\` sets \`themeSet: ./themes\` and \`html: false\` for Marp CLI, which loads it automatically from this folder. The included \`.vscode/settings.json\` registers these paths for Marp for VS Code. Built-in Marp themes are not copied. If you pass \`--no-config-file\`, add \`--theme-set ./themes\` explicitly.\n`
+    : '\n## Themes\n\nThe active theme is a built-in Marp theme (or no local theme was registered), so no theme CSS was copied. The included `.marprc.yml` still sets `html: false` for Marp CLI.\n';
   const assetSection = assetPaths.length > 0
     ? `\n## Local assets\n\nThe following explicitly selected assets are included at their project-relative paths:\n\n${assetPaths.map(path => `- \`${path}\``).join('\n')}\n`
     : '\n## Local assets\n\nNo local assets were selected. Relative image references remain unresolved until you add those files.\n';
@@ -325,7 +324,7 @@ The exact source can contain speaker notes, resources, presentation scripts, pri
 
 ## Standard tools
 
-Open this folder in VS Code with Marp for VS Code, or use the official Marp CLI. The commands below pin Marp CLI 4.5.1; use a reviewed version if you choose to update it.
+Open this folder in VS Code with Marp for VS Code, or use the official Marp CLI. The commands below pin Marp CLI 4.5.1 and rely on the included \`.marprc.yml\` being loaded automatically from this folder; use a reviewed version if you choose to update it.
 
 Convert to HTML (the CLI's default output, with no arbitrary HTML enabled):
 
@@ -352,6 +351,7 @@ ${themeSection}${assetSection}
 
 - \`deck.md\` — exact Markdown source
 - ${themePaths.length > 0 ? '`themes/` — active local theme CSS closure' : 'No external theme CSS'}
+- \`.marprc.yml\` — safe Marp CLI config (${themePaths.length > 0 ? 'themeSet + ' : ''}html: false)
 - \`README.md\` — this handoff note
 - \`manifest.json\` — source, theme and asset checksums
 ${assetPaths.length > 0 ? '- \`assets/...\` (or other selected relative paths) — local media and fonts' : '- No selected local assets'}
@@ -408,6 +408,9 @@ export async function buildAuthoringProject(input: AuthoringProjectInput): Promi
   files.set('README.md', encoder.encode(readme));
 
   const generatedFiles = ['README.md'];
+  const marpConfig = `${themeArtifacts.length > 0 ? 'themeSet: ./themes\n' : ''}html: false\n`;
+  files.set('.marprc.yml', encoder.encode(marpConfig));
+  generatedFiles.push('.marprc.yml');
   if (themeArtifacts.length > 0) {
     const settings = `${JSON.stringify({
       'markdown.marp.themes': [...themeArtifacts]

@@ -132,6 +132,7 @@ test('Authoring project exports exact source, local theme CSS and an inferred re
   expect(path).toBeTruthy();
   const zip = readZip(new Uint8Array(await readFile(path as string)));
   expect(Object.keys(zip).sort()).toEqual([
+    '.marprc.yml',
     '.vscode/settings.json',
     'README.md',
     'assets/accessibility-mark.svg',
@@ -143,6 +144,7 @@ test('Authoring project exports exact source, local theme CSS and an inferred re
   expect(Array.from(zip['deck.md'])).toEqual(Array.from(new TextEncoder().encode(SOURCE)));
   expect(new TextDecoder().decode(zip['themes/project-browser.css'])).toBe(LOCAL_THEME_CSS);
   expect(new TextDecoder().decode(zip['assets/accessibility-mark.svg'])).toBe(ASSET_SVG);
+  expect(new TextDecoder().decode(zip['.marprc.yml'])).toBe('themeSet: ./themes\nhtml: false\n');
 
   const manifest = JSON.parse(new TextDecoder().decode(zip['manifest.json'])) as {
     scope: string;
@@ -164,6 +166,7 @@ test('Authoring project exports exact source, local theme CSS and an inferred re
   const readme = new TextDecoder().decode(zip['README.md']);
   expect(readme).toContain('@marp-team/marp-cli@4.5.1');
   expect(readme).toContain('--theme-set ./themes');
+  expect(readme).toContain('.marprc.yml');
   expect(readme).toContain('private authoring material');
   expect(readme).not.toContain('PROJECT_NOTES_SENTINEL');
   expect(await editor.inputValue()).toBe(SOURCE);
@@ -202,7 +205,8 @@ test('Authoring project warns about unselected relative assets and never rewrite
   const download = await downloadPromise;
   const path = await download.path();
   const zip = readZip(new Uint8Array(await readFile(path as string)));
-  expect(Object.keys(zip).sort()).toEqual(['README.md', 'deck.md', 'manifest.json']);
+  expect(Object.keys(zip).sort()).toEqual(['.marprc.yml', 'README.md', 'deck.md', 'manifest.json']);
+  expect(new TextDecoder().decode(zip['.marprc.yml'])).toBe('html: false\n');
   expect(new TextDecoder().decode(zip['deck.md'])).toBe(source);
   const manifest = JSON.parse(new TextDecoder().decode(zip['manifest.json'])) as { unbundledReferences: string[]; themeWarning: string | null };
   expect(manifest.unbundledReferences).toEqual(['images/missing.png']);

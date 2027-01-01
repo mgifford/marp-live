@@ -87,6 +87,7 @@ describe('editable authoring project archive', () => {
     expect(result.manifest).toEqual(second.manifest);
     expect(result.filename).toBe('project-fixture-2026-03-22-project.zip');
     expect(result.files).toEqual([
+      '.marprc.yml',
       '.vscode/settings.json',
       'README.md',
       'assets/logo.svg',
@@ -106,6 +107,7 @@ describe('editable authoring project archive', () => {
     expect(decode(files['themes/project-theme.css'])).toBe(THEMES[1].css);
     expect(files['themes/unused-theme.css']).toBeUndefined();
     expect(files['deck.md']).not.toEqual(new TextEncoder().encode(SOURCE.replace(/\r\n/g, '\n')));
+    expect(decode(files['.marprc.yml'])).toBe('themeSet: ./themes\nhtml: false\n');
 
     const settings = JSON.parse(decode(files['.vscode/settings.json'])) as { 'markdown.marp.themes': string[] };
     expect(settings).toEqual({
@@ -114,6 +116,7 @@ describe('editable authoring project archive', () => {
     const readme = decode(files['README.md']);
     expect(readme).toContain('@marp-team/marp-cli@4.5.1');
     expect(readme).toContain('--theme-set ./themes');
+    expect(readme).toContain('.marprc.yml');
     expect(readme).toContain('--allow-local-files');
     expect(readme).toContain('private authoring material');
     expect(readme).not.toContain('PROJECT_PRIVATE_NOTES');
@@ -143,7 +146,7 @@ describe('editable authoring project archive', () => {
     });
     expect(manifest.unbundledReferences).toEqual(['images/missing.png']);
     expect(manifest.privacy).toContain('Exact Markdown source is included');
-    for (const path of ['README.md', '.vscode/settings.json']) expect(decode(files[path])).not.toContain('PROJECT_PRIVATE_NOTES');
+    for (const path of ['README.md', '.vscode/settings.json', '.marprc.yml']) expect(decode(files[path])).not.toContain('PROJECT_PRIVATE_NOTES');
   });
 
   it('warns when the active theme is not local and omits settings when there are no themes', async () => {
@@ -153,8 +156,9 @@ describe('editable authoring project archive', () => {
       themes: [],
     });
     const files = readZip(result.bytes);
-    expect(Object.keys(files).sort()).toEqual(['README.md', 'deck.md', 'manifest.json']);
+    expect(Object.keys(files).sort()).toEqual(['.marprc.yml', 'README.md', 'deck.md', 'manifest.json']);
     expect(files['.vscode/settings.json']).toBeUndefined();
+    expect(decode(files['.marprc.yml'])).toBe('html: false\n');
     expect(result.manifest.themeWarning).toContain('partner-theme');
     expect(decode(files['README.md'])).toContain('no theme CSS was copied');
     expect(decode(files['README.md'])).not.toContain('--theme-set');

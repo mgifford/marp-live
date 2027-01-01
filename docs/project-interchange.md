@@ -22,6 +22,7 @@ The filename is `<safe-deck-title>-<optional-date>-project.zip`. Entries are sto
 - `themes/<name>.css` — the active registered local theme and its transitive local `@import` dependencies. Built-in Marp themes (`default`, `gaia`, `uncover`) are not copied. If the active theme is not registered locally, the manifest records a warning and no theme CSS is added.
 - `themes/...` assets — **not yet supported**; the current theme validator still rejects local asset references. Use `fontPath`-free/local-only CSS or wait for the associated-assets slice.
 - Explicitly selected local assets — images, fonts, audio and video only. Selected basenames are placed at their referenced project-relative path when the reference is unambiguous; an unreferenced file goes under `assets/`. Unmatched references are listed in `manifest.json` and the dialog status; nothing is fetched.
+- `.marprc.yml` — safe non-executable Marp CLI config. It always sets `html: false` and adds `themeSet: ./themes` only when local theme CSS is included. It never enables local-file access, scripts or arbitrary plugins and is never executed by Marp Live.
 - `.vscode/settings.json` — generated only when local theme CSS is present. It contains a single `markdown.marp.themes` array of `./themes/*.css` paths; it does not enable arbitrary HTML, local-file access or execution.
 - `README.md` — confirms the exact/private-source boundary, gives pinned Marp CLI commands, VS Code notes and a GitHub Pages privacy warning. It contains no deck notes.
 - `manifest.json` — `marp-live-project` v1 with `scope: "authoring"`, exact source size/SHA-256, theme name/path/hash/provenance, asset paths/sizes/hashes/MIME types, unbundled references and `generatedFiles`.
@@ -47,18 +48,18 @@ Project assets are rendered by the existing image/media elements; theme CSS that
 
 ## Standard-tool handoff
 
-The generated README uses the version pinned by the compatibility contract, **Marp CLI 4.5.1**, and keeps the commands explicit:
+The generated README uses the version pinned by the compatibility contract, **Marp CLI 4.5.1**, and relies on the included `.marprc.yml` being auto-loaded from the project directory:
 
 ```sh
 # HTML (Marp CLI default output; arbitrary HTML stays disabled)
-npx @marp-team/marp-cli@4.5.1 --theme-set ./themes -- deck.md
+npx @marp-team/marp-cli@4.5.1 -- deck.md
 
 # Browser-based PDF/PPTX conversion; --allow-local-files is only for trusted projects
-npx @marp-team/marp-cli@4.5.1 --theme-set ./themes --pdf --allow-local-files -- deck.md
-npx @marp-team/marp-cli@4.5.1 --theme-set ./themes --pptx --allow-local-files -- deck.md
+npx @marp-team/marp-cli@4.5.1 --pdf --allow-local-files -- deck.md
+npx @marp-team/marp-cli@4.5.1 --pptx --allow-local-files -- deck.md
 ```
 
-Omit `--theme-set ./themes` when no local themes were included. `--allow-local-files` is an upstream security opt-in, not a default; use it only with source and assets you trust. `--pptx` is a picture-based conversion and `--pptx-editable` remains upstream experimental; neither is claimed as an accessible editable output here. See [print and PDF](print-and-pdf.md) and the official Marp CLI documentation for your installed version.
+If you pass `--no-config-file`, add `--theme-set ./themes` explicitly (only needed when local themes were included). `--allow-local-files` is an upstream security opt-in, not a default; use it only with source and assets you trust. `--pptx` is a picture-based conversion and `--pptx-editable` remains upstream experimental; neither is claimed as an accessible editable output here. See [print and PDF](print-and-pdf.md) and the official Marp CLI documentation for your installed version.
 
 For VS Code, open the extracted folder as the workspace and use **Marp for VS Code**. The included `.vscode/settings.json` registers relative theme paths through `markdown.marp.themes`; the archive does not install the extension, change user/global settings or enable untrusted HTML.
 
@@ -66,11 +67,11 @@ For an optional GitHub Pages handoff, the README says to build HTML and publish 
 
 ## Evidence and limits
 
-- Unit coverage: [`src/lib/__tests__/project-archive.test.ts`](../src/lib/__tests__/project-archive.test.ts) checks byte-exact source with BOM/CRLF and private notes, theme closure/inheritance, asset inference, deterministic bytes and manifest, settings/README content, unsafe paths, unsupported types, ambiguous/duplicate paths and count/size limits.
+- Unit coverage: [`src/lib/__tests__/project-archive.test.ts`](../src/lib/__tests__/project-archive.test.ts) checks byte-exact source with BOM/CRLF and private notes, theme closure/inheritance, asset inference, deterministic bytes and manifest, `.marprc.yml`/settings/README content, unsafe paths, unsupported types, ambiguous/duplicate paths and count/size limits.
 - Browser coverage: [`tests/browser/project-archive.spec.ts`](../tests/browser/project-archive.spec.ts) downloads a real project ZIP, checks exact source/theme/asset/settings/README/manifest contents, verifies the explicit consent gate, missing-reference warning, unsupported-asset recovery, focus restoration and axe WCAG checks.
 - Import unit coverage: [`src/lib/__tests__/project-archive-import.test.ts`](../src/lib/__tests__/project-archive-import.test.ts) covers stored and deflate entries, exact UTF-8/BOM source, root-Markdown selection, binary asset retention, warnings, traversal, duplicates, symlinks, encryption, CRC failures, expansion limits, unsupported compression, theme validation and folder filtering/relative paths. [`project-assets.test.ts`](../src/lib/__tests__/project-assets.test.ts) covers reference normalization and data-URL maps; `marp.test.ts` covers renderer-only asset resolution; `audience.test.ts` covers the optional asset-set id.
 - Browser coverage in [`tests/browser/project-import.spec.ts`](../tests/browser/project-import.spec.ts) covers a real export → preview → apply cycle, theme re-registration, relative-image resolution in editor/audience/presenter, reload, Undo/Redo, exact asset-free import, unreadable archive errors, focus restoration, axe, folder import and Clear all local data removing asset sets.
-- Real CLI check at this slice: an archive generated from the shared #59 project fixture (with `compat-fixture` theme and its SVG) was extracted and converted with **Marp CLI 4.5.1** using `--no-config-file --theme-set ./themes -- deck.md`. The output used the included theme and referenced `assets/accessibility-mark.svg`; no remote request was needed. This is a fixture check, not a universal export or manual VS Code result.
-- **Not yet implemented:** `.marprc` generation; associated local theme assets/fonts; explicit retention/eviction controls for old asset sets; and the optional Pages workflow/template. The VS Code preview and broader CLI/PDF/PPTX fidelity still need a real manual check. #54 remains open.
+- Real CLI checks at these slices: an archive generated from the shared #59 project fixture (with `compat-fixture` theme and its SVG) was extracted and converted with **Marp CLI 4.5.1**. The current check ran `pnpm dlx @marp-team/marp-cli@4.5.1 -- deck.md` with no `--theme-set` or `--no-config-file`; the generated `.marprc.yml` auto-loaded `themeSet: ./themes`, the output used the included theme and referenced `assets/accessibility-mark.svg`, and no remote request was needed. This is a fixture check, not a universal export or manual VS Code result.
+- **Not yet implemented:** associated local theme assets/fonts; explicit retention/eviction controls for old asset sets; and the optional Pages workflow/template. The VS Code preview and broader CLI/PDF/PPTX fidelity still need a real manual check. #54 remains open.
 - **Current limitations:** Undo/Redo and the recovery banner restore Markdown history, but they do not rewind the current project asset-set association; starting a new/reset/imported deck clears the association, and **Clear all local data** is the explicit way to delete retained asset sets. This avoids silently deleting media that still belongs to another open audience/presenter snapshot, at the cost of retaining old sets until cleanup.
 - No new dependency, network fetch, service, credentials requirement, CSP weakening or arbitrary runtime plugin was introduced. Load-budget and manual-test evidence are tracked alongside the slice.
