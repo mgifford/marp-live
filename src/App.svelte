@@ -371,6 +371,7 @@ Replace this starter text with your first slide.
   let projectNotice = $state('');
   let projectImportDialog: HTMLDialogElement | undefined = $state();
   let projectImportInput: HTMLInputElement | undefined = $state();
+  let projectFolderInput: HTMLInputElement | undefined = $state();
   let projectImportLauncher: HTMLElement | null = null;
   let projectImportCandidate: PreparedProjectImport | null = null;
   let projectImportSummary = $state<{
@@ -2240,6 +2241,64 @@ Replace this starter text with your first slide.
     projectImportInput?.click();
   }
 
+  function openProjectFolderPicker(): void {
+    if (!draftReady) return;
+    projectImportLauncher = fileDetails?.querySelector<HTMLElement>('summary') ?? null;
+    if (fileDetails) fileDetails.open = false;
+    projectFolderInput?.click();
+  }
+
+  async function showProjectImportPreview(candidate: PreparedProjectImport): Promise<void> {
+    await localThemeLoadPromise;
+    let existingThemes: LocalThemeRecord[] = [];
+    try {
+      const marp = await import('$lib/marp');
+      existingThemes = marp.listLocalThemes();
+      localThemes = existingThemes;
+    } catch (error) {
+      console.warn('Could not read local themes before project import:', error);
+    }
+    const warnings = [...candidate.warnings];
+    for (const theme of candidate.themes) {
+      if (!theme.name) {
+        warnings.push(`Theme file “${theme.path}” has no @theme name; registration may fail.`);
+        continue;
+      }
+      const existing = existingThemes.find(item => item.name === theme.name);
+      if (existing?.css === theme.css) {
+        warnings.push(`Theme “${theme.name}” is already registered with identical CSS and will be reused.`);
+      } else if (existing) {
+        warnings.push(`Theme “${theme.name}” is already registered with different CSS; remove the existing theme before applying.`);
+      }
+    }
+    projectImportCandidate = candidate;
+    projectImportSummary = {
+      fileName: candidate.fileName,
+      deckPath: candidate.deckPath,
+      bytes: candidate.bytes,
+      lineCount: candidate.markdown.split(/\r\n|\r|\n/).length,
+      themes: candidate.themes.map(theme => ({ path: theme.path, name: theme.name, bytes: theme.bytes })),
+      assets: candidate.assets.map(asset => ({ path: asset.path, bytes: asset.bytes.length, mimeType: asset.mimeType })),
+      warnings,
+      sourcePreview: candidate.markdown.length > 1400
+        ? `${candidate.markdown.slice(0, 1400)}\n…`
+        : candidate.markdown,
+    };
+    projectImportBusy = false;
+    projectImportError = '';
+    projectImportDialog?.showModal();
+    queueMicrotask(() => projectImportDialog?.querySelector<HTMLElement>('#project-import-heading')?.focus());
+  }
+
+  function reportProjectImportPreviewError(error: unknown): void {
+    console.warn('Project archive preview failed:', error);
+    projectImportCandidate = null;
+    projectImportSummary = null;
+    deckMessage = error instanceof Error
+      ? error.message
+      : 'The authoring project could not be read. The current source is unchanged.';
+  }
+
   async function handleProjectImportFileChange(event: Event): Promise<void> {
     if (!draftReady) return;
     const input = event.currentTarget as HTMLInputElement;
@@ -2254,52 +2313,25 @@ Replace this starter text with your first slide.
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
       const candidate = await inspectAuthoringProject(bytes, file.name);
-      await localThemeLoadPromise;
-      let existingThemes: LocalThemeRecord[] = [];
-      try {
-        const marp = await import('$lib/marp');
-        existingThemes = marp.listLocalThemes();
-        localThemes = existingThemes;
-      } catch (error) {
-        console.warn('Could not read local themes before project import:', error);
-      }
-      const warnings = [...candidate.warnings];
-      for (const theme of candidate.themes) {
-        if (!theme.name) {
-          warnings.push(`Theme file “${theme.path}” has no @theme name; registration may fail.`);
-          continue;
-        }
-        const existing = existingThemes.find(item => item.name === theme.name);
-        if (existing?.css === theme.css) {
-          warnings.push(`Theme “${theme.name}” is already registered with identical CSS and will be reused.`);
-        } else if (existing) {
-          warnings.push(`Theme “${theme.name}” is already registered with different CSS; remove the existing theme before applying.`);
-        }
-      }
-      projectImportCandidate = candidate;
-      projectImportSummary = {
-        fileName: candidate.fileName,
-        deckPath: candidate.deckPath,
-        bytes: candidate.bytes,
-        lineCount: candidate.markdown.split(/\r\n|\r|\n/).length,
-        themes: candidate.themes.map(theme => ({ path: theme.path, name: theme.name, bytes: theme.bytes })),
-        assets: candidate.assets.map(asset => ({ path: asset.path, bytes: asset.bytes.length, mimeType: asset.mimeType })),
-        warnings,
-        sourcePreview: candidate.markdown.length > 1400
-          ? `${candidate.markdown.slice(0, 1400)}\n…`
-          : candidate.markdown,
-      };
-      projectImportBusy = false;
-      projectImportError = '';
-      projectImportDialog?.showModal();
-      queueMicrotask(() => projectImportDialog?.querySelector<HTMLElement>('#project-import-heading')?.focus());
+      await showProjectImportPreview(candidate);
     } catch (error) {
-      console.warn('Project archive preview failed:', error);
-      projectImportCandidate = null;
-      projectImportSummary = null;
-      deckMessage = error instanceof Error
-        ? error.message
-        : 'The authoring project could not be read. The current source is unchanged.';
+      reportProjectImportPreviewError(error);
+    }
+  }
+
+  async function handleProjectFolderFileChange(event: Event): Promise<void> {
+    if (!draftReady) return;
+    const input = event.currentTarget as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length === 0) return;
+    deckMessage = '';
+    try {
+      const { inspectAuthoringProjectFolder } = await import('$lib/project-archive-import');
+      const candidate = await inspectAuthoringProjectFolder(files);
+      await showProjectImportPreview(candidate);
+    } catch (error) {
+      reportProjectImportPreviewError(error);
     }
   }
 
@@ -2490,6 +2522,14 @@ Replace this starter text with your first slide.
     onchange={handleProjectImportFileChange}
     hidden
   />
+  <input
+    bind:this={projectFolderInput}
+    type="file"
+    webkitdirectory
+    multiple
+    onchange={handleProjectFolderFileChange}
+    hidden
+  />
   <header class="app-header">
     <div class="app-brand">
       <p class="app-eyebrow">Authoring workspace</p>
@@ -2527,6 +2567,7 @@ Replace this starter text with your first slide.
           <button type="button" class="menu-item" onclick={() => openConfirmation('new')} disabled={!draftReady}>New deck…</button>
           <button type="button" class="menu-item" onclick={openFilePicker} disabled={!draftReady}>Open Markdown or JSON…</button>
           <button type="button" class="menu-item" onclick={openProjectImportPicker} disabled={!draftReady}>Open authoring project (.zip)…</button>
+          <button type="button" class="menu-item" onclick={openProjectFolderPicker} disabled={!draftReady}>Open authoring project folder…</button>
           <button type="button" class="menu-item" onclick={openLegacyPicker} disabled={!draftReady}>Convert legacy deck…</button>
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const LOCAL_THEME_CSS = `/* @theme import-browser
@@ -264,4 +265,26 @@ test('Unreadable project archives announce an error and leave the current source
   await expect(page.getByRole('alert')).toContainText('ZIP');
   await expect(page.getByRole('dialog', { name: 'Review authoring project import' })).toHaveCount(0);
   expect(await editor.inputValue()).toBe(before);
+});
+
+test('Authoring project folder import reads supported local files and resolves relative images', async ({ page }) => {
+  const folder = path.resolve('tests/fixtures/compatibility/project');
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  const dialog = page.getByRole('dialog', { name: 'Review authoring project import' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('deck.md');
+  await expect(dialog).toContainText('theme.css');
+  await expect(dialog).toContainText('assets/accessibility-mark.svg');
+  await expect(dialog.getByRole('button', { name: 'Apply imported project', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Apply imported project', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const source = await readFile(path.join(folder, 'deck.md'), 'utf8');
+  const editor = page.getByRole('textbox', { name: 'Markdown source' });
+  await expect(editor).toHaveValue(source);
+  await expect(page.getByRole('alert')).toContainText('Imported');
+  await expect(page.getByRole('alert')).toContainText('1 local asset stored in this browser');
+  await waitForDeck(page);
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(frame.locator('section img').first()).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
 });
