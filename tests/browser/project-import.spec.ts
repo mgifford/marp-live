@@ -102,6 +102,23 @@ async function chooseProjectFile(page: Page, payload: { name: string; buffer: Bu
   });
 }
 
+async function projectAssetSetCount(page: Page): Promise<number> {
+  return page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const request = indexedDB.open('marp-live-project-assets');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('asset-sets', 'readonly');
+      const count = transaction.objectStore('asset-sets').count();
+      count.onerror = () => reject(count.error);
+      count.onsuccess = () => {
+        database.close();
+        resolve(count.result);
+      };
+    };
+  }));
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
   await page.goto('./');
@@ -202,21 +219,7 @@ test('Authoring project import stores assets, registers its theme and restores r
   await expect(editor).toHaveValue(/^# Marp Live$/m, { timeout: 15000 });
   await waitForDeck(page);
   expect(await page.evaluate(() => localStorage.getItem('marp-live:current-project-assets:v1'))).toBeNull();
-  const assetSetCount = await page.evaluate(() => new Promise<number>((resolve, reject) => {
-    const request = indexedDB.open('marp-live-project-assets');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const database = request.result;
-      const transaction = database.transaction('asset-sets', 'readonly');
-      const count = transaction.objectStore('asset-sets').count();
-      count.onerror = () => reject(count.error);
-      count.onsuccess = () => {
-        database.close();
-        resolve(count.result);
-      };
-    };
-  }));
-  expect(assetSetCount).toBe(0);
+  expect(await projectAssetSetCount(page)).toBe(0);
 });
 
 test('Authoring project import applies an asset-free exact source without requiring rebasing consent', async ({ page }) => {
@@ -287,4 +290,27 @@ test('Authoring project folder import reads supported local files and resolves r
   await waitForDeck(page);
   const frame = page.frameLocator('iframe[title="Slide preview"]');
   await expect(frame.locator('section img').first()).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  expect(await projectAssetSetCount(page)).toBe(1);
+
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Apply imported project', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Apply imported project', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('alert')).toContainText('1 local asset stored in this browser');
+  expect(await projectAssetSetCount(page)).toBe(1);
+
+  const [audience] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: 'Open audience view', exact: true }).click(),
+  ]);
+  await expect(audience.locator('.audience-status')).toHaveText(/^Slide \d+ of \d+/, { timeout: 30000 });
+  await audience.close();
+
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Apply imported project', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Apply imported project', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await projectAssetSetCount(page)).toBe(2);
 });

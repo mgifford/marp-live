@@ -3,6 +3,7 @@ export const PROJECT_ASSET_STORE_NAME = 'asset-sets';
 export const CURRENT_PROJECT_ASSETS_KEY = 'marp-live:current-project-assets:v1';
 export const PROJECT_ASSET_SET_VERSION = 1;
 const MAX_PROJECT_ASSET_TOTAL_BYTES = 20 * 1024 * 1024;
+const AUDIENCE_SESSIONS_KEY = 'marp-live:audience-sessions:v1';
 
 export interface ProjectAssetInput {
   path: string;
@@ -149,6 +150,70 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
+function sessionAssetSetIds(): Set<string> {
+  const ids = new Set<string>();
+  try {
+    const raw = globalThis.localStorage?.getItem(AUDIENCE_SESSIONS_KEY);
+    if (!raw) return ids;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return ids;
+    for (const session of parsed) {
+      if (!session || typeof session !== 'object') continue;
+      const id = (session as { assetSetId?: unknown }).assetSetId;
+      if (isSafeAssetSetId(id)) ids.add(id);
+    }
+  } catch {
+    // Invalid session storage is ignored; it cannot safely identify retained sets.
+  }
+  return ids;
+}
+
+function removeUnreferenced(transaction: IDBTransaction, keepIds: ReadonlySet<string>): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const request = transaction.objectStore(PROJECT_ASSET_STORE_NAME).openCursor();
+    let removed = 0;
+    request.onerror = () => reject(request.error ?? new Error('Project asset cleanup failed.'));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        resolve(removed);
+        return;
+      }
+      if (typeof cursor.key === 'string' && !keepIds.has(cursor.key)) {
+        cursor.delete();
+        removed += 1;
+      }
+      cursor.continue();
+    };
+  });
+}
+
+/**
+ * Delete stored asset sets that are neither current nor referenced by a saved
+ * audience/presenter snapshot. The operation is best-effort and never deletes
+ * the current project's assets or the sets needed by session links.
+ */
+export async function pruneUnreferencedProjectAssetSets(extraKeepIds: readonly string[] = []): Promise<number> {
+  const keepIds = new Set<string>(extraKeepIds.filter(isSafeAssetSetId));
+  const current = readPointer();
+  if (current) keepIds.add(current);
+  for (const id of sessionAssetSetIds()) keepIds.add(id);
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openAssetDatabase();
+    const transaction = database.transaction(PROJECT_ASSET_STORE_NAME, 'readwrite');
+    const removal = removeUnreferenced(transaction, keepIds);
+    const done = transactionDone(transaction);
+    const [removed] = await Promise.all([removal, done]);
+    return removed;
+  } catch (error) {
+    console.warn('Could not prune unreferenced project assets:', error);
+    return 0;
+  } finally {
+    database?.close();
+  }
+}
+
 function asStoredAsset(asset: unknown): ProjectAssetInput | null {
   if (!asset || typeof asset !== 'object') return null;
   const candidate = asset as { path?: unknown; mimeType?: unknown; bytes?: unknown };
@@ -200,6 +265,8 @@ export async function saveProjectAssetSet(assets: readonly ProjectAssetInput[]):
     transaction.objectStore(PROJECT_ASSET_STORE_NAME).put(record);
     await transactionDone(transaction);
     const pointerSaved = writePointer(id);
+    if (!pointerSaved) clearPointer();
+    await pruneUnreferencedProjectAssetSets([id]);
     return {
       id,
       persisted: pointerSaved,
