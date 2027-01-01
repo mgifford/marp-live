@@ -154,7 +154,7 @@ describe('authoring project import inspection', () => {
     expect(preview.assets).toHaveLength(1);
     expect(preview.assets[0]).toMatchObject({ path: 'assets/mark.png', mimeType: 'image/png' });
     expect(Array.from(preview.assets[0].bytes)).toEqual(Array.from(PNG));
-    expect(preview.ignoredFiles).toEqual(['.vscode/settings.json', 'manifest.json']);
+    expect(preview.ignoredFiles).toEqual(['.marprc.yml', '.vscode/settings.json', 'manifest.json']);
   });
 
   it('keeps an asset-free project source byte-exact and supports stored and deflate entries', async () => {
