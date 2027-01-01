@@ -14,6 +14,8 @@ export interface AudienceSession {
   markdown: string;
   appearance: PresentationAppearance;
   createdAt: number;
+  /** Optional project asset set retained for relative images in the snapshot. */
+  assetSetId?: string;
 }
 
 export interface AudienceLocation {
@@ -34,7 +36,7 @@ export function createAudienceSession(
   markdown: string,
   title: string,
   appearance: PresentationAppearance = DEFAULT_PRESENTATION_APPEARANCE,
-  options: { id?: string; now?: number } = {},
+  options: { id?: string; now?: number; assetSetId?: string } = {},
 ): AudienceSession {
   return {
     version: AUDIENCE_SESSION_VERSION,
@@ -43,6 +45,7 @@ export function createAudienceSession(
     markdown,
     appearance: normalizePresentationAppearance(appearance),
     createdAt: options.now ?? Date.now(),
+    ...(options.assetSetId?.trim() ? { assetSetId: options.assetSetId.trim() } : {}),
   };
 }
 
@@ -54,7 +57,8 @@ export function isAudienceSession(value: unknown): value is AudienceSession {
     && typeof session.title === 'string'
     && typeof session.markdown === 'string'
     && typeof session.createdAt === 'number' && Number.isFinite(session.createdAt)
-    && parsePresentationAppearance(session.appearance) !== null;
+    && parsePresentationAppearance(session.appearance) !== null
+    && (session.assetSetId === undefined || (typeof session.assetSetId === 'string' && session.assetSetId.length > 0));
 }
 
 function readSessions(): AudienceSession[] {

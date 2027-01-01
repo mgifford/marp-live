@@ -65,6 +65,8 @@ export interface RenderDeckOptions {
   enhanceMermaid?: boolean;
   /** Editor-preview-only DOM diagnostics body; public, presenter and export callers omit it. */
   diagnosticsScript?: string;
+  /** Imported project assets keyed by normalized relative path, resolved to data URLs for this render only. */
+  projectAssets?: ReadonlyMap<string, string>;
 }
 
 export interface RenderedDeck {
@@ -74,6 +76,37 @@ export interface RenderedDeck {
   deck: DeckOutline;
   /** Typed parser data for the explicit review service; never rendered content. */
   slideTokens: DeckToken[][];
+}
+
+function normalizedRenderAssetKey(url: string): string | null {
+  let value = url.trim();
+  if (!value || value.startsWith('#') || value.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+  value = value.split(/[?#]/, 1)[0];
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    // Keep the literal path for a malformed percent escape.
+  }
+  value = value.replace(/\\/g, '/').replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/\/+/g, '/');
+  return value ? value.toLowerCase() : null;
+}
+
+function resolveRenderedProjectAssets(fragment: DocumentFragment, assets: ReadonlyMap<string, string>): void {
+  if (assets.size === 0) return;
+  const attributes: [string, string][] = [
+    ['img[src]', 'src'], ['source[src]', 'src'], ['video[src]', 'src'], ['video[poster]', 'poster'],
+    ['audio[src]', 'src'],
+  ];
+  for (const [selector, attribute] of attributes) {
+    for (const element of Array.from(fragment.querySelectorAll<HTMLElement>(selector))) {
+      const value = element.getAttribute(attribute);
+      if (!value) continue;
+      const key = normalizedRenderAssetKey(value);
+      if (!key) continue;
+      const resolved = assets.get(key);
+      if (resolved) element.setAttribute(attribute, resolved);
+    }
+  }
 }
 
 /**
@@ -102,6 +135,7 @@ export function renderDeck(
         );
         const template = document.createElement('template');
         template.innerHTML = result.html;
+        if (options.projectAssets) resolveRenderedProjectAssets(template.content, options.projectAssets);
         labelMathJax(template.content, slideTokens);
         const customStyles = extractCustomStyles(template.content);
         if (options.enhanceMermaid !== false && template.content.querySelector('pre > code.language-mermaid')) {

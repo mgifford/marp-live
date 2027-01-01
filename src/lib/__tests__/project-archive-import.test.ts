@@ -103,7 +103,7 @@ const THEME = '/* @theme import-theme */\n@import "default";\nsection { backgrou
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 describe('authoring project import inspection', () => {
-  it('reads a round-tripped authoring project, preserves exact source and reports assets that this import slice does not apply', async () => {
+  it('reads a round-tripped authoring project with exact source, theme CSS and binary assets', async () => {
     const source = '---\r\nmarp: true\r\ntheme: import-theme\r\n---\r\n\r\n# Import\r\n\r\n![Mark](../assets/mark.png)\r\n\r\n<!-- notes: IMPORT_PRIVATE -->\r\n';
     const built = await buildAuthoringProject({
       markdown: source.replace('../assets/mark.png', 'assets/mark.png'),
@@ -121,9 +121,10 @@ describe('authoring project import inspection', () => {
     expect(preview.bytes).toBe(text(preview.markdown).length);
     expect(preview.markdown).toContain('IMPORT_PRIVATE');
     expect(preview.themes).toEqual([{ path: 'themes/import-theme.css', name: 'import-theme', css: THEME, bytes: text(THEME).length }]);
-    expect(preview.assets).toEqual([{ path: 'assets/mark.png', bytes: PNG.length, mimeType: 'image/png' }]);
+    expect(preview.assets).toHaveLength(1);
+    expect(preview.assets[0]).toMatchObject({ path: 'assets/mark.png', mimeType: 'image/png' });
+    expect(Array.from(preview.assets[0].bytes)).toEqual(Array.from(PNG));
     expect(preview.ignoredFiles).toEqual(['.vscode/settings.json', 'manifest.json']);
-    expect(preview.warnings.some(warning => warning.includes('assets are not imported'))).toBe(true);
   });
 
   it('keeps an asset-free project source byte-exact and supports stored and deflate entries', async () => {
@@ -151,7 +152,6 @@ describe('authoring project import inspection', () => {
     expect(preview.deckPath).toBe('slides.md');
     expect(preview.markdown).toContain('images/missing.png');
     expect(preview.warnings).toEqual(expect.arrayContaining([
-      expect.stringContaining('contains 1 local asset file'),
       expect.stringContaining('images/missing.png'),
     ]));
   });

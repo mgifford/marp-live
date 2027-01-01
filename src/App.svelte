@@ -162,6 +162,8 @@
     presentationAppearance?: PresentationAppearance;
     layoutRequest: number;
     themeRevision: number;
+    projectAssets?: ReadonlyMap<string, string>;
+    projectAssetsRevision?: number;
     onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
     onContrastReport: (report: ContrastReport) => void;
   }
@@ -320,6 +322,9 @@ Replace this starter text with your first slide.
   let designError = $state('');
   let themeRenderRevision = $state(0);
   let localThemes = $state<LocalThemeRecord[]>([]);
+  let projectAssets = $state.raw<ReadonlyMap<string, string>>(new Map());
+  let projectAssetsRevision = $state(0);
+  let projectAssetSetId: string | null = null;
   let localThemeStorageWarning = $state('');
   let localThemeLoadPromise: Promise<void> = Promise.resolve();
   let themeImportInput: HTMLInputElement | undefined = $state();
@@ -378,7 +383,6 @@ Replace this starter text with your first slide.
     warnings: string[];
     sourcePreview: string;
   } | null>(null);
-  let projectImportConsent = $state(false);
   let projectImportBusy = $state(false);
   let projectImportError = $state('');
   let editorPaneElement: HTMLElement | undefined = $state();
@@ -506,6 +510,24 @@ Replace this starter text with your first slide.
       localThemeStorageWarning = 'Saved local themes could not be loaded. Local themes will last for this session only.';
     });
 
+    let hasStoredProjectAssets = false;
+    try {
+      hasStoredProjectAssets = Boolean(localStorage.getItem('marp-live:current-project-assets:v1'));
+    } catch {
+      // Storage may be unavailable; there is no stored asset pointer to load.
+    }
+    if (hasStoredProjectAssets) {
+      void import('$lib/project-assets').then(module => module.loadCurrentProjectAssets()).then(result => {
+        projectAssets = result.dataUrls;
+        projectAssetSetId = result.id;
+        projectAssetsRevision += 1;
+        if (result.warning && !deckMessage) deckMessage = result.warning;
+      }).catch(error => {
+        console.warn('Could not load saved project assets:', error);
+        if (!deckMessage) deckMessage = 'Saved project assets could not be loaded. Relative images may not display.';
+      });
+    }
+
     void import('$components/Preview.svelte').then(module => {
       PreviewComponent = module.default;
     }).catch(error => {
@@ -580,7 +602,9 @@ Replace this starter text with your first slide.
 
   function openPresentationWindow(route: 'audience' | 'presenter'): void {
     if (!draftReady) return;
-    const snapshot = createAudienceSession(get(markdown), deckTitle, presentationAppearance);
+    const snapshot = createAudienceSession(get(markdown), deckTitle, presentationAppearance, {
+      assetSetId: projectAssetSetId ?? undefined,
+    });
     if (!saveAudienceSession(snapshot)) {
       deckMessage = `The ${route} snapshot could not be saved on this device. Check browser storage, then try again.`;
       return;
@@ -1820,7 +1844,11 @@ Replace this starter text with your first slide.
     }
   }
 
-  async function replaceDeck(nextMarkdown: string, reason: RecoveryReason): Promise<void> {
+  async function replaceDeck(
+    nextMarkdown: string,
+    reason: RecoveryReason,
+    options: { preserveProjectAssets?: boolean } = {},
+  ): Promise<void> {
     await settlePendingSave();
     if (draftConflict) {
       draftRevision = draftConflict.revision;
@@ -1833,6 +1861,19 @@ Replace this starter text with your first slide.
     deckMessage = '';
     applyHistorySnapshot({ markdown: nextMarkdown, selectionStart: 0, selectionEnd: 0 });
     saveState = 'saving';
+    if (!options.preserveProjectAssets) {
+      try {
+        const { clearCurrentProjectAssets } = await import('$lib/project-assets');
+        clearCurrentProjectAssets();
+      } catch (error) {
+        console.warn('Could not clear the current project asset association:', error);
+      }
+      projectAssetSetId = null;
+      if (projectAssets.size > 0) {
+        projectAssets = new Map();
+        projectAssetsRevision += 1;
+      }
+    }
   }
 
   async function loadLatestDraft(): Promise<void> {
@@ -1958,6 +1999,8 @@ Replace this starter text with your first slide.
     try {
       await settlePendingSave();
       await clearAllAppLocalData();
+      const { clearAllProjectAssets } = await import('$lib/project-assets');
+      await clearAllProjectAssets();
       try {
         draftChannel?.postMessage({ type: 'draft-cleared', clientId });
       } catch (error) {
@@ -2240,13 +2283,12 @@ Replace this starter text with your first slide.
         bytes: candidate.bytes,
         lineCount: candidate.markdown.split(/\r\n|\r|\n/).length,
         themes: candidate.themes.map(theme => ({ path: theme.path, name: theme.name, bytes: theme.bytes })),
-        assets: candidate.assets.map(asset => ({ path: asset.path, bytes: asset.bytes, mimeType: asset.mimeType })),
+        assets: candidate.assets.map(asset => ({ path: asset.path, bytes: asset.bytes.length, mimeType: asset.mimeType })),
         warnings,
         sourcePreview: candidate.markdown.length > 1400
           ? `${candidate.markdown.slice(0, 1400)}\n…`
           : candidate.markdown,
       };
-      projectImportConsent = false;
       projectImportBusy = false;
       projectImportError = '';
       projectImportDialog?.showModal();
@@ -2264,7 +2306,6 @@ Replace this starter text with your first slide.
   function handleProjectImportClosed(): void {
     projectImportCandidate = null;
     projectImportSummary = null;
-    projectImportConsent = false;
     projectImportBusy = false;
     projectImportError = '';
     projectImportLauncher?.focus();
@@ -2278,7 +2319,6 @@ Replace this starter text with your first slide.
   async function applyProjectImport(): Promise<void> {
     const candidate = projectImportCandidate;
     if (!candidate || projectImportBusy) return;
-    if (candidate.assets.length > 0 && !projectImportConsent) return;
     projectImportBusy = true;
     projectImportError = '';
     let marp: typeof import('$lib/marp') | null = null;
@@ -2322,7 +2362,7 @@ Replace this starter text with your first slide.
       const assetCount = candidate.assets.length;
       const hasWarnings = candidate.warnings.length > 0;
 
-      await replaceDeck(candidate.markdown, 'import');
+      await replaceDeck(candidate.markdown, 'import', { preserveProjectAssets: assetCount > 0 });
       let storageWarning = '';
       if (addedThemes.length > 0) {
         const persisted = savePersistedLocalThemes();
@@ -2331,12 +2371,34 @@ Replace this starter text with your first slide.
         }
         themeRenderRevision += 1;
       }
+      if (assetCount > 0) {
+        try {
+          const { saveProjectAssetSet } = await import('$lib/project-assets');
+          const saved = await saveProjectAssetSet(candidate.assets.map(asset => ({
+            path: asset.path,
+            mimeType: asset.mimeType,
+            bytes: asset.bytes,
+          })));
+          projectAssets = saved.dataUrls;
+          projectAssetSetId = saved.id;
+          projectAssetsRevision += 1;
+          if (!saved.persisted) {
+            storageWarning += ` ${saved.warning ?? 'Project assets are available for this session only.'}`;
+          }
+        } catch (error) {
+          console.warn('Could not store imported project assets:', error);
+          projectAssets = new Map();
+          projectAssetSetId = null;
+          projectAssetsRevision += 1;
+          storageWarning += ' Project assets could not be stored; relative images may not display.';
+        }
+      }
       localThemes = marp.listLocalThemes();
       projectImportDialog?.close();
       const details: string[] = [];
       if (themeCount > 0) details.push(`${themeCount} theme ${themeCount === 1 ? 'file' : 'files'} registered`);
       details.push('exact Markdown applied');
-      if (assetCount > 0) details.push(`${assetCount} local ${assetCount === 1 ? 'asset was' : 'assets were'} not imported`);
+      if (assetCount > 0) details.push(`${assetCount} local ${assetCount === 1 ? 'asset' : 'assets'} stored in this browser`);
       deckMessage = `Imported “${fileName}”: ${details.join(', ')}.${storageWarning}${hasWarnings ? ' Review the import warnings before continuing.' : ''}`;
     } catch (error) {
       if (marp) {
@@ -2722,6 +2784,8 @@ Replace this starter text with your first slide.
           bind:presentationAppearance
           {layoutRequest}
           themeRevision={themeRenderRevision}
+          {projectAssets}
+          {projectAssetsRevision}
           onLayoutReport={handleLayoutReport}
           onContrastReport={handleContrastReport}
           {markdown}
@@ -3648,30 +3712,10 @@ Replace this starter text with your first slide.
             · <code>{projectImportSummary.deckPath}</code>
             · {projectImportSummary.lineCount} lines · {projectImportSummary.bytes} bytes
           </p>
-          {#if projectImportSummary.assets.length === 0}
-            <p class="migration-unchanged">Exact Markdown and local theme CSS will be imported. No local asset files were found in the archive.</p>
-          {:else}
-            <div class="metadata-error">
-              <p>
-                This archive contains {projectImportSummary.assets.length} local asset
-                {projectImportSummary.assets.length === 1 ? 'file' : 'files'}. This import slice applies exact Markdown and local theme CSS only;
-                asset files are not imported yet, so relative images may not display in Marp Live. The exact source remains usable in VS Code or Marp CLI,
-                and the archive on disk is untouched.
-              </p>
-            </div>
-            <div class="settings-checkbox">
-              <input
-                id="project-import-consent"
-                type="checkbox"
-                bind:checked={projectImportConsent}
-                aria-describedby="project-import-description"
-              />
-              <label for="project-import-consent">
-                I understand that {projectImportSummary.assets.length} local asset
-                {projectImportSummary.assets.length === 1 ? 'file will' : 'files will'} not be imported and relative images may not display here.
-              </label>
-            </div>
-          {/if}
+          <p class="migration-unchanged">
+            Exact Markdown will be applied unchanged. Local themes are registered and archive assets are stored in this browser
+            for the current project; the Markdown source is not rewritten.
+          </p>
 
           <h3>Local themes</h3>
           {#if projectImportSummary.themes.length === 0}
@@ -3719,7 +3763,7 @@ Replace this starter text with your first slide.
             type="button"
             class="button button--primary"
             onclick={() => void applyProjectImport()}
-            disabled={projectImportBusy || !projectImportSummary || (projectImportSummary.assets.length > 0 && !projectImportConsent)}
+            disabled={projectImportBusy || !projectImportSummary}
           >
             {projectImportBusy ? 'Importing project…' : 'Apply imported project'}
           </button>
