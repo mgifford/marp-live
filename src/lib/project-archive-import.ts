@@ -1,7 +1,7 @@
 import { MAX_DECK_BYTES } from './draft';
 import { normalizeProjectArchivePath, PROJECT_LIMITS, projectAssetMimeType } from './project-archive';
 import { MAX_LOCAL_THEME_BYTES, scanThemeCss } from './theme-css';
-import { crc32 } from './zip';
+import { crc32, createStoredZip } from './zip';
 
 export const PROJECT_IMPORT_LIMITS = {
   maxArchiveBytes: 26 * 1024 * 1024,
@@ -58,6 +58,13 @@ export interface PreparedProjectImport {
   assets: ImportedAsset[];
   ignoredFiles: string[];
   warnings: string[];
+}
+
+export interface ProjectFolderFile {
+  name: string;
+  webkitRelativePath?: string;
+  size: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 
 interface CentralEntry {
@@ -285,6 +292,65 @@ function collectRelativeImageReferences(markdown: string): string[] {
     if (value) found.add(value);
   }
   return [...found].sort();
+}
+
+function folderRelativePath(file: ProjectFolderFile): string {
+  const root = file.webkitRelativePath
+    ? file.webkitRelativePath.replace(/\\/g, '/')
+    : file.name;
+  const parts = root.split('/').filter(Boolean);
+  if (file.webkitRelativePath && parts.length > 1) parts.shift();
+  return parts.join('/');
+}
+
+function isProjectFolderCandidate(path: string): boolean {
+  const lower = path.toLowerCase();
+  if (projectAssetMimeType(path)) return true;
+  if (!path.includes('/')) return lower.endsWith('.md') || lower.endsWith('.css') || lower === 'manifest.json';
+  if (/^themes?\/[^/]+\.css$/i.test(path)) return true;
+  return lower === '.vscode/settings.json' || lower === 'manifest.json';
+}
+
+/**
+ * Read a browser-selected project folder into a stored ZIP and reuse the same
+ * preview, bounds and safety checks as an imported project archive. Only
+ * project-relevant paths are read; unrelated files (for example node_modules
+ * or .git) are never loaded into memory.
+ */
+export async function inspectAuthoringProjectFolder(files: readonly ProjectFolderFile[]): Promise<PreparedProjectImport> {
+  const firstPath = files[0]?.webkitRelativePath?.replace(/\\/g, '/').split('/').filter(Boolean)[0];
+  const fileName = firstPath ? `${firstPath} (folder)` : 'Selected project folder';
+  const selected: { path: string; file: ProjectFolderFile }[] = [];
+  let totalBytes = 0;
+  for (const file of files) {
+    const path = folderRelativePath(file);
+    if (!path || !isProjectFolderCandidate(path)) continue;
+    try {
+      normalizeProjectArchivePath(path);
+    } catch (error) {
+      throw new ProjectImportError('invalid-path', error instanceof Error ? error.message : 'The selected folder contains an unsafe path.');
+    }
+    if (selected.length >= PROJECT_IMPORT_LIMITS.maxEntries) {
+      throw new ProjectImportError('too-large', `The folder contains more than ${PROJECT_IMPORT_LIMITS.maxEntries} project files.`);
+    }
+    totalBytes += file.size;
+    if (totalBytes > PROJECT_IMPORT_LIMITS.maxArchiveBytes) {
+      throw new ProjectImportError('too-large', `The selected project files exceed the ${PROJECT_IMPORT_LIMITS.maxArchiveBytes}-byte archive limit.`);
+    }
+    selected.push({ path, file });
+  }
+  if (selected.length === 0) {
+    throw new ProjectImportError('missing-deck', 'The selected folder does not contain a project Markdown, theme or asset file.');
+  }
+  const entries = await Promise.all(selected.map(async entry => ({
+    path: entry.path,
+    bytes: new Uint8Array(await entry.file.arrayBuffer()),
+  })));
+  const archive = createStoredZip(entries);
+  if (archive.length > PROJECT_IMPORT_LIMITS.maxArchiveBytes) {
+    throw new ProjectImportError('too-large', `The selected project folder exceeds the ${PROJECT_IMPORT_LIMITS.maxArchiveBytes}-byte archive limit.`);
+  }
+  return inspectAuthoringProject(archive, fileName);
 }
 
 /**

@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 1 January 2027, merged main through #97 and the project-asset preview slice.
+Snapshot: 1 January 2027, merged main through #98 and the project-folder import slice.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -30,7 +30,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-PROJECT-01 | Authoring project export and VS Code/CLI handoff | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions]; VS Code where available | **Not executed** |
 | M-PROJECT-02 | Authoring project import preview and apply | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 198 Vitest tests and 114 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 199 Vitest tests and 115 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -201,7 +201,8 @@ Use a project ZIP exported from the previous scenario (local theme + referenced 
 3. Apply. Confirm the source is inserted **byte-for-byte** with relative image paths intact, the local theme registers, the previous draft has a recovery copy, and Undo/Redo work. Confirm the image renders in the preview while the editor still contains the relative path (the data URL is render-only, not source).
 4. Reload and confirm the source, theme and project image still render. Open an audience window and a presenter window; confirm the image and theme load there too. Use **Advanced → Clear all local data…** and confirm the current project asset pointer and IndexedDB asset sets are removed and no unrelated origin data is deleted.
 5. Open an asset-free project archive. Confirm exact source is inserted and a local theme registers. Re-import a project with identical theme CSS and confirm reuse; if a different theme of the same name exists, confirm the error is understandable and no unrelated theme/source changes occur.
-6. If practical, try a standard deflated ZIP, a non-ZIP file, a missing/ambiguous deck, duplicate/traversal paths and a remote CSS theme. Confirm the alert is announced, the dialog/editor is not left in a broken state, and the source is unchanged. If browser storage is unavailable, confirm the session-only warning is understandable. Record commit + revision, versions, exact steps and artifacts.
+6. Use **File → Open authoring project folder…** and select a folder containing `deck.md`, theme CSS and `assets/`. Confirm the preview/apply path works and relative images render without rewriting Markdown; if the folder also contains `.git`, `node_modules`, `.js` or `.html` files, confirm they are not read/imported. Check browser support/failure behavior for the directory picker.
+7. If practical, try a standard deflated ZIP, a non-ZIP file, a missing/ambiguous deck, duplicate/traversal paths and a remote CSS theme. Confirm the alert is announced, the dialog/editor is not left in a broken state, and the source is unchanged. If browser storage is unavailable, confirm the session-only warning is understandable. Record commit + revision, versions, exact steps and artifacts.
 
 ## M-APPEAR-01 — Presentation appearance with assistive technology and a projector
 

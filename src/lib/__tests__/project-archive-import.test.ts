@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inspectAuthoringProject, ProjectImportError } from '../project-archive-import';
+import { inspectAuthoringProject, inspectAuthoringProjectFolder, ProjectImportError, type ProjectFolderFile } from '../project-archive-import';
 import { buildAuthoringProject } from '../project-archive';
 import { crc32 } from '../zip';
 
@@ -103,6 +103,36 @@ const THEME = '/* @theme import-theme */\n@import "default";\nsection { backgrou
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 describe('authoring project import inspection', () => {
+  it('reads a browser-selected project folder through the same safe pipeline and ignores unrelated files', async () => {
+    const readPaths: string[] = [];
+    const folderFile = (relativePath: string, bytes: Uint8Array): ProjectFolderFile => ({
+      name: relativePath.split('/').pop() ?? relativePath,
+      webkitRelativePath: `Fixture Project/${relativePath}`,
+      size: bytes.length,
+      arrayBuffer: async () => {
+        readPaths.push(relativePath);
+        return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      },
+    });
+    const markdown = '# Folder project\n\n![Mark](assets/mark.png)\n';
+    const preview = await inspectAuthoringProjectFolder([
+      folderFile('deck.md', text(markdown)),
+      folderFile('themes/folder.css', text(THEME.replace('import-theme', 'folder-theme'))),
+      folderFile('assets/mark.png', PNG),
+      folderFile('LICENSE', text('MIT')),
+      folderFile('node_modules/huge.js', text('throw new Error("must not read")')),
+      folderFile('.git/config', text('[core]')),
+    ]);
+    expect(preview.fileName).toBe('Fixture Project (folder)');
+    expect(preview.deckPath).toBe('deck.md');
+    expect(preview.markdown).toBe(markdown);
+    expect(preview.themes.map(theme => theme.path)).toEqual(['themes/folder.css']);
+    expect(preview.assets).toHaveLength(1);
+    expect(preview.assets[0]).toMatchObject({ path: 'assets/mark.png', mimeType: 'image/png' });
+    expect(Array.from(preview.assets[0].bytes)).toEqual(Array.from(PNG));
+    expect(readPaths).toEqual(['deck.md', 'themes/folder.css', 'assets/mark.png']);
+  });
+
   it('reads a round-tripped authoring project with exact source, theme CSS and binary assets', async () => {
     const source = '---\r\nmarp: true\r\ntheme: import-theme\r\n---\r\n\r\n# Import\r\n\r\n![Mark](../assets/mark.png)\r\n\r\n<!-- notes: IMPORT_PRIVATE -->\r\n';
     const built = await buildAuthoringProject({
