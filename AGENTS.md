@@ -56,6 +56,7 @@ pnpm test:ui
 
 ## Project Structure
 
+
 ```
 src/
   ├── App.svelte              # Root component with layout & theme
@@ -66,6 +67,11 @@ src/
   │   └── Preview.svelte      # Slide preview (iframe)
   └── lib/
       └── marp.ts             # Marp rendering logic
+examples/                      # Reference Marp .md decks (MIT/CC0-licensed)
+docs/                          # Getting-started guides & attribution
+ACCESSIBILITY.md               # WCAG 2.2 AA+ requirements for app and slides
+.claude/skills/marp-slides/
+  └── SKILL.md                 # On-demand skill for generating accessible Marp decks
 index.html                     # HTML entry point
 vite.config.ts                 # Vite configuration
 tsconfig.json                  # TypeScript configuration
@@ -347,6 +353,7 @@ describe('renderMarp', () => {
 - **Sanitization**: Marp handles HTML sanitization; disable `html: true` if untrusted content.
 - **Iframe Sandbox**: Use `sandbox` attribute on preview iframe (no `allow-same-origin`).
 - **No Code Exposure**: Never output source code or internals to end-user.
+- **Marp HTML Mode:** Only enable `html: true` for trusted local/example decks that require raw HTML/SVG components; keep preview rendering inside the sandboxed iframe without `allow-same-origin`.
 
 ## Common Patterns
 
@@ -385,6 +392,16 @@ markdown.subscribe(content => { });
   <Error {error} />
 {/await}
 ```
+
+## Accessibility, Sustainability & Slide Authoring
+
+- **Follow `ACCESSIBILITY.md`** for both the Svelte app (`Editor.svelte`, `Preview.svelte`, keyboard navigation, live regions, contrast) and any generated Marp slide output.
+- **When creating or modifying Marp slide decks** (including templates or files under `examples/`), read and follow `.claude/skills/marp-slides/SKILL.md` before writing slides:
+  - Include `lang` and `title` in Marp frontmatter.
+  - Use a single semantic `#` (`<h1>`) per slide; keep slides concise and place detailed notes in `<!-- speaker notes -->`.
+  - Give informative inline SVGs `role="img"`, `<title>`, and `<desc>` (and `aria-hidden="true"` for decorative SVGs).
+  - Use CSS custom properties (`var(--bg)`, `var(--text)`, `var(--accent)`) and `currentColor` for automatic light/dark mode support, and respect `prefers-reduced-motion`.
+- **Open-Source Attribution:** When adding examples or patterns adapted from external MIT/CC0 repos (e.g., `robonuggets/marp-slides`, `marp-team/awesome-marp`), preserve license notices and attribute the source in `docs/`.
 
 ## Troubleshooting
 
