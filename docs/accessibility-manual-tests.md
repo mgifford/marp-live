@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 1 January 2027, merged main through #79 and the authoring-project export slice.
+Snapshot: 1 January 2027, merged main through #96 and the authoring-project import slice.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -28,8 +28,9 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
 | M-THEME-01 | Local theme import, persistence and CSS export | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 | M-PROJECT-01 | Authoring project export and VS Code/CLI handoff | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions]; VS Code where available | **Not executed** |
+| M-PROJECT-02 | Authoring project import preview and apply | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions] | **Not executed** |
 
-Automated evidence on this revision: 180 Vitest tests and 108 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
+Automated evidence on this revision: 192 Vitest tests and 114 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
 ## Shared setup
 
@@ -190,6 +191,16 @@ Use a deck containing a local theme, a referenced relative image, labelled notes
 5. Extract the archive to a trusted local folder. Run the generated pinned **Marp CLI 4.5.1** HTML command, then the PDF command with `--allow-local-files` if using browser conversion. Confirm slide count/order, the local theme, and image resolution; watch for any network request. Record the exact CLI version and any fidelity difference.
 6. If available, open the extracted folder in VS Code with Marp for VS Code and confirm it reads `.vscode/settings.json` and shows the local theme and image. **Do not infer a VS Code pass from CLI results**; record it separately or mark it untested.
 7. Review the README's optional GitHub Pages advice. If you actually publish, confirm only generated public output and needed assets are deployed, and that exact source, private notes or authoring archives are not exposed. Record commit + revision, versions, steps, artifacts and screenshots.
+
+## M-PROJECT-02 — Authoring project import preview and apply
+
+Use a project ZIP exported from the previous scenario plus an asset-free project with a local theme.
+
+1. Start with a different deck. Choose **File → Open authoring project (.zip)…** and select the asset-bearing archive. Confirm the dialog is named, focus moves to its heading, the archive summary/source preview is readable, local themes/assets/warnings are listed, and Apply is disabled until the asset acknowledgement is checked. Nothing changes before Apply.
+2. With NVDA/VoiceOver, inspect the heading, warning, preview group, lists and checkbox. Check keyboard-only operation, 320 CSS px reflow, 200%/400% browser zoom, dark and forced-colors modes. Confirm the archive on disk and editor source are unchanged while previewing.
+3. Check the acknowledgement and apply. Confirm the source is inserted **byte-for-byte** with relative image paths intact, the local theme registers, the previous draft has a recovery copy, and Undo restores the prior source. Confirm the asset warning is announced and images are not claimed to be imported; if the relative image is missing in preview, that is the documented asset-store limitation, not silent success.
+4. Open an asset-free project archive. Confirm no asset acknowledgement is required, Apply is available, exact source is inserted, and a local theme registers. Re-import a project with identical theme CSS and confirm reuse; if a different theme of the same name exists, confirm the error is understandable and no unrelated theme/source changes occur.
+5. If practical, try a standard deflated ZIP, a non-ZIP file, a missing/ambiguous deck, duplicate/traversal paths and a remote CSS theme. Confirm the alert is announced, the dialog/editor is not left in a broken state, and the source is unchanged. For asset-bearing projects that cannot be previewed here, use the VS Code/Marp CLI handoff in M-PROJECT-01 until the shared asset store lands. Record commit + revision, versions, exact steps and artifacts.
 
 ## M-APPEAR-01 — Presentation appearance with assistive technology and a projector
 
