@@ -1,6 +1,6 @@
 # Manual accessibility test plan and execution ledger
 
-Snapshot: 31 December 2026, merged main through #77 and the local-theme CSS export slice.
+Snapshot: 1 January 2027, merged main through #79 and the authoring-project export slice.
 This plan supports [the ATAG/WCAG baseline](ATAG.md). It is **not** evidence that a manual test has passed: **no manual assistive-technology, actual-zoom, physical-touch or OS high-contrast session has been executed for this snapshot.** The automated Chromium evidence is recorded separately and must not be used to fill these rows.
 
 Run against the production URL after deployment where possible and against a local production preview (`BASE_URL=/marp-live/ pnpm build && pnpm preview`) before that. Do not use development mode for the final record. Record the exact URL, commit and built `revision.json` for each session.
@@ -27,6 +27,7 @@ Record versions at execution; the version cells are deliberately blank until a r
 | M-AUDIENCE-01 | Audience snapshot window | Chrome + NVDA or Safari + VoiceOver [versions]; optional physical touch | **Not executed** |
 | M-PRESENTER-01 | Presenter sync, timer and layout | Chrome + NVDA or Safari + VoiceOver [versions]; two windows | **Not executed** |
 | M-THEME-01 | Local theme import, persistence and CSS export | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions] | **Not executed** |
+| M-PROJECT-01 | Authoring project export and VS Code/CLI handoff | Chrome/Firefox [version] + NVDA or Safari + VoiceOver [versions]; VS Code where available | **Not executed** |
 
 Automated evidence on this revision: 180 Vitest tests and 108 Playwright Chromium tests on macOS 27.3 arm64, Chrome for Testing 161.0.8219.4 (Playwright 1.66.1), Node 22.23.5, pnpm 10.28.0. These include keyboard traces, axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), emulated forced colors, reduced motion and prefers-contrast. They do not replace the table above.
 
@@ -177,6 +178,18 @@ Use the shared MIT-licensed [theme fixture](../tests/fixtures/compatibility/proj
 5. Open an audience window (and a presenter window if testing that path) and confirm the persisted theme applies without console/network errors. Remove the theme: confirm focus moves to the next remove button or import input, status is announced, front matter keeps its theme name, and the preview uses the fallback. Reload and confirm removal persisted and the fallback remains.
 6. Choose **Save CSS** on the registered theme. Confirm the filename is safe and identifiable, the downloaded file is byte-for-byte the imported CSS, and re-importing it succeeds. Use the theme's author/license metadata to verify provenance is visible.
 7. Check keyboard-only operation, 320 CSS px reflow, 200%/400% browser zoom, dark and forced-colors modes, and reduced motion. Confirm blocked CSS makes no network request and local asset references are clearly rejected by this slice. Record commit + revision, OS/browser/AT versions, exact steps and screenshots.
+
+## M-PROJECT-01 — Authoring project export and standard-tool handoff
+
+Use a deck containing a local theme, a referenced relative image, labelled notes/resources/script and an unlabelled comment sentinel. The [shared project fixture](../tests/fixtures/compatibility/project/deck.md) plus the MIT theme and SVG is suitable after adding a private sentinel.
+
+1. Open **File → Save authoring project…**. Confirm the dialog is named, focus moves to its heading, the privacy warning identifies exact source/private notes, the consent checkbox starts unchecked and the Save button is disabled. Inspect keyboard order, 320 CSS px reflow, 200%/400% browser zoom, dark and forced-colors modes.
+2. Import a local theme in **Deck design**, return to the authoring-project dialog and select a referenced image by basename. Without consent, confirm Save stays disabled. With consent, save and confirm the polite status names the filename, local-asset count and theme count.
+3. Open the ZIP with an OS archive tool. Confirm `deck.md` is byte-for-byte the editor source (including BOM/CRLF, notes and comments), the theme CSS is exact, the asset is at its referenced relative path, and `README.md`, `manifest.json` and `.vscode/settings.json` contain the expected commands, hashes, theme paths and privacy warning. Confirm no Markdown was rewritten and the editor source/undo history did not change.
+4. Select an unsupported file (for example `.js`) and an oversized asset if practical. Confirm the alert is announced, the source is unchanged, and a valid selection can recover. Omit a referenced asset and confirm the status and manifest report it as not included.
+5. Extract the archive to a trusted local folder. Run the generated pinned **Marp CLI 4.5.1** HTML command, then the PDF command with `--allow-local-files` if using browser conversion. Confirm slide count/order, the local theme, and image resolution; watch for any network request. Record the exact CLI version and any fidelity difference.
+6. If available, open the extracted folder in VS Code with Marp for VS Code and confirm it reads `.vscode/settings.json` and shows the local theme and image. **Do not infer a VS Code pass from CLI results**; record it separately or mark it untested.
+7. Review the README's optional GitHub Pages advice. If you actually publish, confirm only generated public output and needed assets are deployed, and that exact source, private notes or authoring archives are not exposed. Record commit + revision, versions, steps, artifacts and screenshots.
 
 ## M-APPEAR-01 — Presentation appearance with assistive technology and a projector
 

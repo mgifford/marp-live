@@ -1,0 +1,443 @@
+import { exportFileName, safeExportStem } from './export-names';
+import { createStoredZip } from './zip';
+
+export const PROJECT_ARCHIVE_FORMAT = 'marp-live-project';
+export const PROJECT_ARCHIVE_VERSION = 1;
+export const PROJECT_LIMITS = {
+  maxFiles: 100,
+  maxFileBytes: 5 * 1024 * 1024,
+  maxTotalBytes: 20 * 1024 * 1024,
+} as const;
+
+export const PROJECT_ASSET_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.woff,.woff2,.ttf,.otf,.mp4,.webm,.mp3,.wav,.ogg';
+
+export type ProjectArchiveErrorCode =
+  | 'unsupported-asset'
+  | 'too-many-assets'
+  | 'asset-too-large'
+  | 'total-too-large'
+  | 'invalid-path'
+  | 'duplicate-path'
+  | 'ambiguous-asset'
+  | 'empty-theme';
+
+export class ProjectArchiveError extends Error {
+  readonly code: ProjectArchiveErrorCode;
+  constructor(code: ProjectArchiveErrorCode, message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'ProjectArchiveError';
+    this.code = code;
+  }
+}
+
+export interface ProjectThemeInput {
+  name: string;
+  css: string;
+  author?: string | null;
+  license?: string | null;
+  imports?: readonly string[];
+}
+
+export interface ProjectAssetInput {
+  /** A browser file name, or an explicit safe relative path. */
+  name: string;
+  bytes: Uint8Array;
+  /** Optional explicit path for a folder import or caller that already knows the project layout. */
+  path?: string;
+}
+
+export interface AuthoringProjectInput {
+  markdown: string;
+  title?: string;
+  date?: string;
+  themeName?: string;
+  themes?: readonly ProjectThemeInput[];
+  assets?: readonly ProjectAssetInput[];
+}
+
+export interface ProjectThemeArtifact {
+  name: string;
+  path: string;
+  bytes: number;
+  sha256: string;
+  author: string | null;
+  license: string | null;
+}
+
+export interface ProjectAssetArtifact {
+  path: string;
+  bytes: number;
+  sha256: string;
+  mimeType: string;
+}
+
+export interface ProjectManifest {
+  format: typeof PROJECT_ARCHIVE_FORMAT;
+  version: typeof PROJECT_ARCHIVE_VERSION;
+  scope: 'authoring';
+  sourcePath: 'deck.md';
+  sourceBytes: number;
+  sourceSha256: string;
+  themeName: string;
+  themePaths: ProjectThemeArtifact[];
+  themeWarning: string | null;
+  assets: ProjectAssetArtifact[];
+  unbundledReferences: string[];
+  generatedFiles: string[];
+  privacy: string;
+}
+
+export interface AuthoringProjectResult {
+  bytes: Uint8Array;
+  manifest: ProjectManifest;
+  filename: string;
+  files: string[];
+}
+
+const encoder = new TextEncoder();
+
+const ASSET_MIME_TYPES: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+};
+
+const BUILTIN_THEMES = new Set(['default', 'gaia', 'uncover']);
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const digest = await crypto.subtle.digest('SHA-256', copy);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function extensionOf(path: string): string {
+  const dot = path.lastIndexOf('.');
+  return dot >= 0 ? path.slice(dot + 1).toLowerCase() : '';
+}
+
+function safeArchivePath(raw: string): string {
+  if (!raw || [...raw].some(character => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  })) {
+    throw new ProjectArchiveError('invalid-path', 'An asset path contains control characters or is empty.');
+  }
+  const value = raw.replace(/\\/g, '/').replace(/^\.\/+/, '').replace(/\/+/g, '/');
+  if (!value || value.startsWith('/') || /^[a-z]:/i.test(value) || value.endsWith('/')) {
+    throw new ProjectArchiveError('invalid-path', `The asset path “${raw}” must be a relative file path.`);
+  }
+  const segments = value.split('/');
+  if (segments.some(segment => !segment || segment === '.' || segment === '..'
+    || /[<>:"|?*]/.test(segment) || /[. ]$/.test(segment)
+    || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(segment))) {
+    throw new ProjectArchiveError('invalid-path', `The asset path “${raw}” is not a safe portable relative path.`);
+  }
+  if (value.length > 240) {
+    throw new ProjectArchiveError('invalid-path', `The asset path “${raw}” is longer than 240 characters.`);
+  }
+  return value;
+}
+
+function normalizeReference(raw: string): string | null {
+  let value = raw.trim();
+  if (!value || value.startsWith('#') || value.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+  value = value.split(/[?#]/, 1)[0];
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    // Keep the literal path when a percent sequence is malformed.
+  }
+  value = value.replace(/\\/g, '/').replace(/^\.\/+/, '').replace(/\/+/g, '/');
+  return value || null;
+}
+
+function collectRelativeReferences(markdown: string): string[] {
+  const found = new Set<string>();
+  const add = (raw: string): void => {
+    const normalized = normalizeReference(raw);
+    if (normalized) found.add(normalized);
+  };
+  for (const match of markdown.matchAll(/!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g)) {
+    add(match[1] ?? match[2] ?? '');
+  }
+  for (const match of markdown.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)) {
+    add(match[1]);
+  }
+  return [...found].sort();
+}
+
+function themeClosure(themeName: string, themes: readonly ProjectThemeInput[]): ProjectThemeInput[] {
+  const byName = new Map(themes.map(theme => [theme.name, theme]));
+  const root = byName.get(themeName);
+  if (!root) return [];
+  const ordered: ProjectThemeInput[] = [];
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (theme: ProjectThemeInput): void => {
+    if (visited.has(theme.name) || visiting.has(theme.name)) return;
+    visiting.add(theme.name);
+    for (const imported of theme.imports ?? []) {
+      const dependency = byName.get(imported);
+      if (dependency) visit(dependency);
+    }
+    visiting.delete(theme.name);
+    visited.add(theme.name);
+    ordered.push(theme);
+  };
+  visit(root);
+  return ordered;
+}
+
+function themeFilePaths(themes: readonly ProjectThemeInput[]): Map<string, string> {
+  const used = new Set<string>();
+  const paths = new Map<string, string>();
+  for (const theme of themes) {
+    const base = safeExportStem(theme.name, '');
+    let candidate = `themes/${base}.css`;
+    for (let suffix = 2; used.has(candidate.toLowerCase()); suffix += 1) {
+      candidate = `themes/${base}-${suffix}.css`;
+    }
+    used.add(candidate.toLowerCase());
+    paths.set(theme.name, candidate);
+  }
+  return paths;
+}
+
+async function prepareAssets(
+  markdown: string,
+  assets: readonly ProjectAssetInput[],
+): Promise<{ prepared: ProjectAssetArtifact[]; contents: Map<string, Uint8Array>; references: string[] }> {
+  if (assets.length > PROJECT_LIMITS.maxFiles) {
+    throw new ProjectArchiveError('too-many-assets', `Select at most ${PROJECT_LIMITS.maxFiles} local assets for one project archive.`);
+  }
+  const references = collectRelativeReferences(markdown);
+  const referencesByBase = new Map<string, Set<string>>();
+  for (const reference of references) {
+    const base = reference.split('/').pop() ?? '';
+    const paths = referencesByBase.get(base) ?? new Set<string>();
+    paths.add(reference);
+    referencesByBase.set(base, paths);
+  }
+
+  const used = new Map<string, string>();
+  const contents = new Map<string, Uint8Array>();
+  const prepared: ProjectAssetArtifact[] = [];
+  let totalBytes = 0;
+
+  for (const asset of assets) {
+    if (asset.bytes.length > PROJECT_LIMITS.maxFileBytes) {
+      throw new ProjectArchiveError(
+        'asset-too-large',
+        `“${asset.name}” is ${asset.bytes.length} bytes; each project asset is limited to ${PROJECT_LIMITS.maxFileBytes} bytes.`,
+      );
+    }
+    totalBytes += asset.bytes.length;
+    if (totalBytes > PROJECT_LIMITS.maxTotalBytes) {
+      throw new ProjectArchiveError(
+        'total-too-large',
+        `The selected assets exceed the ${PROJECT_LIMITS.maxTotalBytes}-byte total project asset limit.`,
+      );
+    }
+
+    const requested = asset.path ?? asset.name;
+    const safeRequested = safeArchivePath(requested);
+    const extension = extensionOf(safeRequested);
+    const mimeType = ASSET_MIME_TYPES[extension];
+    if (!mimeType) {
+      throw new ProjectArchiveError(
+        'unsupported-asset',
+        `“${asset.name}” is not a supported image, font, audio or video asset. Themes, scripts, HTML and config are generated separately.`,
+      );
+    }
+
+    let target: string;
+    if (safeRequested.includes('/')) {
+      target = safeRequested;
+    } else {
+      const matches = referencesByBase.get(safeRequested);
+      if (matches && matches.size > 1) {
+        throw new ProjectArchiveError(
+          'ambiguous-asset',
+          `“${asset.name}” matches more than one relative image path (${[...matches].join(', ')}). The archive does not guess; use one referenced path for that basename or add the asset manually after export.`,
+        );
+      }
+      target = matches ? [...matches][0] : `assets/${safeRequested}`;
+    }
+
+    const key = target.toLowerCase();
+    const previous = used.get(key);
+    if (previous) {
+      throw new ProjectArchiveError(
+        'duplicate-path',
+        `“${asset.name}” would use the same project path as “${previous}” (${target}).`,
+      );
+    }
+    used.set(key, asset.name);
+    contents.set(target, asset.bytes);
+    prepared.push({
+      path: target,
+      bytes: asset.bytes.length,
+      sha256: await sha256Hex(asset.bytes),
+      mimeType,
+    });
+  }
+
+  prepared.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return { prepared, contents, references };
+}
+
+function buildReadme(themePaths: ProjectThemeArtifact[], assetPaths: string[]): string {
+  const themeFlag = themePaths.length > 0 ? ' --theme-set ./themes' : '';
+  const html = `npx @marp-team/marp-cli@4.5.1${themeFlag} -- deck.md`;
+  const pdf = `npx @marp-team/marp-cli@4.5.1${themeFlag} --pdf --allow-local-files -- deck.md`;
+  const pptx = `npx @marp-team/marp-cli@4.5.1${themeFlag} --pptx --allow-local-files -- deck.md`;
+  const themeSection = themePaths.length > 0
+    ? `\n## Local themes\n\nThe active local theme and its local dependencies are in \`themes/\`:\n\n${themePaths.map(theme => `- \`${theme.path}\` (${theme.name})`).join('\n')}\n\nThe included \`.vscode/settings.json\` registers these paths for Marp for VS Code. Built-in Marp themes are not copied.\n`
+    : '\n## Themes\n\nThe active theme is a built-in Marp theme (or no local theme was registered), so no theme CSS was copied.\n';
+  const assetSection = assetPaths.length > 0
+    ? `\n## Local assets\n\nThe following explicitly selected assets are included at their project-relative paths:\n\n${assetPaths.map(path => `- \`${path}\``).join('\n')}\n`
+    : '\n## Local assets\n\nNo local assets were selected. Relative image references remain unresolved until you add those files.\n';
+  return `# Marp authoring project
+
+This archive was generated by Marp Live as an **editable authoring project**. \`deck.md\` is the exact Markdown source; it was not projected or rewritten.
+
+## Privacy
+
+The exact source can contain speaker notes, resources, presentation scripts, private comments and unlabelled comments. Treat this archive as private authoring material. For public distribution, create the separate audience/public bundle in Marp Live and review its manifest before sharing.
+
+## Standard tools
+
+Open this folder in VS Code with Marp for VS Code, or use the official Marp CLI. The commands below pin Marp CLI 4.5.1; use a reviewed version if you choose to update it.
+
+Convert to HTML (the CLI's default output, with no arbitrary HTML enabled):
+
+\`\`\`sh
+${html}
+\`\`\`
+
+Create a PDF or PPTX (browser-based conversion; only use \`--allow-local-files\` for a trusted project):
+
+\`\`\`sh
+${pdf}
+${pptx}
+\`\`\`
+
+The CLI may need a supported browser for PDF/PPTX conversion. \`--pptx-editable\` is upstream experimental and is not enabled by this archive. See the official Marp CLI documentation for your installed version.
+
+For VS Code, open the project folder as the workspace. Marp for VS Code reads the local theme paths from \`.vscode/settings.json\`. This project does not enable arbitrary HTML, local-file access or an untrusted runtime plugin.
+
+## GitHub Pages
+
+If you publish an HTML build, publish only the generated public output directory and copy the referenced local assets next to it. Do not publish \`deck.md\`, this README or other source files when they contain private notes. Remember that a public GitHub repository may still expose committed source, so separate public output from private authoring source.
+${themeSection}${assetSection}
+## Archive contents
+
+- \`deck.md\` — exact Markdown source
+- ${themePaths.length > 0 ? '`themes/` — active local theme CSS closure' : 'No external theme CSS'}
+- \`README.md\` — this handoff note
+- \`manifest.json\` — source, theme and asset checksums
+${assetPaths.length > 0 ? '- \`assets/...\` (or other selected relative paths) — local media and fonts' : '- No selected local assets'}
+${themePaths.length > 0 ? '- `.vscode/settings.json` — local theme registration for Marp for VS Code' : '- No `.vscode/settings.json` (no local themes to register)'}
+`;
+}
+
+/**
+ * Build an editable authoring project distinct from the public audience bundle.
+ * The exact Markdown is preserved byte-for-byte, including speaker notes and
+ * private comments. Only selected safe assets and the active local theme closure
+ * are added; remote references are never fetched.
+ */
+export async function buildAuthoringProject(input: AuthoringProjectInput): Promise<AuthoringProjectResult> {
+  const markdownBytes = encoder.encode(input.markdown);
+  const themeName = input.themeName?.trim() || 'default';
+  const requestedThemes = input.themes ?? [];
+  const themes = themeClosure(themeName, requestedThemes);
+  const pathsByTheme = themeFilePaths(themes);
+  const themeArtifacts: ProjectThemeArtifact[] = [];
+  const themeContents = new Map<string, Uint8Array>();
+
+  for (const theme of themes) {
+    if (!theme.css.trim()) {
+      throw new ProjectArchiveError('empty-theme', `The local theme “${theme.name}” has no CSS to include.`);
+    }
+    const path = pathsByTheme.get(theme.name);
+    if (!path) continue;
+    const bytes = encoder.encode(theme.css);
+    themeContents.set(path, bytes);
+    themeArtifacts.push({
+      name: theme.name,
+      path,
+      bytes: bytes.length,
+      sha256: await sha256Hex(bytes),
+      author: theme.author ?? null,
+      license: theme.license ?? null,
+    });
+  }
+
+  const { prepared: assets, contents: assetContents, references } = await prepareAssets(input.markdown, input.assets ?? []);
+  const assetPathSet = new Set(assets.map(asset => asset.path.toLowerCase()));
+  const unbundledReferences = references.filter(reference => !assetPathSet.has(reference.toLowerCase()));
+  const activeThemeIsLocal = themes.some(theme => theme.name === themeName);
+  const themeWarning = activeThemeIsLocal || BUILTIN_THEMES.has(themeName)
+    ? null
+    : `The active theme “${themeName}” is not registered locally in this browser; no local theme CSS was included.`;
+
+  const readme = buildReadme(themeArtifacts, assets.map(asset => asset.path));
+  const files = new Map<string, Uint8Array>();
+  files.set('deck.md', markdownBytes);
+  for (const [path, bytes] of themeContents) files.set(path, bytes);
+  for (const [path, bytes] of assetContents) files.set(path, bytes);
+  files.set('README.md', encoder.encode(readme));
+
+  const generatedFiles = ['README.md'];
+  if (themeArtifacts.length > 0) {
+    const settings = `${JSON.stringify({
+      'markdown.marp.themes': [...themeArtifacts]
+        .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+        .map(theme => `./${theme.path}`),
+    }, null, 2)}\n`;
+    files.set('.vscode/settings.json', encoder.encode(settings));
+    generatedFiles.push('.vscode/settings.json');
+  }
+
+  themeArtifacts.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const manifest: ProjectManifest = {
+    format: PROJECT_ARCHIVE_FORMAT,
+    version: PROJECT_ARCHIVE_VERSION,
+    scope: 'authoring',
+    sourcePath: 'deck.md',
+    sourceBytes: markdownBytes.length,
+    sourceSha256: await sha256Hex(markdownBytes),
+    themeName,
+    themePaths: themeArtifacts,
+    themeWarning,
+    assets,
+    unbundledReferences,
+    generatedFiles: [...generatedFiles, 'manifest.json'].sort(),
+    privacy: 'Exact Markdown source is included, including speaker notes, resources, scripts and private or unlabelled comments. This archive is for authoring and is not a public distribution artifact.',
+  };
+
+  const entries: { path: string; bytes: Uint8Array }[] = [];
+  for (const [path, bytes] of files) entries.push({ path, bytes });
+  entries.push({ path: 'manifest.json', bytes: encoder.encode(`${JSON.stringify(manifest, null, 2)}\n`) });
+
+  return {
+    bytes: createStoredZip(entries),
+    manifest,
+    filename: exportFileName(input.title ?? '', input.date ?? '', 'zip', 'project'),
+    files: entries.map(entry => entry.path).sort(),
+  };
+}
