@@ -14,13 +14,24 @@ function collectMathSources(tokens: DeckToken[][]): string[] {
   return sources;
 }
 
-/** MathJax SVG output uses an unlabeled role="img"; attach its source as a text alternative. */
+/**
+ * Label one MathJax container per authored math expression. MathJax v4 can
+ * split an inline expression across several SVG fragments, so labeling SVG
+ * images by document order would mis-associate sources and leave fragments
+ * unnamed. Hide the internal fragments from assistive technology and expose
+ * the container as the single named image instead.
+ */
 export function labelMathJax(templateContent: DocumentFragment, slideTokens: DeckToken[][]): void {
-  const images = templateContent.querySelectorAll<SVGSVGElement>('.MathJax svg[role="img"]');
-  if (!images.length) return;
+  const containers = templateContent.querySelectorAll<HTMLElement>('.MathJax');
+  if (!containers.length) return;
   const sources = collectMathSources(slideTokens);
-  images.forEach((image, index) => {
+  containers.forEach((container, index) => {
     const source = sources[index] || 'mathematical expression';
-    image.setAttribute('aria-label', `Math: ${source}`);
+    container.setAttribute('role', 'img');
+    container.setAttribute('aria-label', `Math: ${source}`);
+    for (const image of container.querySelectorAll('svg[role="img"]')) {
+      image.setAttribute('aria-hidden', 'true');
+      image.setAttribute('focusable', 'false');
+    }
   });
 }

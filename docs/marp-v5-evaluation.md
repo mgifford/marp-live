@@ -1,6 +1,8 @@
 # Marp Core v5 and optional plugin evaluation (#55)
 
-Status: isolated evaluation, 31 December 2026. This is a research and decision-support slice, **not a production upgrade**. Marp Live continues to pin `@marp-team/marp-core` 4.4.0 through the existing lockfile. No dependency, lockfile, app source, CSP or initial-load budget was changed.
+> **Decision update — 1 January 2027:** Marp Live has migrated to Marp Core 5.1.0. See [the v5 migration guide](marp-v5-migration.md) for the adopted core + MathJax + lazy Shiki policy, retained Mermaid 10 adapter, current load figures, CLI handoff and rollback. This document remains the historical evaluation that recommended staying on v4.4.0; its recommendation table, version statements, sizes and manual-evidence notes describe that evaluation snapshot unless the migration guide says otherwise.
+
+Status: historical isolated evaluation, 31 December 2026. This was a research and decision-support slice, **not a production upgrade at that time**. The production dependency then remained `@marp-team/marp-core` 4.4.0. No dependency, lockfile, app source, CSP or initial-load budget was changed by this evaluation; the later [v5 migration](marp-v5-migration.md) supersedes its stay-on-v4 recommendation.
 
 The reproducible harness is [scripts/evaluate-marp-v5.mjs](../scripts/evaluate-marp-v5.mjs). It installs exact evaluation packages into a temporary directory, builds throwaway browser fixtures and writes a machine-readable report. It is not part of `pnpm verify` or CI and never enters the app bundle.
 
@@ -167,8 +169,8 @@ KaTeX emitted `.katex` with MathML plus an `annotation` containing the TeX for b
 
 No manual accessibility, visual, print-to-projector or assistive-technology pass was performed for any v5/plugin variant. That remains an explicit gap, not a pass:
 
-- Use the [manual test plan](accessibility-manual-tests.md) and its [AT scenarios](accessibility-manual-tests.md#L68) when a candidate build exists.
-- Compare math output with NVDA/VoiceOver, including inline expressions split across SVG fragments; inspect Mermaid accessible names/descriptions with multiple diagrams and forced colors/zoom; inspect Shiki code in light/dark/custom themes; and run the existing [M-EXPORT-01](accessibility-manual-tests.md#L206) print/export checks.
+- Use the [manual test plan](accessibility-manual-tests.md) and its [AT scenarios](accessibility-manual-tests.md#L71) when a candidate build exists.
+- Compare math output with NVDA/VoiceOver, including inline expressions split across SVG fragments; inspect Mermaid accessible names/descriptions with multiple diagrams and forced colors/zoom; inspect Shiki code in light/dark/custom themes; and run the existing [M-EXPORT-01](accessibility-manual-tests.md#L233) and [M-MARPV5-01](accessibility-manual-tests.md#L269) print/export and migration checks.
 - The native fixture, theme, privacy, and diagnostic expectations remain tracked in #59. The fixture-level results here are automated evidence only; no WCAG/ATAG claim is made.
 - #59's “nightly/scheduled or opt-in prerelease plugin matrix” acceptance is addressed here only as an **opt-in** harness, not a scheduled CI job. The stable production contract and 1.30 MB cap remain unchanged.
 - VS Code, Marp CLI v5/plugin comparison, PDF/PPTX parity and broader Mermaid syntax coverage were not executed. Those are future evidence, not inferred from these results.

@@ -4,6 +4,13 @@ Snapshot: `main` after #68 (`09bab10`, 30 December 2026). Implementation slices
 1–7 are merged. #51 remains open for maintainer acceptance; this page records
 the interface map and evidence for that review.
 
+> **Historical scope:** this page records the #51 snapshot after #68. The later
+> Marp Core v5 migration changes the current dependency and load totals. Current
+> routes are all **8 requests** with editor **966,528**, audience **914,365** and
+> presenter **917,702** encoded body bytes; see [the load budget](load-budget.md)
+> and [the v5 migration guide](marp-v5-migration.md). Numbers below are kept as
+> the #51 evidence and are not current route counts.
+
 ## Route entries and shared runtime
 
 Only the mounted route is imported by its entry module:
@@ -138,18 +145,22 @@ exact-revision check after its merge.
 
 ## Acceptance boundaries and residual work
 
-- The cold cap is unchanged at **1.30 MB**; the editor is 10,864 bytes below it.
-  All routes are at 7 requests, inside the 8-request budget; diagram, math,
-  long-deck and warm budgets are unchanged and passing.
+- The cold cap is unchanged at **1.30 MB**; at the #51 snapshot the editor was
+  10,864 bytes below it and all routes were at 7 requests. After the subsequent
+  Marp Core v5 migration the current routes are at 8 requests and the editor is
+  966,528 bytes (333,472 bytes of headroom); see [the load budget](load-budget.md).
 - No new npm packages or multi-repo split were introduced by the #51 slices.
-  The lockfile/SBOM/audit gates remain green; optional Mermaid and Marp Core are
-  the existing renderer dependencies, and no caption/AI provider is loaded.
+  The later v5 migration adds Shiki and MathJax dependencies; the lockfile,
+  SBOM and audit gates remain green, and no caption/AI provider is loaded.
 - CSP, sandboxing and no-default-third-party-request behavior are unchanged.
   Review failure keeps the preview usable; Mermaid failure preserves editable
   source; missing export assets remain reported rather than fetched.
-- #52 (reusable diagnostics), #54 (project interchange), #55 (Marp Core v5/
-  plugin evaluation) and #13 (offline shell) reuse these contracts and remain
-  separate work. #14/#24 manual acceptance evidence remains separate.
+- #52 (reusable diagnostics), #54 (project interchange) and #13 (offline shell)
+  reuse these contracts and remain separate work where their own acceptance is
+  still open. The #55 decision is recorded in the historical
+  [v5 evaluation](marp-v5-evaluation.md) and implemented in the
+  [v5 migration guide](marp-v5-migration.md). #14/#24 manual acceptance evidence
+  remains separate.
 
 This page records the implementation and automated evidence; it does not by
 itself close #51. Maintainer acceptance and the post-merge exact-revision

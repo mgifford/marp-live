@@ -165,6 +165,8 @@ test('Authoring project exports exact source, local theme CSS and an inferred re
   });
   const readme = new TextDecoder().decode(zip['README.md']);
   expect(readme).toContain('@marp-team/marp-cli@4.5.1');
+  expect(readme).toContain('Marp Core 5.1.0');
+  expect(readme).toContain('curated MathJax + Shiki setup');
   expect(readme).toContain('--theme-set ./themes');
   expect(readme).toContain('.marprc.yml');
   expect(readme).toContain('private authoring material');

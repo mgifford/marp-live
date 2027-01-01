@@ -326,6 +326,8 @@ The exact source can contain speaker notes, resources, presentation scripts, pri
 
 Open this folder in VS Code with Marp for VS Code, or use the official Marp CLI. The commands below pin Marp CLI 4.5.1 and rely on the included \`.marprc.yml\` being loaded automatically from this folder; use a reviewed version if you choose to update it.
 
+Marp Live renders with **Marp Core 5.1.0**. Marp CLI 4.5.1 normally bundles Marp Core 4.4.0, so the commands below use that v4 engine unless this project also has a local Core v5 install. Installing \`@marp-team/marp-core@5.1.0\` locally makes the CLI resolve Core's \`full\` entrypoint when available; that entrypoint has a different plugin set from Marp Live's curated MathJax + Shiki setup (for example, it can register a different Mermaid renderer) and needs its matching optional plugin peers. Check the banner from \`npx @marp-team/marp-cli@4.5.1 --version\` and verify output when parser or plugin parity matters. Marp Live's audience HTML and handout exports already use the v5 renderer. See the [Marp Live v5 migration guide](https://github.com/mgifford/marp-live/blob/main/docs/marp-v5-migration.md) for the exact CLI v5 setup and limits.
+
 Convert to HTML (the CLI's default output, with no arbitrary HTML enabled):
 
 \`\`\`sh

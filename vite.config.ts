@@ -26,6 +26,19 @@ export default defineConfig({
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          // Keep the heavy optional grammar/diagram/math engines lazy. The base
+          // Marp Core and the always-used MathJax plugin share one renderer chunk
+          // so the v5 split does not add request-count overhead on every route.
+          if (id.includes('shiki') || id.includes('mermaid') || id.includes('katex') || id.includes('pele')) return;
+          if (
+            id.includes('@marp-team/marp-core')
+            || id.includes('@marp-team/marpit')
+            || id.includes('@mathjax')
+            || id.includes('/markdown-it/')
+          ) return 'marp-core';
+        },
       },
     },
   },
