@@ -1864,8 +1864,9 @@ Replace this starter text with your first slide.
     saveState = 'saving';
     if (!options.preserveProjectAssets) {
       try {
-        const { clearCurrentProjectAssets } = await import('$lib/project-assets');
+        const { clearCurrentProjectAssets, pruneUnreferencedProjectAssetSets } = await import('$lib/project-assets');
         clearCurrentProjectAssets();
+        await pruneUnreferencedProjectAssetSets();
       } catch (error) {
         console.warn('Could not clear the current project asset association:', error);
       }
