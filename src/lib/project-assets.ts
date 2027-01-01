@@ -1,0 +1,285 @@
+export const PROJECT_ASSET_DB_NAME = 'marp-live-project-assets';
+export const PROJECT_ASSET_STORE_NAME = 'asset-sets';
+export const CURRENT_PROJECT_ASSETS_KEY = 'marp-live:current-project-assets:v1';
+export const PROJECT_ASSET_SET_VERSION = 1;
+const MAX_PROJECT_ASSET_TOTAL_BYTES = 20 * 1024 * 1024;
+
+export interface ProjectAssetInput {
+  path: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
+interface StoredProjectAsset {
+  path: string;
+  mimeType: string;
+  bytes: ArrayBuffer;
+}
+
+interface StoredProjectAssetSet {
+  version: typeof PROJECT_ASSET_SET_VERSION;
+  id: string;
+  createdAt: number;
+  totalBytes: number;
+  assets: StoredProjectAsset[];
+}
+
+export interface LoadedProjectAssetSet {
+  id: string | null;
+  dataUrls: ReadonlyMap<string, string>;
+  totalBytes: number;
+  warning: string | null;
+}
+
+export interface SaveProjectAssetSetResult {
+  id: string | null;
+  persisted: boolean;
+  dataUrls: ReadonlyMap<string, string>;
+  warning: string | null;
+}
+
+function assetSetId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function isSafeAssetSetId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9-]{8,80}$/i.test(value);
+}
+
+function readPointer(): string | null {
+  try {
+    const value = globalThis.localStorage?.getItem(CURRENT_PROJECT_ASSETS_KEY) ?? null;
+    return isSafeAssetSetId(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePointer(id: string): boolean {
+  try {
+    globalThis.localStorage?.setItem(CURRENT_PROJECT_ASSETS_KEY, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearPointer(): void {
+  try {
+    globalThis.localStorage?.removeItem(CURRENT_PROJECT_ASSETS_KEY);
+  } catch {
+    // Storage may be unavailable; the session-only asset map still works.
+  }
+}
+
+/** Normalize a Markdown/CSS-relative asset reference to a stable map key. */
+export function normalizeProjectAssetPath(url: string): string | null {
+  let value = url.trim();
+  if (!value || value.startsWith('#') || value.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+  value = value.split(/[?#]/, 1)[0];
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    // Keep the literal path for a malformed percent escape.
+  }
+  value = value.replace(/\\/g, '/').replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/\/+/g, '/');
+  return value ? value.toLowerCase() : null;
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/** Build data-URL render maps for explicitly imported project assets. */
+export function buildProjectAssetDataUrls(assets: readonly ProjectAssetInput[]): { dataUrls: Map<string, string>; totalBytes: number } {
+  const dataUrls = new Map<string, string>();
+  let totalBytes = 0;
+  for (const asset of assets) {
+    totalBytes += asset.bytes.length;
+    if (totalBytes > MAX_PROJECT_ASSET_TOTAL_BYTES) {
+      throw new Error(`Project assets exceed the ${MAX_PROJECT_ASSET_TOTAL_BYTES}-byte total limit.`);
+    }
+    const key = normalizeProjectAssetPath(asset.path);
+    if (!key) continue;
+    dataUrls.set(key, `data:${asset.mimeType};base64,${toBase64(asset.bytes)}`);
+  }
+  return { dataUrls, totalBytes };
+}
+
+function openAssetDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB is unavailable.'));
+  return new Promise((resolve, reject) => {
+    let request: IDBOpenDBRequest;
+    try {
+      request = indexedDB.open(PROJECT_ASSET_DB_NAME, 1);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(PROJECT_ASSET_STORE_NAME)) {
+        database.createObjectStore(PROJECT_ASSET_STORE_NAME, { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Project asset storage could not be opened.'));
+    request.onblocked = () => reject(new Error('Project asset storage is blocked by another tab.'));
+  });
+}
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Project asset storage request failed.'));
+  });
+}
+
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error('Project asset storage transaction failed.'));
+    transaction.onabort = () => reject(transaction.error ?? new Error('Project asset storage transaction was aborted.'));
+  });
+}
+
+function asStoredAsset(asset: unknown): ProjectAssetInput | null {
+  if (!asset || typeof asset !== 'object') return null;
+  const candidate = asset as { path?: unknown; mimeType?: unknown; bytes?: unknown };
+  if (typeof candidate.path !== 'string' || typeof candidate.mimeType !== 'string' || !candidate.bytes) return null;
+  if (!/^(?:image\/(?:png|jpeg|gif|webp|avif|svg\+xml)|font\/(?:woff2?|ttf|otf)|video\/(?:mp4|webm)|audio\/(?:mpeg|wav|ogg))$/.test(candidate.mimeType)) return null;
+  let bytes: Uint8Array;
+  if (candidate.bytes instanceof ArrayBuffer) bytes = new Uint8Array(candidate.bytes);
+  else if (ArrayBuffer.isView(candidate.bytes)) {
+    const view = candidate.bytes as ArrayBufferView;
+    bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+  } else return null;
+  return { path: candidate.path, mimeType: candidate.mimeType, bytes };
+}
+
+/** Persist one project asset set and make it current for reload/editor preview. */
+export async function saveProjectAssetSet(assets: readonly ProjectAssetInput[]): Promise<SaveProjectAssetSetResult> {
+  const { dataUrls, totalBytes } = buildProjectAssetDataUrls(assets);
+  if (totalBytes > MAX_PROJECT_ASSET_TOTAL_BYTES) {
+    clearPointer();
+    return {
+      id: null,
+      persisted: false,
+      dataUrls,
+      warning: `Project assets exceed the ${MAX_PROJECT_ASSET_TOTAL_BYTES}-byte storage limit and are not persisted.`,
+    };
+  }
+  const id = assetSetId();
+  const stored: StoredProjectAsset[] = [];
+  for (const asset of assets) {
+    const copy = asset.bytes.slice();
+    stored.push({
+      path: asset.path,
+      mimeType: asset.mimeType,
+      bytes: copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength) as ArrayBuffer,
+    });
+  }
+  const record: StoredProjectAssetSet = {
+    version: PROJECT_ASSET_SET_VERSION,
+    id,
+    createdAt: Date.now(),
+    totalBytes,
+    assets: stored,
+  };
+
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openAssetDatabase();
+    const transaction = database.transaction(PROJECT_ASSET_STORE_NAME, 'readwrite');
+    transaction.objectStore(PROJECT_ASSET_STORE_NAME).put(record);
+    await transactionDone(transaction);
+    const pointerSaved = writePointer(id);
+    return {
+      id,
+      persisted: pointerSaved,
+      dataUrls,
+      warning: pointerSaved
+        ? null
+        : 'The project assets were saved for this session and session links, but reload will not restore them because the current-project pointer could not be stored.',
+    };
+  } catch (error) {
+    console.warn('Could not persist project assets:', error);
+    clearPointer();
+    return {
+      id: null,
+      persisted: false,
+      dataUrls,
+      warning: 'Project assets are available for this session only because browser storage is unavailable. Relative images will be missing after reload or in another window.',
+    };
+  } finally {
+    database?.close();
+  }
+}
+
+/** Load a specific asset set by session/current-project id. */
+export async function loadProjectAssetSet(id: string): Promise<LoadedProjectAssetSet | null> {
+  if (!isSafeAssetSetId(id)) return null;
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openAssetDatabase();
+    const transaction = database.transaction(PROJECT_ASSET_STORE_NAME, 'readonly');
+    const record = await requestResult(transaction.objectStore(PROJECT_ASSET_STORE_NAME).get(id)) as StoredProjectAssetSet | undefined;
+    if (!record || record.version !== PROJECT_ASSET_SET_VERSION || record.id !== id || !Array.isArray(record.assets)) return null;
+    const assets: ProjectAssetInput[] = [];
+    for (const stored of record.assets) {
+      const asset = asStoredAsset(stored);
+      if (!asset) return null;
+      assets.push(asset);
+    }
+    const { dataUrls, totalBytes } = buildProjectAssetDataUrls(assets);
+    return { id, dataUrls, totalBytes, warning: null };
+  } catch (error) {
+    console.warn('Could not load project assets:', error);
+    return null;
+  } finally {
+    database?.close();
+  }
+}
+
+/** Load the asset set associated with the current editor draft. */
+export async function loadCurrentProjectAssets(): Promise<LoadedProjectAssetSet> {
+  const id = readPointer();
+  if (!id) return { id: null, dataUrls: new Map(), totalBytes: 0, warning: null };
+  const loaded = await loadProjectAssetSet(id);
+  if (!loaded) {
+    return {
+      id: null,
+      dataUrls: new Map(),
+      totalBytes: 0,
+      warning: 'The saved project assets could not be loaded. Relative images may not display until the project is imported again.',
+    };
+  }
+  return loaded;
+}
+
+/** Clear the current project association without deleting retained session asset sets. */
+export function clearCurrentProjectAssets(): void {
+  clearPointer();
+}
+
+/** Remove all project asset sets and the current pointer. */
+export async function clearAllProjectAssets(): Promise<void> {
+  clearPointer();
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openAssetDatabase();
+    const transaction = database.transaction(PROJECT_ASSET_STORE_NAME, 'readwrite');
+    transaction.objectStore(PROJECT_ASSET_STORE_NAME).clear();
+    await transactionDone(transaction);
+  } catch (error) {
+    console.warn('Could not clear project assets:', error);
+  } finally {
+    database?.close();
+  }
+}

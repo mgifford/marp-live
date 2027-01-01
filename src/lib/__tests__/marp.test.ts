@@ -149,3 +149,26 @@ describe('audience mode runtime', () => {
     expect(normal.html).not.toContain('class="audience-mode"');
   });
 });
+
+describe('project asset resolution', () => {
+  it('resolves only supplied relative image references for that render and leaves the Markdown untouched', async () => {
+    const markdown = '# Assets\n\n![Mark](assets/mark.svg?v=1)\n\n![Missing](assets/missing.svg)\n\n![Remote](https://example.com/mark.png)';
+    const dataUrl = 'data:image/svg+xml;base64,PHN2Zy8+';
+    const { html } = await renderDeck(markdown, 'light', 'original', false, {
+      projectAssets: new Map([['assets/mark.svg', dataUrl]]),
+    });
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const images = Array.from(doc.querySelectorAll('section img'));
+    expect(images[0].getAttribute('src')).toBe(dataUrl);
+    expect(images[0].getAttribute('alt')).toBe('Mark');
+    expect(images[1].getAttribute('src')).toBe('assets/missing.svg');
+    expect(images[2].getAttribute('src')).toBe('https://example.com/mark.png');
+    expect(markdown).toContain('](assets/mark.svg?v=1)');
+  });
+
+  it('does not resolve project assets unless the caller supplies them', async () => {
+    const html = await renderMarp('# Assets\n\n![Mark](assets/mark.svg)');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.querySelector('section img')?.getAttribute('src')).toBe('assets/mark.svg');
+  });
+});

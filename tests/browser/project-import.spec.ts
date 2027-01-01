@@ -107,7 +107,7 @@ test.beforeEach(async ({ page }) => {
   await waitForDeck(page);
 });
 
-test('Authoring project import warns about unapplied assets, registers its theme and preserves exact source', async ({ page }) => {
+test('Authoring project import stores assets, registers its theme and restores relative images without rewriting source', async ({ page }) => {
   const editor = page.getByRole('textbox', { name: 'Markdown source' });
   await editor.fill(PROJECT_SOURCE);
   await expect(page.locator('#save-status')).toHaveText('Saved on this device', { timeout: 10000 });
@@ -124,31 +124,31 @@ test('Authoring project import warns about unapplied assets, registers its theme
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Review authoring project import' })).toBeFocused();
   await expect(dialog).toContainText(archive.name);
-  await expect(dialog).toContainText('asset files are not imported yet');
   await expect(dialog).toContainText('assets/import-mark.svg');
   await expect(dialog).toContainText('themes/import-browser.css');
+  await expect(dialog).toContainText('archive assets are stored in this browser');
   await expect(dialog.getByRole('group', { name: 'Preview of archived Markdown source' })).toContainText('PROJECT_IMPORT_PRIVATE_NOTES');
   const apply = dialog.getByRole('button', { name: 'Apply imported project', exact: true });
-  const consent = dialog.getByRole('checkbox', { name: /I understand that 1 local asset file will not be imported/ });
-  await expect(apply).toBeDisabled();
-  await expect(consent).not.toBeChecked();
 
   const axe = await new AxeBuilder({ page }).exclude('iframe').withTags(WCAG_TAGS).analyze();
   expect(axe.violations).toEqual([]);
 
-  await consent.check();
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dialog).toBeHidden();
   await expect(editor).toHaveValue(PROJECT_SOURCE);
   await expect(page.getByRole('alert')).toContainText('Imported');
   await expect(page.getByRole('alert')).toContainText('theme file registered');
-  await expect(page.getByRole('alert')).toContainText('1 local asset was not imported');
+  await expect(page.getByRole('alert')).toContainText('1 local asset stored in this browser');
 
   const frame = page.frameLocator('iframe[title="Slide preview"]');
   await expect.poll(() => frame.locator('section').first().evaluate(element =>
     getComputedStyle(element).getPropertyValue('--import-browser-marker').trim(),
   )).toBe('#13579b');
+  await expect.poll(() => frame.locator('section img').first().evaluate(element =>
+    (element as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
+  await expect(frame.locator('section img').first()).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
 
   const reopened = await openDesign(page);
   await expect(reopened.getByRole('list', { name: 'Registered local themes' })).toContainText('import-browser');
@@ -157,6 +157,65 @@ test('Authoring project import warns about unapplied assets, registers its theme
 
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(editor).toHaveValue(before);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(editor).toHaveValue(PROJECT_SOURCE);
+  await expect.poll(() => frame.locator('section img').first().evaluate(element =>
+    (element as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
+
+  await page.reload();
+  await waitForDeck(page);
+  await expect(editor).toHaveValue(PROJECT_SOURCE);
+  await expect.poll(() => frame.locator('section img').first().evaluate(element =>
+    (element as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
+
+  const [audience] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: 'Open audience view', exact: true }).click(),
+  ]);
+  await expect(audience.locator('.audience-status')).toHaveText(/^Slide \d+ of \d+/, { timeout: 30000 });
+  const audienceFrame = audience.frameLocator('iframe.audience-frame');
+  await expect.poll(() => audienceFrame.locator('section img').first().evaluate(element =>
+    (element as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
+  await expect(audienceFrame.locator('section img').first()).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await audience.close();
+
+  const [presenter] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: 'Open presenter view', exact: true }).click(),
+  ]);
+  await expect(presenter.locator('.presenter-status')).toHaveText(/^Slide \d+ of \d+/, { timeout: 30000 });
+  const presenterFrame = presenter.frameLocator('iframe[title^="Current slide:"]');
+  await expect.poll(() => presenterFrame.locator('section img').first().evaluate(element =>
+    (element as HTMLImageElement).naturalWidth,
+  )).toBeGreaterThan(0);
+  await expect(presenterFrame.locator('section img').first()).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await presenter.close();
+
+  await page.locator('details.advanced:not(.file-menu) summary').click();
+  await page.getByRole('button', { name: 'Clear all local data…' }).click();
+  const clearDialog = page.getByRole('dialog', { name: 'Clear all local data?' });
+  await clearDialog.getByRole('button', { name: 'Clear all local data', exact: true }).click();
+  await expect(editor).toHaveValue(/^# Marp Live$/m, { timeout: 15000 });
+  await waitForDeck(page);
+  expect(await page.evaluate(() => localStorage.getItem('marp-live:current-project-assets:v1'))).toBeNull();
+  const assetSetCount = await page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const request = indexedDB.open('marp-live-project-assets');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('asset-sets', 'readonly');
+      const count = transaction.objectStore('asset-sets').count();
+      count.onerror = () => reject(count.error);
+      count.onsuccess = () => {
+        database.close();
+        resolve(count.result);
+      };
+    };
+  }));
+  expect(assetSetCount).toBe(0);
 });
 
 test('Authoring project import applies an asset-free exact source without requiring rebasing consent', async ({ page }) => {
@@ -184,7 +243,7 @@ test('Authoring project import applies an asset-free exact source without requir
   await chooseProjectFile(page, archive);
   const dialog = page.getByRole('dialog', { name: 'Review authoring project import' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Exact Markdown and local theme CSS will be imported.');
+  await expect(dialog).toContainText('Exact Markdown will be applied unchanged.');
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);
   const apply = dialog.getByRole('button', { name: 'Apply imported project', exact: true });
   await expect(apply).toBeEnabled();

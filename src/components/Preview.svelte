@@ -26,6 +26,8 @@
     presentationAppearance = $bindable<PresentationAppearance>('original'),
     layoutRequest,
     themeRevision,
+    projectAssets = new Map(),
+    projectAssetsRevision = 0,
     onLayoutReport,
     onContrastReport,
   }: {
@@ -41,6 +43,8 @@
     presentationAppearance?: PresentationAppearance;
     layoutRequest: number;
     themeRevision: number;
+    projectAssets?: ReadonlyMap<string, string>;
+    projectAssetsRevision?: number;
     onLayoutReport: (requestId: number, measurements: SlideLayoutMeasurement[]) => void;
     onContrastReport: (report: ContrastReport) => void;
   } = $props();
@@ -59,6 +63,7 @@
   let lastLayoutRequest = 0;
   let lastContrastRequest = 0;
   let lastThemeRevision = -1;
+  let lastAssetsRevision = -1;
   let lastScheduledMarkdown: string | undefined;
 
   const safeActiveSlide = $derived(
@@ -69,10 +74,12 @@
     content: string,
     renderTheme: 'light' | 'dark',
     version: number,
+    assets: ReadonlyMap<string, string>,
   ): Promise<void> {
     try {
       const rendered = await renderDeck(content, renderTheme, presentationAppearance, false, {
         diagnosticsScript: PRESENTATION_DIAGNOSTICS_SCRIPT,
+        projectAssets: assets,
       });
       if (version !== renderVersion) return;
       const { review, reviewError } = reviewRenderedDeck({
@@ -94,13 +101,13 @@
     }
   }
 
-  function scheduleUpdate(content: string): void {
+  function scheduleUpdate(content: string, assets: ReadonlyMap<string, string>): void {
     clearTimeout(updateTimeout);
     const version = ++renderVersion;
     isLoading = true;
     errorMessage = '';
     updateTimeout = setTimeout(() => {
-      void updatePreview(content, theme, version);
+      void updatePreview(content, theme, version, assets);
     }, 300);
   }
 
@@ -189,10 +196,13 @@
   $effect(() => {
     const content = $markdown;
     const revision = themeRevision;
-    if (content === lastScheduledMarkdown && revision === lastThemeRevision) return;
+    const assets = projectAssets;
+    const assetsRevision = projectAssetsRevision;
+    if (content === lastScheduledMarkdown && revision === lastThemeRevision && assetsRevision === lastAssetsRevision) return;
     lastScheduledMarkdown = content;
     lastThemeRevision = revision;
-    scheduleUpdate(content);
+    lastAssetsRevision = assetsRevision;
+    scheduleUpdate(content, assets);
   });
 
   $effect(() => {

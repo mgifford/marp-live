@@ -23,6 +23,15 @@ describe('audience sessions and deep links', () => {
     expect(isAudienceSession(null)).toBe(false);
   });
 
+  it('keeps an optional project asset-set id with the session snapshot', () => {
+    const session = createAudienceSession('# Hi', 'Talk', 'original', { id: 'with-assets', assetSetId: 'asset-set-123456' });
+    expect(session.assetSetId).toBe('asset-set-123456');
+    expect(isAudienceSession(session)).toBe(true);
+    expect(isAudienceSession({ ...session, assetSetId: 12 })).toBe(false);
+    const withoutAssets = createAudienceSession('# Hi', 'Talk', 'original', { id: 'without-assets', assetSetId: '  ' });
+    expect('assetSetId' in withoutAssets).toBe(false);
+  });
+
   it('preserves the deployment base path and encodes session, appearance and hash position', () => {
     expect(buildAudienceUrl('https://example.test/marp-live/', 'a b', 2, 'light-enhanced'))
       .toBe('https://example.test/marp-live/audience/?session=a+b&appearance=light-enhanced#slide=3');

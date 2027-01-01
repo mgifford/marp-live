@@ -45,7 +45,7 @@ export interface ImportedTheme {
 
 export interface ImportedAsset {
   path: string;
-  bytes: number;
+  bytes: Uint8Array;
   mimeType: string;
 }
 
@@ -342,23 +342,23 @@ export async function inspectAuthoringProject(bytes: Uint8Array, fileName: strin
   }
 
   const assets: ImportedAsset[] = [];
+  let totalAssetBytes = 0;
   for (const entry of entries) {
     const mimeType = projectAssetMimeType(entry.path);
     if (!mimeType) continue;
     if (entry.uncompressedSize > PROJECT_LIMITS.maxFileBytes) {
       throw new ProjectImportError('asset-too-large', `“${entry.path}” is larger than the ${PROJECT_LIMITS.maxFileBytes}-byte project asset limit.`);
     }
+    totalAssetBytes += entry.uncompressedSize;
+    if (totalAssetBytes > PROJECT_LIMITS.maxTotalBytes) {
+      throw new ProjectImportError('asset-too-large', `The project assets exceed the ${PROJECT_LIMITS.maxTotalBytes}-byte total asset limit.`);
+    }
     const content = await readEntry(bytes, entry);
-    assets.push({ path: entry.path, bytes: content.length, mimeType });
+    assets.push({ path: entry.path, bytes: content, mimeType });
   }
   assets.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
   const warnings: string[] = [];
-  if (assets.length > 0) {
-    warnings.push(
-      `The archive contains ${assets.length} local asset ${assets.length === 1 ? 'file' : 'files'}. This import slice applies exact Markdown and local themes only; assets are not imported, so relative images may not display in Marp Live yet. The archive remains available for VS Code and Marp CLI.`,
-    );
-  }
   const references = collectRelativeImageReferences(markdown);
   const assetPaths = new Set(assets.map(asset => asset.path.toLowerCase()));
   const assetBases = new Set(assets.map(asset => (asset.path.split('/').pop() ?? asset.path).toLowerCase()));

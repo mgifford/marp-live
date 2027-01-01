@@ -123,5 +123,5 @@ produces an explicit provenance warning and is never inferred or invented.
   size limit without dropping session themes.
 - Current route-byte cost and budgets are recorded in [load budget](load-budget.md);
   with the registry, manager UI and persistence the current cold routes are
-  editor **1,297,780**, audience **1,246,224** and presenter **1,249,562** bytes,
-  still under the unchanged 1.30 MB cap with **2,220 bytes** of editor headroom.
+  editor **1,298,257**, audience **1,246,663** and presenter **1,250,014** bytes,
+  still under the unchanged 1.30 MB cap with **1,743 bytes** of editor headroom.

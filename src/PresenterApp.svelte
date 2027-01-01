@@ -130,7 +130,17 @@
     appearance = target.appearance ?? shared?.appearance ?? stored.appearance;
     try {
       await loadPersistedLocalThemes();
-      const rendered = await renderDeck(stored.markdown, 'light', appearance, true);
+      let projectAssets: ReadonlyMap<string, string> | undefined;
+      let assetWarning = '';
+      if (stored.assetSetId) {
+        const { loadProjectAssetSet } = await import('$lib/project-assets');
+        const assetSet = await loadProjectAssetSet(stored.assetSetId);
+        if (assetSet) projectAssets = assetSet.dataUrls;
+        else assetWarning = 'Some project assets could not be loaded from this browser.';
+      }
+      const rendered = await renderDeck(stored.markdown, 'light', appearance, true, projectAssets
+        ? { projectAssets }
+        : {});
       deck = rendered.deck;
       slideCount = rendered.deck.slides.length;
       if (slideCount === 0) throw new Error('No slides were produced.');
@@ -142,7 +152,7 @@
         requested = 0;
       }
       currentSlide = requested;
-      notice = problem;
+      notice = [problem, assetWarning].filter(Boolean).join(' ');
       const duration = rendered.deck.metadata.durationMinutes ?? preferences.durationMinutes;
       timer = createPresenterTimer(duration, preferences.autoStart);
       now = Date.now();
