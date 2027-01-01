@@ -41,17 +41,17 @@ pnpm measure --check --json artifacts/load-measurements.json
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,293,947 | 1,081 → 1,080 |
+| Plain deck, cold load | 8 → 7 | 1,351,186 → 1,295,513 | 1,081 → 1,080 |
 | Warm reload (same context) | 1 → 1 | 0 → 0 | 931 → 917 |
 | First Mermaid diagram, after load | 9 → 15 | 67,556 → 140,642 | 931 → 903 |
 | Inline math, after load | 0 → 0 | 0 → 0 | 395 → 392 |
 | 60-slide update | 0 → 0 | 0 → 0 | 954 → 546 |
 
-The cold plain load saves **57,239 encoded bytes** and one request.
+The cold plain load saves **55,673 encoded bytes** and one request.
 The toolchain-only Phase 1D state used 7 requests and 1,198,485 bytes; the
 workspace, Phase 2B draft UI and Phase 2C metadata/source tools add their shared
 runtime chunk, component code, file controls and YAML metadata editor
-(currently 7 requests, 1,293,947 bytes), still below baseline. The legacy migration
+(currently 7 requests, 1,295,513 bytes), still below baseline. The legacy migration
 converter is a separate lazy chunk (about 13 KB) and is not requested by a
 plain cold load. The baseline's `manualChunks` configuration emitted a `modulepreload` for the
 Mermaid vendor chunk on every page (92,388 encoded bytes). After the Vite 8
@@ -73,16 +73,16 @@ of three runs.
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 6 → 7 | 1,295,983 → 1,293,947 | 1,138 → 1,066 |
-| Audience, cold | 4 → 7 | 1,293,598 → 1,246,196 | 710 → 687 |
-| Presenter, cold | 4 → 7 | 1,293,620 → 1,249,459 | 691 → 695 |
+| Editor, cold | 6 → 7 | 1,295,983 → 1,295,513 | 1,138 → 1,066 |
+| Audience, cold | 4 → 7 | 1,293,598 → 1,246,226 | 710 → 687 |
+| Presenter, cold | 4 → 7 | 1,293,620 → 1,249,489 | 691 → 695 |
 
-The audience route saves 47,402 body bytes and the presenter 44,161; the
-editor saves 2,036 (within the unchanged 1.30 MB byte cap). Request count rises
+The audience route saves 47,372 body bytes and the presenter 44,131; the
+editor saves 470 (within the unchanged 1.30 MB byte cap). Request count rises
 by one for the editor and three for the other routes because the split adds
 shared runtime/style chunks. A split with per-route CSS produced 9/8/8 requests,
 so I chose the single shared CSS: all three routes are at 7 requests, inside the
-existing 8-request budget. Timings are recorded and noisy; they are not gated. A later sample moved math from ~379 to ~828ms with identical bytes/requests and no math code path change, which illustrates the noise. The #51 render-option slice added about 50 bytes per cold route; the explicit review-service split then removed ~5.3 KB from both non-editor routes and added 126 bytes to the editor; the export-render-reuse slice reduced the editor by 4 bytes (1,289,070→1,289,066) with audience and presenter unchanged; the editor-only diagnostics boundary then removed 1,980 bytes from audience and 1,982 from presenter, while adding 372 bytes to the editor (diagnostics now live in its lazy Preview chunk); the optional-enhancement split then removed another 302 bytes from editor and audience and 300 from presenter; the local-theme registry adds 293 bytes to editor, 289 to audience and 290 to presenter; the local-theme manager UI adds another 3,403 bytes to the editor and 1,573 to audience/presenter because the single shared CSS bundle carries its dialog styles; the local-theme persistence layer adds 997 to editor, 687 to audience and 602 to presenter; the local-theme CSS export action adds 118 to editor and 6 each to audience/presenter.
+existing 8-request budget. Timings are recorded and noisy; they are not gated. A later sample moved math from ~379 to ~828ms with identical bytes/requests and no math code path change, which illustrates the noise. The #51 render-option slice added about 50 bytes per cold route; the explicit review-service split then removed ~5.3 KB from both non-editor routes and added 126 bytes to the editor; the export-render-reuse slice reduced the editor by 4 bytes (1,289,070→1,289,066) with audience and presenter unchanged; the editor-only diagnostics boundary then removed 1,980 bytes from audience and 1,982 from presenter, while adding 372 bytes to the editor (diagnostics now live in its lazy Preview chunk); the optional-enhancement split then removed another 302 bytes from editor and audience and 300 from presenter; the local-theme registry adds 293 bytes to editor, 289 to audience and 290 to presenter; the local-theme manager UI adds another 3,403 bytes to the editor and 1,573 to audience/presenter because the single shared CSS bundle carries its dialog styles; the local-theme persistence layer adds 997 to editor, 687 to audience and 602 to presenter; the local-theme CSS export action adds 118 to editor and 6 each to audience/presenter; the authoring-project export UI adds 1,566 to editor and 30 each to audience/presenter (its 8.9 KB builder remains a lazy chunk).
 Warm reload stays 1 request / 0 body; the Mermaid diagram now loads its 1.2 KB
 lazy enhancement wrapper (15 requests, 140,642 body bytes, still inside the
 16-request/150 KB budget); math and 60-slide increments stay at zero
@@ -127,7 +127,7 @@ audience route adds 3,648 while consolidating startup chunks from 8 requests to
 6; the #38 reload-race hotfix adds 27; and the Phase 4B presenter workspace adds
 7,261; the deck-wide heading-order review adds 213; the workspace discoverability, starter and example refinement adds 3,856;
 the presentation appearance canvas and route-title refinement adds 126; the export filename/public-projection foundation adds 689; the handout and speaker-notes exports add 1,237; the 1-up/four-up print layout adds 463; the offline ZIP bundle adds 717; the independent contrast-level and default AA-warning follow-up adds 901; the subtle audience chrome adds 350. All remain within the unchanged cap, so no second budget increase is
-needed. The cap leaves about 0.5% (6,053 bytes) headroom over 1,293,947 and is still 57,239
+needed. The cap leaves about 0.5% (4,487 bytes) headroom over 1,295,513 and is still 55,673
 bytes below the original 1,351,186 baseline. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table

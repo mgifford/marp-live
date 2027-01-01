@@ -355,6 +355,14 @@ Replace this starter text with your first slide.
   let handoutError = $state('');
   let bundleAssetFiles = $state<File[]>([]);
   let bundleAssetsInput: HTMLInputElement | undefined = $state();
+  let projectDialog: HTMLDialogElement | undefined = $state();
+  let projectLauncher: HTMLElement | null = null;
+  let projectAssetFiles = $state<File[]>([]);
+  let projectAssetsInput: HTMLInputElement | undefined = $state();
+  let projectConsent = $state(false);
+  let projectBusy = $state(false);
+  let projectError = $state('');
+  let projectNotice = $state('');
   let editorPaneElement: HTMLElement | undefined = $state();
   let previewPaneElement: HTMLElement | undefined = $state();
   let resizeSession: ResizeSession | null = null;
@@ -2066,6 +2074,104 @@ Replace this starter text with your first slide.
     bundleAssetFiles = Array.from(input.files ?? []);
   }
 
+  async function openProjectDialog(): Promise<void> {
+    if (!draftReady) return;
+    projectLauncher = fileDetails?.querySelector<HTMLElement>('summary') ?? null;
+    projectError = '';
+    projectNotice = '';
+    projectConsent = false;
+    projectAssetFiles = [];
+    if (projectAssetsInput) projectAssetsInput.value = '';
+    if (fileDetails) fileDetails.open = false;
+    await localThemeLoadPromise;
+    try {
+      const marp = await import('$lib/marp');
+      localThemes = marp.listLocalThemes();
+    } catch (error) {
+      console.warn('Could not load local themes for the authoring project:', error);
+      localThemes = [];
+      projectError = 'Local themes could not be read. The project can still be saved with the exact Markdown and selected assets, but no local theme CSS will be included.';
+    }
+    projectDialog?.showModal();
+    queueMicrotask(() => projectDialog?.querySelector<HTMLElement>('#project-heading')?.focus());
+  }
+
+  function handleProjectClosed(): void {
+    projectError = '';
+    projectNotice = '';
+    projectConsent = false;
+    projectAssetFiles = [];
+    projectBusy = false;
+    if (projectAssetsInput) projectAssetsInput.value = '';
+    projectLauncher?.focus();
+    projectLauncher = null;
+  }
+
+  function handleProjectBackdrop(event: MouseEvent): void {
+    if (event.target === projectDialog) projectDialog?.close();
+  }
+
+  function handleProjectAssetsChange(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    projectAssetFiles = Array.from(input.files ?? []);
+    projectNotice = '';
+    projectError = '';
+  }
+
+  async function downloadProject(): Promise<void> {
+    if (projectBusy || !projectConsent) return;
+    projectBusy = true;
+    projectError = '';
+    projectNotice = '';
+    try {
+      const { buildAuthoringProject, PROJECT_LIMITS } = await import('$lib/project-archive');
+      let totalBytes = 0;
+      for (const file of projectAssetFiles) {
+        if (file.size > PROJECT_LIMITS.maxFileBytes) {
+          throw new Error(`“${file.name}” is larger than the ${PROJECT_LIMITS.maxFileBytes}-byte per-asset limit.`);
+        }
+        totalBytes += file.size;
+        if (totalBytes > PROJECT_LIMITS.maxTotalBytes) {
+          throw new Error(`The selected assets exceed the ${PROJECT_LIMITS.maxTotalBytes}-byte total asset limit.`);
+        }
+      }
+      const assets = await Promise.all(projectAssetFiles.map(async file => ({
+        name: file.name,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      })));
+      let themeName = 'default';
+      try {
+        themeName = readDeckDesign(get(markdown)).theme;
+      } catch {
+        // The exact source is still exportable; only local theme discovery is skipped.
+      }
+      const result = await buildAuthoringProject({
+        markdown: get(markdown),
+        title: deckTitle,
+        date: deck?.metadata.date ?? '',
+        themeName,
+        themes: localThemes,
+        assets,
+      });
+      downloadBytes(result.bytes, result.filename, 'application/zip');
+      const assetCount = result.manifest.assets.length;
+      const themeCount = result.manifest.themePaths.length;
+      let notice = `Downloaded “${result.filename}” with ${assetCount} local ${assetCount === 1 ? 'asset' : 'assets'} and ${themeCount} theme ${themeCount === 1 ? 'file' : 'files'}.`;
+      if (result.manifest.themeWarning) notice += ` ${result.manifest.themeWarning}`;
+      if (result.manifest.unbundledReferences.length > 0) {
+        notice += ` Not included: ${result.manifest.unbundledReferences.join(', ')}.`;
+      }
+      projectNotice = notice;
+    } catch (error) {
+      console.error('The authoring project could not be saved:', error);
+      projectError = error instanceof Error
+        ? error.message
+        : 'The authoring project could not be saved. Check the selected assets and try again.';
+    } finally {
+      projectBusy = false;
+    }
+  }
+
   async function downloadBundle(): Promise<void> {
     if (handoutBusy) return;
     handoutBusy = true;
@@ -2178,6 +2284,9 @@ Replace this starter text with your first slide.
             {isExporting ? 'Exporting audience HTML…' : 'Export audience HTML (.html)'}
           </button>
           <button type="button" class="menu-item" onclick={openHandoutDialog} disabled={!draftReady}>Handout and notes…</button>
+          <hr class="menu-divider" />
+          <p class="menu-note">An authoring project keeps exact Markdown and private notes for editing in VS Code or Marp CLI. Use the public bundle for sharing.</p>
+          <button type="button" class="menu-item" onclick={() => void openProjectDialog()} disabled={!draftReady}>Save authoring project…</button>
         </div>
       </details>
 
@@ -3240,6 +3349,86 @@ Replace this starter text with your first slide.
       </div>
     </div>
   </dialog>
+
+  <dialog
+    bind:this={projectDialog}
+    class="help-dialog settings-dialog project-dialog"
+    aria-labelledby="project-heading"
+    aria-describedby="project-description project-privacy"
+    onclose={handleProjectClosed}
+    onclick={handleProjectBackdrop}
+  >
+    <div class="help-form">
+      <header class="help-header">
+        <h2 id="project-heading" tabindex="-1">Authoring project archive</h2>
+        <button type="button" class="button" onclick={() => projectDialog?.close()}>Close</button>
+      </header>
+      <!-- A scrollable dialog body is a keyboard-reachable scroll region. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="project-description">
+          Save an editable project folder as a ZIP for Marp for VS Code, Marp CLI or another editor.
+          This is distinct from the public audience bundle.
+        </p>
+        <p id="project-privacy" class="settings-hint project-privacy">
+          This archive contains the exact Markdown source, including speaker notes, resources, scripts and private or unlabelled comments.
+          For public sharing, use <strong>Handout and notes… → Offline ZIP bundle</strong> without speaker material selected.
+        </p>
+        <fieldset class="settings-group">
+          <legend>Exact source and local themes</legend>
+          <p class="settings-hint">
+            <code>deck.md</code> is copied byte-for-byte and is not rebased or rewritten. If the deck uses a local theme registered in this browser,
+            that theme and its local imports are written under <code>themes/</code>; built-in themes are not copied.
+          </p>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>Local assets</legend>
+          <p class="settings-hint" id="project-assets-hint">
+            Select image, font, audio or video assets used by the deck. A selected basename is placed at its referenced relative path when that path is
+            unambiguous; unreferenced files go under <code>assets/</code>. Markdown is never rewritten. Limits: 100 files, 5 MB per file, 20 MB total.
+          </p>
+          <div class="settings-field">
+            <label for="project-assets">Local assets to include (optional)</label>
+            <input
+              id="project-assets"
+              type="file"
+              multiple
+              accept="image/*,video/*,audio/*,font/*"
+              aria-describedby="project-assets-hint"
+              onchange={handleProjectAssetsChange}
+              bind:this={projectAssetsInput}
+            />
+            {#if projectAssetFiles.length > 0}
+              <p class="settings-hint">Selected: {projectAssetFiles.map(file => file.name).join(', ')}</p>
+            {/if}
+          </div>
+        </fieldset>
+        <div class="settings-checkbox">
+          <input
+            id="project-consent"
+            type="checkbox"
+            bind:checked={projectConsent}
+            aria-describedby="project-privacy"
+          />
+          <label for="project-consent">I understand this authoring project includes exact private source and notes.</label>
+        </div>
+        {#if projectError}
+          <p class="global-error" role="alert">{projectError}</p>
+        {/if}
+        <p class="settings-hint" role="status" aria-live="polite">{projectNotice}</p>
+        <div class="confirm-actions">
+          <button
+            type="button"
+            class="button button--primary"
+            onclick={() => void downloadProject()}
+            disabled={projectBusy || !projectConsent}
+          >
+            {projectBusy ? 'Preparing authoring project…' : 'Save authoring project (.zip)'}
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 </div>
 
 <style lang="css">
@@ -3827,6 +4016,16 @@ Replace this starter text with your first slide.
     color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.4;
+  }
+
+  .help-body .project-privacy {
+    margin-top: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.35rem;
+    background-color: var(--surface-subtle);
+    color: var(--text);
+    font-size: 0.85rem;
   }
 
   .settings-checkbox {
