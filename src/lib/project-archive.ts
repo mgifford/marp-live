@@ -128,7 +128,8 @@ function extensionOf(path: string): string {
   return dot >= 0 ? path.slice(dot + 1).toLowerCase() : '';
 }
 
-function safeArchivePath(raw: string): string {
+/** Normalize and validate a portable relative path for a project archive. */
+export function normalizeProjectArchivePath(raw: string): string {
   if (!raw || [...raw].some(character => {
     const code = character.charCodeAt(0);
     return code < 32 || code === 127;
@@ -149,6 +150,11 @@ function safeArchivePath(raw: string): string {
     throw new ProjectArchiveError('invalid-path', `The asset path “${raw}” is longer than 240 characters.`);
   }
   return value;
+}
+
+/** Return the allowlisted MIME type for a project asset path, or null. */
+export function projectAssetMimeType(path: string): string | null {
+  return ASSET_MIME_TYPES[extensionOf(path)] ?? null;
 }
 
 function normalizeReference(raw: string): string | null {
@@ -253,9 +259,8 @@ async function prepareAssets(
     }
 
     const requested = asset.path ?? asset.name;
-    const safeRequested = safeArchivePath(requested);
-    const extension = extensionOf(safeRequested);
-    const mimeType = ASSET_MIME_TYPES[extension];
+    const safeRequested = normalizeProjectArchivePath(requested);
+    const mimeType = projectAssetMimeType(safeRequested);
     if (!mimeType) {
       throw new ProjectArchiveError(
         'unsupported-asset',

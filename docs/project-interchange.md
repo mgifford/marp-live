@@ -1,6 +1,6 @@
-# Project interchange: editable authoring project export (#54)
+# Project interchange: editable authoring project export and import (#54)
 
-Status: first authoring-project interchange slice, 1 January 2027. **File → Save authoring project…** now creates a separate editable project ZIP for VS Code and the official Marp CLI. This is not the public audience bundle and does not replace exact Markdown/JSON export.
+Status: authoring-project interchange slices, 1 January 2027. **File → Save authoring project…** creates a separate editable project ZIP for VS Code and the official Marp CLI. **File → Open authoring project (.zip)…** previews and imports exact Markdown and local theme CSS. This is not the public audience bundle and does not replace exact Markdown/JSON export.
 
 > **Privacy warning:** this archive contains the exact Markdown source, including speaker notes, resources, presentation scripts, labelled comments and unlabelled comments. The dialog requires an explicit acknowledgement before saving. Use the public audience bundle for sharing.
 
@@ -28,6 +28,19 @@ The filename is `<safe-deck-title>-<optional-date>-project.zip`. Entries are sto
 
 Asset limits are **100 files, 5 MB per file and 20 MB total**. Paths are normalized and bounded, reject absolute/drive paths, traversal, control characters and Windows-reserved names, and treat case-insensitive duplicate paths as conflicts. Scripts, HTML, CSS, Markdown, JSON and config files are not accepted as assets; those are generated separately.
 
+## Import: exact Markdown and local themes
+
+**File → Open authoring project (.zip)…** inspects an archive before changing the editor:
+
+- Requires `deck.md` or exactly one other root Markdown file (excluding `README.md`). The selected source is shown in a scrollable preview with its private-note warning.
+- Accepts stored and standard deflate ZIP entries, validates UTF-8 names/content and CRC32, and rejects invalid local headers, ZIP64, multi-volume archives, encryption, symlinks, unsupported compression, absolute/traversal paths, case-insensitive duplicate paths, missing/ambiguous decks and archives beyond **200 entries, 26 MiB compressed, 26 MiB expanded, 1,000,000 deck bytes, 128 KiB per theme and 5 MiB per asset**.
+- Reads root/theme CSS candidates (root `.css` or `themes/*.css`) through the same local-theme scanner, so remote references, local theme-asset references and unsafe CSS are rejected before apply.
+- Lists assets and ignored files, warns about missing relative image references and requires explicit acknowledgement when assets are present because **assets are not applied by this import slice**. The exact source keeps its relative paths for VS Code/Marp CLI, but images may not display in the Marp Live preview until the shared asset store lands.
+- Applies exact Markdown as one replacement with the existing recovery copy and Undo history; it never rewrites the source. Local themes are registered in dependency order, identical already-registered themes are reused, and a conflicting duplicate name fails with rollback of newly registered themes. A theme storage failure keeps session themes usable and reports a warning.
+- Does not execute `.vscode/settings.json`, `README.md`, `manifest.json` or any imported config/script. Import is local-only, lazy-loaded and makes no network request.
+
+This import path is complete for asset-free projects and project-local theme CSS. Asset-bearing projects are validated and handed off with an explicit warning; the current browser build does not claim to open their images natively. A future shared asset registry/persistence slice should make those archives fully previewable in the editor, audience and presenter routes.
+
 ## Standard-tool handoff
 
 The generated README uses the version pinned by the compatibility contract, **Marp CLI 4.5.1**, and keeps the commands explicit:
@@ -51,6 +64,7 @@ For an optional GitHub Pages handoff, the README says to build HTML and publish 
 
 - Unit coverage: [`src/lib/__tests__/project-archive.test.ts`](../src/lib/__tests__/project-archive.test.ts) checks byte-exact source with BOM/CRLF and private notes, theme closure/inheritance, asset inference, deterministic bytes and manifest, settings/README content, unsafe paths, unsupported types, ambiguous/duplicate paths and count/size limits.
 - Browser coverage: [`tests/browser/project-archive.spec.ts`](../tests/browser/project-archive.spec.ts) downloads a real project ZIP, checks exact source/theme/asset/settings/README/manifest contents, verifies the explicit consent gate, missing-reference warning, unsupported-asset recovery, focus restoration and axe WCAG checks.
+- Import unit coverage: [`src/lib/__tests__/project-archive-import.test.ts`](../src/lib/__tests__/project-archive-import.test.ts) covers stored and deflate entries, exact UTF-8/BOM source, root-Markdown selection, asset metadata/warnings, traversal, duplicates, symlinks, encryption, CRC failures, expansion limits, unsupported compression and theme validation. Browser coverage in [`tests/browser/project-import.spec.ts`](../tests/browser/project-import.spec.ts) covers a real export → preview → apply cycle, theme re-registration, asset acknowledgement, exact asset-free import, unreadable archive errors, focus restoration, axe and Undo.
 - Real CLI check at this slice: an archive generated from the shared #59 project fixture (with `compat-fixture` theme and its SVG) was extracted and converted with **Marp CLI 4.5.1** using `--no-config-file --theme-set ./themes -- deck.md`. The output used the included theme and referenced `assets/accessibility-mark.svg`; no remote request was needed. This is a fixture check, not a universal export or manual VS Code result.
-- **Not yet implemented:** project import/ZIP reading, preview and reversible apply; project-folder picker; `.marprc` generation; live preview/persistence of imported relative images; associated local theme assets/fonts; and the optional Pages workflow/template. The VS Code preview and broader CLI/PDF/PPTX fidelity still need a real manual check. #54 remains open.
+- **Not yet implemented:** applying/persisting imported asset files and live preview of relative images across editor/audience/presenter; project-folder picker; `.marprc` generation; associated local theme assets/fonts; and the optional Pages workflow/template. The VS Code preview and broader CLI/PDF/PPTX fidelity still need a real manual check. #54 remains open.
 - No new dependency, network fetch, service, credentials requirement, CSP weakening or arbitrary runtime plugin was introduced. Load-budget and manual-test evidence are tracked alongside the slice.

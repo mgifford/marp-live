@@ -63,6 +63,7 @@
   import { diffLines } from '$lib/line-diff';
   import type { LineDiffLine } from '$lib/line-diff';
   import type { LocalThemeRecord, MarpThemeSummary } from '$lib/marp';
+  import type { PreparedProjectImport } from '$lib/project-archive-import';
   import type { PresentationAppearance } from '$lib/presentation-appearance';
   import type { LegacyMigrationResult, MigrationDiffLine, MigrationWarning, MigrationWarningKind } from '$lib/legacy-migration';
 
@@ -363,6 +364,23 @@ Replace this starter text with your first slide.
   let projectBusy = $state(false);
   let projectError = $state('');
   let projectNotice = $state('');
+  let projectImportDialog: HTMLDialogElement | undefined = $state();
+  let projectImportInput: HTMLInputElement | undefined = $state();
+  let projectImportLauncher: HTMLElement | null = null;
+  let projectImportCandidate: PreparedProjectImport | null = null;
+  let projectImportSummary = $state<{
+    fileName: string;
+    deckPath: string;
+    bytes: number;
+    lineCount: number;
+    themes: { path: string; name: string; bytes: number }[];
+    assets: { path: string; bytes: number; mimeType: string }[];
+    warnings: string[];
+    sourcePreview: string;
+  } | null>(null);
+  let projectImportConsent = $state(false);
+  let projectImportBusy = $state(false);
+  let projectImportError = $state('');
   let editorPaneElement: HTMLElement | undefined = $state();
   let previewPaneElement: HTMLElement | undefined = $state();
   let resizeSession: ResizeSession | null = null;
@@ -2172,6 +2190,172 @@ Replace this starter text with your first slide.
     }
   }
 
+  function openProjectImportPicker(): void {
+    if (!draftReady) return;
+    projectImportLauncher = fileDetails?.querySelector<HTMLElement>('summary') ?? null;
+    if (fileDetails) fileDetails.open = false;
+    projectImportInput?.click();
+  }
+
+  async function handleProjectImportFileChange(event: Event): Promise<void> {
+    if (!draftReady) return;
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    deckMessage = '';
+    try {
+      const { inspectAuthoringProject, PROJECT_IMPORT_LIMITS } = await import('$lib/project-archive-import');
+      if (file.size > PROJECT_IMPORT_LIMITS.maxArchiveBytes) {
+        throw new Error(`The ZIP is larger than the ${PROJECT_IMPORT_LIMITS.maxArchiveBytes}-byte project archive limit.`);
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const candidate = await inspectAuthoringProject(bytes, file.name);
+      await localThemeLoadPromise;
+      let existingThemes: LocalThemeRecord[] = [];
+      try {
+        const marp = await import('$lib/marp');
+        existingThemes = marp.listLocalThemes();
+        localThemes = existingThemes;
+      } catch (error) {
+        console.warn('Could not read local themes before project import:', error);
+      }
+      const warnings = [...candidate.warnings];
+      for (const theme of candidate.themes) {
+        if (!theme.name) {
+          warnings.push(`Theme file “${theme.path}” has no @theme name; registration may fail.`);
+          continue;
+        }
+        const existing = existingThemes.find(item => item.name === theme.name);
+        if (existing?.css === theme.css) {
+          warnings.push(`Theme “${theme.name}” is already registered with identical CSS and will be reused.`);
+        } else if (existing) {
+          warnings.push(`Theme “${theme.name}” is already registered with different CSS; remove the existing theme before applying.`);
+        }
+      }
+      projectImportCandidate = candidate;
+      projectImportSummary = {
+        fileName: candidate.fileName,
+        deckPath: candidate.deckPath,
+        bytes: candidate.bytes,
+        lineCount: candidate.markdown.split(/\r\n|\r|\n/).length,
+        themes: candidate.themes.map(theme => ({ path: theme.path, name: theme.name, bytes: theme.bytes })),
+        assets: candidate.assets.map(asset => ({ path: asset.path, bytes: asset.bytes, mimeType: asset.mimeType })),
+        warnings,
+        sourcePreview: candidate.markdown.length > 1400
+          ? `${candidate.markdown.slice(0, 1400)}\n…`
+          : candidate.markdown,
+      };
+      projectImportConsent = false;
+      projectImportBusy = false;
+      projectImportError = '';
+      projectImportDialog?.showModal();
+      queueMicrotask(() => projectImportDialog?.querySelector<HTMLElement>('#project-import-heading')?.focus());
+    } catch (error) {
+      console.warn('Project archive preview failed:', error);
+      projectImportCandidate = null;
+      projectImportSummary = null;
+      deckMessage = error instanceof Error
+        ? error.message
+        : 'The authoring project could not be read. The current source is unchanged.';
+    }
+  }
+
+  function handleProjectImportClosed(): void {
+    projectImportCandidate = null;
+    projectImportSummary = null;
+    projectImportConsent = false;
+    projectImportBusy = false;
+    projectImportError = '';
+    projectImportLauncher?.focus();
+    projectImportLauncher = null;
+  }
+
+  function handleProjectImportBackdrop(event: MouseEvent): void {
+    if (event.target === projectImportDialog) projectImportDialog?.close();
+  }
+
+  async function applyProjectImport(): Promise<void> {
+    const candidate = projectImportCandidate;
+    if (!candidate || projectImportBusy) return;
+    if (candidate.assets.length > 0 && !projectImportConsent) return;
+    projectImportBusy = true;
+    projectImportError = '';
+    let marp: typeof import('$lib/marp') | null = null;
+    const addedThemes: string[] = [];
+    try {
+      marp = await import('$lib/marp');
+      const pending = [...candidate.themes];
+      while (pending.length > 0) {
+        let progressed = false;
+        for (let index = 0; index < pending.length;) {
+          const theme = pending[index];
+          try {
+            const record = await marp.registerLocalTheme(theme.css, { sourceName: theme.path });
+            addedThemes.push(record.name);
+            pending.splice(index, 1);
+            progressed = true;
+          } catch (error) {
+            if (error instanceof marp.LocalThemeError && error.code === 'duplicate-name') {
+              const existing = marp.listLocalThemes().find(item => item.name === theme.name);
+              if (existing?.css === theme.css) {
+                pending.splice(index, 1);
+                progressed = true;
+                continue;
+              }
+            }
+            if (error instanceof marp.LocalThemeError && error.code === 'unknown-import') {
+              index += 1;
+              continue;
+            }
+            throw error;
+          }
+        }
+        if (!progressed) {
+          await marp.registerLocalTheme(pending[0].css, { sourceName: pending[0].path });
+          break;
+        }
+      }
+
+      const fileName = candidate.fileName;
+      const themeCount = candidate.themes.length;
+      const assetCount = candidate.assets.length;
+      const hasWarnings = candidate.warnings.length > 0;
+
+      await replaceDeck(candidate.markdown, 'import');
+      let storageWarning = '';
+      if (addedThemes.length > 0) {
+        const persisted = savePersistedLocalThemes();
+        if (!persisted.saved) {
+          storageWarning = ` Local themes are available for this session but could not be saved: ${persisted.message}`;
+        }
+        themeRenderRevision += 1;
+      }
+      localThemes = marp.listLocalThemes();
+      projectImportDialog?.close();
+      const details: string[] = [];
+      if (themeCount > 0) details.push(`${themeCount} theme ${themeCount === 1 ? 'file' : 'files'} registered`);
+      details.push('exact Markdown applied');
+      if (assetCount > 0) details.push(`${assetCount} local ${assetCount === 1 ? 'asset was' : 'assets were'} not imported`);
+      deckMessage = `Imported “${fileName}”: ${details.join(', ')}.${storageWarning}${hasWarnings ? ' Review the import warnings before continuing.' : ''}`;
+    } catch (error) {
+      if (marp) {
+        for (const name of addedThemes.reverse()) {
+          try {
+            marp.removeLocalTheme(name);
+          } catch (rollbackError) {
+            console.warn('Could not roll back an imported local theme:', rollbackError);
+          }
+        }
+      }
+      projectImportError = error instanceof Error
+        ? error.message
+        : 'The project could not be imported. The current source and themes are unchanged.';
+    } finally {
+      projectImportBusy = false;
+    }
+  }
+
   async function downloadBundle(): Promise<void> {
     if (handoutBusy) return;
     handoutBusy = true;
@@ -2237,6 +2421,13 @@ Replace this starter text with your first slide.
     onchange={handleLegacyFileChange}
     hidden
   />
+  <input
+    bind:this={projectImportInput}
+    type="file"
+    accept=".zip,application/zip"
+    onchange={handleProjectImportFileChange}
+    hidden
+  />
   <header class="app-header">
     <div class="app-brand">
       <p class="app-eyebrow">Authoring workspace</p>
@@ -2273,6 +2464,7 @@ Replace this starter text with your first slide.
           <p class="menu-note">Drafts stay in this browser on this device. Export to keep another copy.</p>
           <button type="button" class="menu-item" onclick={() => openConfirmation('new')} disabled={!draftReady}>New deck…</button>
           <button type="button" class="menu-item" onclick={openFilePicker} disabled={!draftReady}>Open Markdown or JSON…</button>
+          <button type="button" class="menu-item" onclick={openProjectImportPicker} disabled={!draftReady}>Open authoring project (.zip)…</button>
           <button type="button" class="menu-item" onclick={openLegacyPicker} disabled={!draftReady}>Convert legacy deck…</button>
           <button type="button" class="menu-item" onclick={openDeckSettings} disabled={!draftReady}>Deck settings…</button>
           <button type="button" class="menu-item" onclick={() => void openDeckDesign()} disabled={!draftReady}>Deck design…</button>
@@ -3424,6 +3616,112 @@ Replace this starter text with your first slide.
             disabled={projectBusy || !projectConsent}
           >
             {projectBusy ? 'Preparing authoring project…' : 'Save authoring project (.zip)'}
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog
+    bind:this={projectImportDialog}
+    class="help-dialog migration-dialog"
+    aria-labelledby="project-import-heading"
+    aria-describedby="project-import-description"
+    onclose={handleProjectImportClosed}
+    onclick={handleProjectImportBackdrop}
+  >
+    <div class="help-form">
+      <header class="help-header">
+        <h2 id="project-import-heading" tabindex="-1">Review authoring project import</h2>
+        <button type="button" class="button" onclick={() => projectImportDialog?.close()}>Close</button>
+      </header>
+      <!-- A scrollable dialog body is a keyboard-reachable scroll region. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="project-import-description">
+          Preview only. Nothing changes until you choose Apply imported project. Applying replaces the current draft,
+          keeps a recovery copy and registers any local themes from the archive. The archive on disk is untouched.
+        </p>
+        {#if projectImportSummary}
+          <p class="migration-summary">
+            <strong>{projectImportSummary.fileName}</strong>
+            · <code>{projectImportSummary.deckPath}</code>
+            · {projectImportSummary.lineCount} lines · {projectImportSummary.bytes} bytes
+          </p>
+          {#if projectImportSummary.assets.length === 0}
+            <p class="migration-unchanged">Exact Markdown and local theme CSS will be imported. No local asset files were found in the archive.</p>
+          {:else}
+            <div class="metadata-error">
+              <p>
+                This archive contains {projectImportSummary.assets.length} local asset
+                {projectImportSummary.assets.length === 1 ? 'file' : 'files'}. This import slice applies exact Markdown and local theme CSS only;
+                asset files are not imported yet, so relative images may not display in Marp Live. The exact source remains usable in VS Code or Marp CLI,
+                and the archive on disk is untouched.
+              </p>
+            </div>
+            <div class="settings-checkbox">
+              <input
+                id="project-import-consent"
+                type="checkbox"
+                bind:checked={projectImportConsent}
+                aria-describedby="project-import-description"
+              />
+              <label for="project-import-consent">
+                I understand that {projectImportSummary.assets.length} local asset
+                {projectImportSummary.assets.length === 1 ? 'file will' : 'files will'} not be imported and relative images may not display here.
+              </label>
+            </div>
+          {/if}
+
+          <h3>Local themes</h3>
+          {#if projectImportSummary.themes.length === 0}
+            <p class="settings-hint">No local theme CSS in the archive. Built-in Marp themes remain available.</p>
+          {:else}
+            <ul class="migration-warnings">
+              {#each projectImportSummary.themes as theme (theme.path)}
+                <li><code>{theme.path}</code>{theme.name ? ` — ${theme.name}` : ' — no @theme name found'} ({theme.bytes} bytes)</li>
+              {/each}
+            </ul>
+          {/if}
+
+          <h3>Archive assets</h3>
+          {#if projectImportSummary.assets.length === 0}
+            <p class="settings-hint">No project assets in the archive.</p>
+          {:else}
+            <ul class="migration-warnings">
+              {#each projectImportSummary.assets as asset (asset.path)}
+                <li><code>{asset.path}</code> — {asset.mimeType}, {asset.bytes} bytes</li>
+              {/each}
+            </ul>
+          {/if}
+
+          {#if projectImportSummary.warnings.length > 0}
+            <h3>Warnings</h3>
+            <ul class="migration-warnings">
+              {#each projectImportSummary.warnings as warning, warningIndex (warningIndex)}
+                <li>{warning}</li>
+              {/each}
+            </ul>
+          {/if}
+
+          <h3>Source preview</h3>
+          <p class="settings-hint">The first part of the archived Markdown. It may contain private speaker notes.</p>
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div class="migration-diff" role="group" aria-label="Preview of archived Markdown source" tabindex="0">
+            <pre>{projectImportSummary.sourcePreview}</pre>
+          </div>
+        {/if}
+        {#if projectImportError}
+          <p class="global-error" role="alert">{projectImportError}</p>
+        {/if}
+        <div class="confirm-actions">
+          <button
+            type="button"
+            class="button button--primary"
+            onclick={() => void applyProjectImport()}
+            disabled={projectImportBusy || !projectImportSummary || (projectImportSummary.assets.length > 0 && !projectImportConsent)}
+          >
+            {projectImportBusy ? 'Importing project…' : 'Apply imported project'}
           </button>
         </div>
       </div>
