@@ -170,7 +170,7 @@ KaTeX emitted `.katex` with MathML plus an `annotation` containing the TeX for b
 No manual accessibility, visual, print-to-projector or assistive-technology pass was performed for any v5/plugin variant. That remains an explicit gap, not a pass:
 
 - Use the [manual test plan](accessibility-manual-tests.md) and its [AT scenarios](accessibility-manual-tests.md#L71) when a candidate build exists.
-- Compare math output with NVDA/VoiceOver, including inline expressions split across SVG fragments; inspect Mermaid accessible names/descriptions with multiple diagrams and forced colors/zoom; inspect Shiki code in light/dark/custom themes; and run the existing [M-EXPORT-01](accessibility-manual-tests.md#L233) and [M-MARPV5-01](accessibility-manual-tests.md#L269) print/export and migration checks.
+- Compare math output with NVDA/VoiceOver, including inline expressions split across SVG fragments; inspect Mermaid accessible names/descriptions with multiple diagrams and forced colors/zoom; inspect Shiki code in light/dark/custom themes; and run the existing [M-EXPORT-01](accessibility-manual-tests.md#L234) and [M-MARPV5-01](accessibility-manual-tests.md#L270) print/export and migration checks.
 - The native fixture, theme, privacy, and diagnostic expectations remain tracked in #59. The fixture-level results here are automated evidence only; no WCAG/ATAG claim is made.
 - #59's “nightly/scheduled or opt-in prerelease plugin matrix” acceptance is addressed here only as an **opt-in** harness, not a scheduled CI job. The stable production contract and 1.30 MB cap remain unchanged.
 - VS Code, Marp CLI v5/plugin comparison, PDF/PPTX parity and broader Mermaid syntax coverage were not executed. Those are future evidence, not inferred from these results.

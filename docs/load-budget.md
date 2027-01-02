@@ -40,21 +40,21 @@ pnpm measure --check --json artifacts/load-measurements.json
   editor page. It was added with the Marp Core v5 migration; v4 shipped code
   highlighting inside its Core chunk, so there was no comparable lazy request.
 
-## Current snapshot — Marp Core v5.1.0 (1 January 2027)
+## Current snapshot — Marp Core v5.1.0 and project asset management (2 January 2027)
 
 Three-run medians from `pnpm build && pnpm measure`, on the same machine and
 configuration described above:
 
 | Scenario | Requests | Encoded body bytes | Median ms |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 8 | 967,727 | 1,041 |
-| Warm reload (same context) | 1 | 0 (127 network bytes) | 928 |
-| Audience, cold | 8 | 915,209 | 644 |
-| Presenter, cold | 8 | 918,491 | 648 |
-| First Mermaid diagram, after load | 15 | 140,687 | 882 |
-| First highlighted code block, after load | 1 | 1,437,935 | 869 |
-| Inline math, after load | 0 | 0 | 404 |
-| 60-slide update | 0 | 0 | 545 |
+| Editor, cold | 8 | 969,420 | 1,018 |
+| Warm reload (same context) | 1 | 0 (127 network bytes) | 918 |
+| Audience, cold | 8 | 915,264 | 674 |
+| Presenter, cold | 8 | 918,546 | 649 |
+| First Mermaid diagram, after load | 15 | 140,687 | 884 |
+| First highlighted code block, after load | 1 | 1,437,935 | 849 |
+| Inline math, after load | 0 | 0 | 400 |
+| 60-slide update | 0 | 0 | 542 |
 
 These are the current enforced values. The historical tables below record the
 measurements at each earlier slice and are not current route counts.
@@ -131,7 +131,7 @@ bytes** (8,999,227 decoded bytes; the chunk is 8,999,227 raw bytes, or about
 1.44 MB encoded). The same chunk is not requested for Mermaid-only, math-only,
 unlabelled or indented code.
 
-A cold code deck pays the base editor route plus this increment: 967,727 +
+A cold code deck pays the base editor route plus this increment: 969,420 +
 1,437,935 = about 2.41 MB and 9 requests at this build. The enforced code
 budget is **1 request and 1,500,000 encoded body bytes**; it was added with the
 migration so future grammar growth is visible. The browser suite also verifies
@@ -170,13 +170,16 @@ the presentation appearance canvas and route-title refinement adds 126; the expo
 The Marp Core v5 migration moved those routes to editor **966,528**, audience
 **914,365** and presenter **917,702** encoded body bytes at **8 requests each**.
 The subsequent project-theme-assets slice adds 1,199 editor bytes, 844 audience
-bytes and 789 presenter bytes, moving the current routes to editor **967,727**,
+bytes and 789 presenter bytes, moving those routes to editor **967,727**,
 audience **915,209** and presenter **918,491** at **8 requests each**. The
-unchanged 1.30 MB cap leaves **332,273 bytes** of editor headroom (384,791
-audience, 381,509 presenter). The editor is 330,621 bytes below its previous
-1,298,348 route; audience and presenter are 331,455 and 331,521 bytes below
-their previous routes. All are well below the original 1,351,186 baseline. No
-route budget increase was needed; the only new enforced budget is the
+project-asset manager slice then adds 1,693 editor bytes and 55 bytes to each
+session route, moving the current values to editor **969,420**, audience
+**915,264** and presenter **918,546** at **8 requests each**. The unchanged
+1.30 MB cap leaves **330,580 bytes** of editor headroom (384,736 audience,
+381,454 presenter). The editor is 328,928 bytes below its previous 1,298,348
+route; audience and presenter are 331,400 and 331,466 bytes below their previous
+routes. All are well below the original 1,351,186 baseline. No route budget
+increase was needed; the only new enforced budget is the
 incremental code scenario above. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table

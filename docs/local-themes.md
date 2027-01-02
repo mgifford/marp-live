@@ -157,7 +157,8 @@ produces an explicit provenance warning and is never inferred or invented.
   revalidation and cleanup, unavailable storage, quota failures and the total
   size limit without dropping session themes.
 - Current route-byte cost and budgets are recorded in [load budget](load-budget.md);
-  after the Marp Core v5 migration and the project-theme-assets slice the current
-  cold routes are editor **967,727**, audience **915,209** and presenter
-  **918,491** bytes at **8 requests each**, still under the unchanged 1.30 MB
-  cap with **332,273 bytes** of editor headroom.
+  after the Marp Core v5 migration, the project-theme-assets slice and the
+  project-asset manager upgrade, the current cold routes are editor **969,420**,
+  audience **915,264** and presenter **918,546** bytes at **8 requests each**,
+  still under the unchanged 1.30 MB cap with **330,580 bytes** of editor
+  headroom.

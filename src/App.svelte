@@ -23,6 +23,7 @@
     saveLayoutPreferences,
   } from '$lib/layout';
   import type { ThemePreference, WorkspacePane } from '$lib/layout';
+  import type { ProjectAssetSetSummary } from '$lib/project-assets';
   import { loadPersistedLocalThemes, savePersistedLocalThemes } from '$lib/local-theme-storage';
   import {
     MAX_IMPORT_BYTES,
@@ -92,7 +93,7 @@
     | 'unavailable'
     | 'error';
 
-  type DestructiveKind = 'new' | 'reset' | 'clear-all';
+  type DestructiveKind = 'new' | 'reset' | 'clear-all' | 'delete-asset-set';
   type RecoveryReason = 'new-deck' | 'import' | 'reset' | 'migration';
   type MetadataErrorField = 'durationMinutes' | 'lang';
 
@@ -300,6 +301,7 @@ Replace this starter text with your first slide.
   let fileInput: HTMLInputElement | undefined = $state();
   let confirmDialog: HTMLDialogElement | undefined = $state();
   let confirmKind = $state<DestructiveKind | null>(null);
+  let confirmAssetSet = $state<ProjectAssetSetSummary | null>(null);
   let confirmError = $state('');
   let confirmBusy = $state(false);
   let confirmLauncher: HTMLElement | null = null;
@@ -374,6 +376,12 @@ Replace this starter text with your first slide.
   let projectError = $state('');
   let projectNotice = $state('');
   let projectImportDialog: HTMLDialogElement | undefined = $state();
+  let assetManagerDialog: HTMLDialogElement | undefined = $state();
+  let assetManagerLauncher: HTMLElement | null = null;
+  let assetManagerSets = $state<ProjectAssetSetSummary[]>([]);
+  let assetManagerBusy = $state(false);
+  let assetManagerError = $state('');
+  let assetManagerNotice = $state('');
   let projectImportInput: HTMLInputElement | undefined = $state();
   let projectFolderInput: HTMLInputElement | undefined = $state();
   let projectImportLauncher: HTMLElement | null = null;
@@ -1996,6 +2004,7 @@ Replace this starter text with your first slide.
 
   function handleConfirmClosed(): void {
     confirmKind = null;
+    confirmAssetSet = null;
     confirmError = '';
     confirmLauncher?.focus();
     confirmLauncher = null;
@@ -2003,6 +2012,100 @@ Replace this starter text with your first slide.
 
   function handleConfirmBackdrop(event: MouseEvent): void {
     if (event.target === confirmDialog) confirmDialog?.close();
+  }
+
+  function formatAssetSetDate(timestamp: number): string {
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return 'unknown time';
+    try {
+      return new Date(timestamp).toLocaleString();
+    } catch {
+      return 'unknown time';
+    }
+  }
+
+  function formatProjectAssetBytes(bytes: number): string {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 bytes';
+    if (bytes < 1024) return `${Math.round(bytes)} bytes`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function describeAssetSet(set: ProjectAssetSetSummary): string {
+    const assets = `${set.assetCount} ${set.assetCount === 1 ? 'asset' : 'assets'} (${formatProjectAssetBytes(set.totalBytes)})`;
+    const retention = [
+      set.isCurrent ? 'Current project' : 'Not current',
+      set.sessionReferences > 0
+        ? `used by ${set.sessionReferences} saved ${set.sessionReferences === 1 ? 'session' : 'sessions'}`
+        : 'no saved session references',
+    ].join(', ');
+    return `${assets} — ${retention}.`;
+  }
+
+  function describeAssetSetPaths(set: ProjectAssetSetSummary): string {
+    const shown = set.assetPaths.slice(0, 4).join(', ');
+    return set.assetPaths.length > 4 ? `${shown}, and ${set.assetPaths.length - 4} more` : shown;
+  }
+
+  function describeAssetSetDeletion(set: ProjectAssetSetSummary): string {
+    const parts = [`This removes the stored project asset set created ${formatAssetSetDate(set.createdAt)} (${describeAssetSet(set)}) from this browser.`];
+    if (set.isCurrent) {
+      parts.push('It is the current project set; the editor will stop loading its project images and theme assets after deletion.');
+    }
+    if (set.sessionReferences > 0) {
+      parts.push(`It is referenced by ${set.sessionReferences} saved ${set.sessionReferences === 1 ? 'session' : 'sessions'}; those references will be cleared and those sessions will open without those project assets.`);
+    } else {
+      parts.push('It is not referenced by a saved audience or presenter session.');
+    }
+    parts.push('The Markdown source and registered theme CSS are not changed. Export the authoring project first if you need a portable copy.');
+    return parts.join(' ');
+  }
+
+  function openProjectAssetManager(): void {
+    if (!draftReady) return;
+    assetManagerLauncher = advancedDetails?.querySelector<HTMLElement>('summary') ?? null;
+    if (fileDetails) fileDetails.open = false;
+    if (advancedDetails) advancedDetails.open = false;
+    assetManagerError = '';
+    assetManagerNotice = '';
+    assetManagerSets = [];
+    assetManagerDialog?.showModal();
+    queueMicrotask(() => assetManagerDialog?.querySelector<HTMLElement>('#asset-manager-heading')?.focus());
+    void refreshProjectAssetManager();
+  }
+
+  async function refreshProjectAssetManager(): Promise<void> {
+    assetManagerBusy = true;
+    assetManagerError = '';
+    try {
+      const { listProjectAssetSets } = await import('$lib/project-assets');
+      assetManagerSets = await listProjectAssetSets();
+    } catch (error) {
+      console.warn('Could not read stored project assets:', error);
+      assetManagerSets = [];
+      assetManagerError = error instanceof Error
+        ? error.message
+        : 'Stored project assets could not be read from this browser.';
+    } finally {
+      assetManagerBusy = false;
+    }
+  }
+
+  function handleProjectAssetManagerClosed(): void {
+    assetManagerError = '';
+    assetManagerNotice = '';
+    assetManagerBusy = false;
+    assetManagerSets = [];
+    assetManagerLauncher?.focus();
+    assetManagerLauncher = null;
+  }
+
+  function handleProjectAssetManagerBackdrop(event: MouseEvent): void {
+    if (event.target === assetManagerDialog) assetManagerDialog?.close();
+  }
+
+  function confirmDeleteProjectAssetSet(set: ProjectAssetSetSummary): void {
+    confirmAssetSet = set;
+    openConfirmation('delete-asset-set');
   }
 
   async function clearAllLocalDataAndReload(): Promise<void> {
@@ -2037,6 +2140,36 @@ Replace this starter text with your first slide.
     confirmBusy = true;
     confirmError = '';
     try {
+      if (confirmKind === 'delete-asset-set') {
+        const target = confirmAssetSet;
+        if (!target) throw new Error('No project asset set was selected.');
+        const { deleteProjectAssetSet, loadCurrentProjectAssets } = await import('$lib/project-assets');
+        const result = await deleteProjectAssetSet(target.id);
+        const current = await loadCurrentProjectAssets();
+        projectAssets = current.dataUrls;
+        projectAssetSetId = current.id;
+        projectStoredAssets = current.assets.map(asset => ({
+          path: asset.path,
+          mimeType: asset.mimeType,
+          bytes: asset.bytes,
+        }));
+        projectAssetsRevision += 1;
+        if (current.warning) deckMessage = current.warning;
+
+        let message = `Deleted the stored asset set with ${target.assetCount} ${target.assetCount === 1 ? 'asset' : 'assets'}.`;
+        if (result.clearedCurrent) message += ' The current project asset association was cleared.';
+        if (result.removedSessionReferences > 0) {
+          message += ` Removed ${result.removedSessionReferences} saved ${result.removedSessionReferences === 1 ? 'session reference' : 'session references'}.`;
+        }
+        if (result.warning) message += ` ${result.warning}`;
+        assetManagerNotice = message;
+        confirmAssetSet = null;
+        confirmLauncher = null;
+        confirmDialog?.close();
+        await refreshProjectAssetManager();
+        assetManagerDialog?.querySelector<HTMLElement>('#asset-manager-heading')?.focus();
+        return;
+      }
       if (confirmKind === 'new') await replaceDeck(NEW_DECK_MARKDOWN, 'new-deck');
       else if (confirmKind === 'reset') await replaceDeck(defaultMarkdown, 'reset');
       else if (confirmKind === 'clear-all') await clearAllLocalDataAndReload();
@@ -2659,6 +2792,7 @@ Replace this starter text with your first slide.
           <button type="button" class="button" onclick={openSlideLayoutCheck} disabled={!draftReady || !canPresent}>Check slide layout…</button>
           <button type="button" class="button" onclick={resetLayout}>Reset layout</button>
           <hr class="menu-divider" />
+          <button type="button" class="button" onclick={openProjectAssetManager} disabled={!draftReady}>Manage project assets…</button>
           <button type="button" class="button" onclick={() => openConfirmation('reset')} disabled={!draftReady}>Reset to starter deck…</button>
           <button type="button" class="button" onclick={() => openConfirmation('clear-all')} disabled={!draftReady}>Clear all local data…</button>
         </div>
@@ -3020,6 +3154,70 @@ Replace this starter text with your first slide.
   </dialog>
 
   <dialog
+    bind:this={assetManagerDialog}
+    class="help-dialog settings-dialog"
+    aria-labelledby="asset-manager-heading"
+    aria-describedby="asset-manager-description"
+    onclose={handleProjectAssetManagerClosed}
+    onclick={handleProjectAssetManagerBackdrop}
+  >
+    <div class="help-form">
+      <header class="help-header">
+        <h2 id="asset-manager-heading" tabindex="-1">Project asset storage</h2>
+        <button type="button" class="button" onclick={() => assetManagerDialog?.close()}>Close</button>
+      </header>
+      <!-- A scrollable dialog body is a keyboard-reachable scroll region. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="help-body" tabindex="0">
+        <p id="asset-manager-description">
+          Stored project asset sets stay in this browser. The current set and sets referenced by saved
+          audience or presenter sessions are kept automatically; unreferenced sets are pruned when a
+          project is saved or its current association is cleared. Deleting a set removes its stored
+          media and clears saved session references to it. The Markdown source and local theme CSS are unchanged.
+        </p>
+        <div class="asset-manager-toolbar">
+          <button type="button" class="button" onclick={() => void refreshProjectAssetManager()} disabled={assetManagerBusy}>Refresh list</button>
+        </div>
+        {#if assetManagerError}
+          <p class="global-error" role="alert">{assetManagerError}</p>
+        {/if}
+        <p class="settings-hint" role="status" aria-live="polite">
+          {assetManagerBusy ? 'Loading stored project asset sets…' : assetManagerNotice}
+        </p>
+        {#if !assetManagerBusy && !assetManagerError && assetManagerSets.length === 0}
+          <p>No stored project asset sets.</p>
+        {/if}
+        {#if assetManagerSets.length > 0}
+          <ul class="asset-set-list">
+            {#each assetManagerSets as set (set.id)}
+              <li class="asset-set-item">
+                <div>
+                  <h3>Project asset set created {formatAssetSetDate(set.createdAt)}</h3>
+                  <p class="settings-hint">{describeAssetSet(set)}</p>
+                  {#if set.assetPaths.length > 0}
+                    <p class="settings-hint">Files: {describeAssetSetPaths(set)}</p>
+                  {/if}
+                </div>
+                <div class="asset-set-actions">
+                  <button
+                    type="button"
+                    class="button button--danger"
+                    aria-label={`Delete project asset set created ${formatAssetSetDate(set.createdAt)}: ${describeAssetSet(set)}`}
+                    onclick={() => confirmDeleteProjectAssetSet(set)}
+                    disabled={assetManagerBusy}
+                  >
+                    Delete…
+                  </button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </div>
+  </dialog>
+
+  <dialog
     bind:this={confirmDialog}
     class="help-dialog confirm-dialog"
     aria-labelledby="confirm-heading"
@@ -3034,7 +3232,9 @@ Replace this starter text with your first slide.
             ? 'Create a new deck?'
             : confirmKind === 'reset'
               ? 'Reset to the starter deck?'
-              : 'Clear all local data?'}
+              : confirmKind === 'delete-asset-set'
+                ? 'Delete project asset set?'
+                : 'Clear all local data?'}
         </h2>
         <button type="button" class="button" onclick={() => confirmDialog?.close()}>Cancel</button>
       </header>
@@ -3050,6 +3250,10 @@ Replace this starter text with your first slide.
             The current deck will be replaced by the original starter deck. A recovery copy of
             the previous draft is kept on this device until dismissed or another action
             replaces it. Export first if you need a permanent copy.
+          {:else if confirmKind === 'delete-asset-set'}
+            {confirmAssetSet
+              ? describeAssetSetDeletion(confirmAssetSet)
+              : 'This removes the selected stored project asset set from this browser.'}
           {:else}
             This removes the saved draft, its recovery copy and layout preferences from this
             browser only. Unrelated origin data is left alone. Export the current deck first
@@ -3060,7 +3264,9 @@ Replace this starter text with your first slide.
           <p class="confirm-error" role="alert">{confirmError}</p>
         {/if}
         <div class="confirm-actions">
-          <button type="button" class="button" onclick={exportMarkdown}>Export Markdown first</button>
+          {#if confirmKind !== 'delete-asset-set'}
+            <button type="button" class="button" onclick={exportMarkdown}>Export Markdown first</button>
+          {/if}
           <button
             type="button"
             class="button button--danger"
@@ -3073,7 +3279,9 @@ Replace this starter text with your first slide.
                 ? 'Create new deck'
                 : confirmKind === 'reset'
                   ? 'Reset deck'
-                  : 'Clear all local data'}
+                  : confirmKind === 'delete-asset-set'
+                    ? 'Delete asset set'
+                    : 'Clear all local data'}
           </button>
         </div>
       </div>
@@ -4516,7 +4724,8 @@ Replace this starter text with your first slide.
     margin-top: 0.9rem;
   }
 
-  .local-theme-list {
+  .local-theme-list,
+  .asset-set-list {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
@@ -4525,25 +4734,37 @@ Replace this starter text with your first slide.
     list-style: none;
   }
 
-  .local-theme-item {
+  .local-theme-item,
+  .asset-set-item {
     padding: 0.6rem 0.7rem;
     border: 1px solid var(--border);
     border-radius: 0.35rem;
     background-color: var(--surface-subtle);
   }
 
-  .local-theme-item h3 {
+  .local-theme-item h3,
+  .asset-set-item h3 {
     margin: 0;
     font-size: 0.95rem;
     overflow-wrap: anywhere;
   }
 
-  .local-theme-item .settings-hint {
+  .local-theme-item .settings-hint,
+  .asset-set-item .settings-hint {
     margin-top: 0.25rem;
   }
 
-  .local-theme-item .button {
+  .local-theme-item .button,
+  .asset-set-item .button {
     margin-top: 0;
+  }
+
+  .asset-manager-toolbar {
+    margin-top: 0.6rem;
+  }
+
+  .asset-set-actions {
+    margin-top: 0.5rem;
   }
 
   .local-theme-actions {

@@ -114,6 +114,6 @@ needed to publish Marp Live's public audience HTML.
   the repository [README](../README.md).
 - No GitHub Pages repository, workflow run or live site was created by this
   slice. Treat deployment as **Not executed** manual evidence.
-- Public audience quality still needs the [M-EXPORT-01](accessibility-manual-tests.md#L233)
+- Public audience quality still needs the [M-EXPORT-01](accessibility-manual-tests.md#L234)
   and related manual accessibility checks; publishing does not establish WCAG
   or ATAG conformance.

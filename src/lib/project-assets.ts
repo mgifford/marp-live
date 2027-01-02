@@ -40,6 +40,24 @@ export interface SaveProjectAssetSetResult {
   warning: string | null;
 }
 
+export interface ProjectAssetSetSummary {
+  id: string;
+  createdAt: number;
+  totalBytes: number;
+  assetCount: number;
+  assetPaths: string[];
+  isCurrent: boolean;
+  sessionReferences: number;
+}
+
+export interface DeleteProjectAssetSetResult {
+  deleted: boolean;
+  clearedCurrent: boolean;
+  removedSessionReferences: number;
+  sessionsUpdated: boolean;
+  warning: string | null;
+}
+
 function assetSetId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -151,22 +169,47 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function sessionAssetSetIds(): Set<string> {
-  const ids = new Set<string>();
+function sessionAssetSetReferenceCounts(): Map<string, number> {
+  const counts = new Map<string, number>();
   try {
     const raw = globalThis.localStorage?.getItem(AUDIENCE_SESSIONS_KEY);
-    if (!raw) return ids;
+    if (!raw) return counts;
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return ids;
+    if (!Array.isArray(parsed)) return counts;
     for (const session of parsed) {
       if (!session || typeof session !== 'object') continue;
       const id = (session as { assetSetId?: unknown }).assetSetId;
-      if (isSafeAssetSetId(id)) ids.add(id);
+      if (isSafeAssetSetId(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
   } catch {
     // Invalid session storage is ignored; it cannot safely identify retained sets.
   }
-  return ids;
+  return counts;
+}
+
+function sessionAssetSetIds(): Set<string> {
+  return new Set(sessionAssetSetReferenceCounts().keys());
+}
+
+function removeSessionAssetSetReferences(id: string): { removed: number; persisted: boolean } {
+  try {
+    const raw = globalThis.localStorage?.getItem(AUDIENCE_SESSIONS_KEY);
+    if (!raw) return { removed: 0, persisted: true };
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return { removed: 0, persisted: false };
+    let removed = 0;
+    for (const session of parsed) {
+      if (!session || typeof session !== 'object') continue;
+      if ((session as { assetSetId?: unknown }).assetSetId !== id) continue;
+      delete (session as { assetSetId?: unknown }).assetSetId;
+      removed += 1;
+    }
+    if (removed === 0) return { removed: 0, persisted: true };
+    globalThis.localStorage?.setItem(AUDIENCE_SESSIONS_KEY, JSON.stringify(parsed));
+    return { removed, persisted: true };
+  } catch {
+    return { removed: 0, persisted: false };
+  }
 }
 
 function removeUnreferenced(transaction: IDBTransaction, keepIds: ReadonlySet<string>): Promise<number> {
@@ -330,6 +373,91 @@ export async function loadCurrentProjectAssets(): Promise<LoadedProjectAssetSet>
     };
   }
   return loaded;
+}
+
+/** List stored project asset sets with retention metadata for explicit management. */
+export async function listProjectAssetSets(): Promise<ProjectAssetSetSummary[]> {
+  const current = readPointer();
+  const sessionReferences = sessionAssetSetReferenceCounts();
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openAssetDatabase();
+    const transaction = database.transaction(PROJECT_ASSET_STORE_NAME, 'readonly');
+    const records = await requestResult(transaction.objectStore(PROJECT_ASSET_STORE_NAME).getAll()) as unknown[];
+    const sets: ProjectAssetSetSummary[] = [];
+    for (const value of records) {
+      if (!value || typeof value !== 'object') continue;
+      const record = value as Partial<StoredProjectAssetSet>;
+      if (record.version !== PROJECT_ASSET_SET_VERSION || !isSafeAssetSetId(record.id) || !Array.isArray(record.assets)) continue;
+      const assets: ProjectAssetInput[] = [];
+      for (const stored of record.assets) {
+        const asset = asStoredAsset(stored);
+        if (!asset) break;
+        assets.push(asset);
+      }
+      if (assets.length !== record.assets.length) continue;
+      sets.push({
+        id: record.id,
+        createdAt: typeof record.createdAt === 'number' && Number.isFinite(record.createdAt) ? record.createdAt : 0,
+        totalBytes: assets.reduce((total, asset) => total + asset.bytes.length, 0),
+        assetCount: assets.length,
+        assetPaths: assets.map(asset => asset.path).sort(),
+        isCurrent: record.id === current,
+        sessionReferences: sessionReferences.get(record.id) ?? 0,
+      });
+    }
+    return sets.sort((a, b) => {
+      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+      return b.createdAt - a.createdAt || a.id.localeCompare(b.id);
+    });
+  } catch (error) {
+    console.warn('Could not list stored project assets:', error);
+    throw new Error('Stored project assets could not be read from this browser.', { cause: error });
+  } finally {
+    database?.close();
+  }
+}
+
+/**
+ * Delete one stored project asset set on explicit request. If it is current or
+ * referenced by saved presentation sessions, those references are cleared so a
+ * future session does not silently point at a missing record.
+ */
+export async function deleteProjectAssetSet(id: string): Promise<DeleteProjectAssetSetResult> {
+  if (!isSafeAssetSetId(id)) throw new Error('The project asset set id is not valid.');
+  const wasCurrent = readPointer() === id;
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openAssetDatabase();
+    const transaction = database.transaction(PROJECT_ASSET_STORE_NAME, 'readwrite');
+    const done = transactionDone(transaction);
+    transaction.objectStore(PROJECT_ASSET_STORE_NAME).delete(id);
+    await done;
+  } catch (error) {
+    console.warn('Could not delete the project asset set:', error);
+    throw new Error('The project asset set could not be deleted from this browser.', { cause: error });
+  } finally {
+    database?.close();
+  }
+
+  const warnings: string[] = [];
+  let clearedCurrent = false;
+  if (wasCurrent) {
+    clearPointer();
+    clearedCurrent = readPointer() === null;
+    if (!clearedCurrent) warnings.push('The current-project pointer could not be cleared.');
+  }
+  const sessionUpdate = removeSessionAssetSetReferences(id);
+  if (!sessionUpdate.persisted) {
+    warnings.push('Saved presentation session references could not be updated.');
+  }
+  return {
+    deleted: true,
+    clearedCurrent,
+    removedSessionReferences: sessionUpdate.removed,
+    sessionsUpdated: sessionUpdate.persisted,
+    warning: warnings.length > 0 ? warnings.join(' ') : null,
+  };
 }
 
 /** Clear the current project association without deleting retained session asset sets. */
