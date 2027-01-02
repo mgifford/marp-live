@@ -237,6 +237,7 @@ weekly/Dependabot follow-up. See [module boundaries](docs/module-boundaries.md) 
 [handout and notes](docs/handout-and-notes.md) for the accessible text handout and opt-in speaker-material export,
 [print and PDF](docs/print-and-pdf.md) for 1-up/4-up layouts, print constraints and Marp CLI guidance,
 [project interchange](docs/project-interchange.md) for editable authoring-project ZIP export, local theme/asset handoff and VS Code/CLI guidance,
+[GitHub Pages handoff](docs/github-pages-handoff.md) for the optional public-only Pages workflow template, privacy checks and subpath guidance,
 [offline bundle](docs/export-bundle.md) for deterministic ZIP contents, manifest checksums, asset allowlists and ODP/PPTX feasibility,
 [load budget](docs/load-budget.md) for the
 repeatable Playwright method, measured transfers and enforced budgets, and
