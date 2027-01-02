@@ -127,23 +127,23 @@ three-run medians:
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 7 → 8 | 1,298,348 → 967,727 | 1,080 → 1,041 |
-| Audience, cold | 7 → 8 | 1,246,664 → 915,209 | 687 → 644 |
-| Presenter, cold | 7 → 8 | 1,250,012 → 918,491 | 695 → 648 |
-| First Mermaid diagram, after load | 15 → 15 | 140,642 → 140,687 | 903 → 882 |
-| First highlighted code block, after load | 0 → 1 | 0 → 1,437,935 | — → 869 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 392 → 404 |
-| 60-slide update | 0 → 0 | 0 → 0 | 546 → 545 |
+| Editor, cold | 7 → 8 | 1,298,348 → 969,420 | 1,080 → 1,018 |
+| Audience, cold | 7 → 8 | 1,246,664 → 915,264 | 687 → 674 |
+| Presenter, cold | 7 → 8 | 1,250,012 → 918,546 | 695 → 649 |
+| First Mermaid diagram, after load | 15 → 15 | 140,642 → 140,687 | 903 → 884 |
+| First highlighted code block, after load | 0 → 1 | 0 → 1,437,935 | — → 849 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 392 → 400 |
+| 60-slide update | 0 → 0 | 0 → 0 | 546 → 542 |
 
 Timings are recorded for context and are noisy; bytes and requests are
 deterministic and gated. The current full gate passes **216 Vitest tests and
-118 Playwright Chromium tests**, lint, type-check, production build, load
+119 Playwright Chromium tests**, lint, type-check, production build, load
 budget, audit and SBOM.
 
-The cold editor route is about **331,000 bytes smaller** and leaves **332,273
-bytes** under the unchanged 1.30 MB cap. Audience and presenter leave 384,791
-and 381,509 bytes respectively. The trade-off is the code road: a cold code deck pays the
-967,727-byte editor route plus the 1,437,935-byte Shiki chunk (about 2.41 MB and
+The cold editor route is about **329,000 bytes smaller** and leaves **330,580
+bytes** under the unchanged 1.30 MB cap. Audience and presenter leave 384,736
+and 381,454 bytes respectively. The trade-off is the code road: a cold code deck pays the
+969,420-byte editor route plus the 1,437,935-byte Shiki chunk (about 2.41 MB and
 9 requests in total). That incremental code budget is now enforced at **1 request
 and 1,500,000 encoded body bytes**. MathJax is in the always-loaded `marp-core`
 chunk, so math after load adds no request; a math-only or Mermaid-only deck does
