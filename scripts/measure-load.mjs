@@ -122,6 +122,8 @@ const plainDeck = `# Plain deck\n\nA short deck with no diagrams or math.\n\n---
 
 const diagramDeck = `# Diagram\n\n\`\`\`mermaid\ngraph LR\n  A[Markdown] --> B[Slides]\n\`\`\``;
 
+const codeDeck = `# Code\n\n\`\`\`js\nconst answer = 42;\n\`\`\``;
+
 const mathDeck = `# Math\n\nEuler: $e^{i\\pi}+1=0$`;
 
 const longDeck = Array.from({ length: 60 }, (_, index) =>
@@ -191,6 +193,7 @@ try {
 
   const scenarios = [
     { name: 'diagram', deck: diagramDeck, ready: frame => frame.locator('img.mermaid-diagram').first() },
+    { name: 'code', deck: codeDeck, ready: frame => frame.locator('section pre.shiki.marp-shiki code.language-js').first() },
     { name: 'math', deck: mathDeck, ready: frame => frame.locator('section .MathJax').first() },
     { name: 'long-60', deck: longDeck, ready: frame => frame.locator('section').nth(59) },
   ];
@@ -236,6 +239,7 @@ try {
     const budgets = {
       'plain-cold': { requests: 8, encodedBodyBytes: 1_300_000 },
       diagram: { requests: 16, encodedBodyBytes: 150_000 },
+      code: { requests: 1, encodedBodyBytes: 1_500_000 },
       math: { requests: 0, encodedBodyBytes: 0 },
       'long-60': { requests: 0, encodedBodyBytes: 0 },
       'warm-reload': { requests: 1, networkBytes: 2_000 },

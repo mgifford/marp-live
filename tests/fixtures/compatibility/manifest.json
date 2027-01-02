@@ -3,7 +3,7 @@
   "name": "marp-live-compatibility-contract",
   "description": "Shared native Marp compatibility fixtures for Marp Live and the pinned official Marp CLI.",
   "versions": {
-    "marpCore": "4.4.0",
+    "marpCore": "5.1.0",
     "marpCli": "4.5.1"
   },
   "fixtures": [
@@ -175,7 +175,7 @@
     "docs/examples/custom-theme.md"
   ],
   "tools": {
-    "marpCore": "4.4.0",
+    "marpCore": "5.1.0",
     "marpCli": "4.5.1",
     "node": "22.23.5",
     "browserForCliHtml": "none (HTML conversion uses Node, no browser)"

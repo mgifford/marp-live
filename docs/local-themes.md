@@ -3,7 +3,8 @@
 Status: the validated in-memory registry and accessible Deck design dialog
 controls are implemented, and validated themes persist across reload in the
 browser. Registered CSS can be downloaded again through **Save CSS**.
-Associated assets and editable project interchange are not wired yet.
+Authoring-project interchange is implemented separately; associated theme
+assets/fonts remain follow-up work.
 
 ## API and lifecycle
 
@@ -87,6 +88,19 @@ work; this slice deliberately rejects them instead of producing broken or
 silently fetched resources. No network fetch or external script execution is
 performed by registration.
 
+### Code themes after the Marp Core v5 migration
+
+Marp Core **5.1.0** highlights labelled code with Shiki. Highlighted blocks are
+`pre.shiki.marp-shiki` with `span.line` children and
+`--marp-shiki-*` CSS variables instead of highlight.js `.hljs-*` classes. A
+registered local theme that only styles `.hljs-*` will no longer colour code
+tokens. Update it to set the Shiki variables or target the new markup; the
+mapping and example are in [the v5 migration guide](marp-v5-migration.md#shiki-code-and-themes).
+The live theme's `style`/CSS can set those variables on `section` or the code
+block. The existing Mermaid 10 adapter still wraps its diagram in an `<img>`
+with an alternative label. The default light/dark code palette, custom local
+themes and enhanced-contrast modes still need manual visual and AT review.
+
 The rendered HTML keeps the existing sandbox and CSP. A theme's author and
 license come only from its `@author`/`@license` metadata; missing metadata
 produces an explicit provenance warning and is never inferred or invented.
@@ -95,8 +109,10 @@ produces an explicit provenance warning and is never inferred or invented.
 
 - No preview/undo history for theme-registry changes beyond the current
   immediate preview.
-- No export of registered CSS, theme asset bundling, project archive or
-  `.vscode/settings.json`/`.marprc` generation.
+- Theme-associated assets/fonts, a per-theme asset picker and bundled theme
+  asset packaging remain follow-up work. Registered CSS export, authoring-project
+  archives and `.vscode/settings.json`/`.marprc.yml` generation are covered by
+  [project interchange](project-interchange.md).
 - No automatic reading of an external file or directory; callers must pass CSS
   explicitly. The compatibility harness therefore still records the default
   fallback for `theme.css` unless a test explicitly registers it.
@@ -122,6 +138,7 @@ produces an explicit provenance warning and is never inferred or invented.
   revalidation and cleanup, unavailable storage, quota failures and the total
   size limit without dropping session themes.
 - Current route-byte cost and budgets are recorded in [load budget](load-budget.md);
-  with the registry, manager UI and persistence the current cold routes are
-  editor **1,298,348**, audience **1,246,664** and presenter **1,250,012** bytes,
-  still under the unchanged 1.30 MB cap with **1,652 bytes** of editor headroom.
+  after the Marp Core v5 migration the current cold routes are editor
+  **966,528**, audience **914,365** and presenter **917,702** bytes at **8
+  requests each**, still under the unchanged 1.30 MB cap with **333,472 bytes**
+  of editor headroom.

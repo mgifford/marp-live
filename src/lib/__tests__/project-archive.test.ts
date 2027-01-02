@@ -115,6 +115,9 @@ describe('editable authoring project archive', () => {
     });
     const readme = decode(files['README.md']);
     expect(readme).toContain('@marp-team/marp-cli@4.5.1');
+    expect(readme).toContain('Marp Core 5.1.0');
+    expect(readme).toContain('curated MathJax + Shiki setup');
+    expect(readme).toContain('full` entrypoint');
     expect(readme).toContain('--theme-set ./themes');
     expect(readme).toContain('.marprc.yml');
     expect(readme).toContain('--allow-local-files');

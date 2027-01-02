@@ -90,13 +90,71 @@ it('renders inline math with the upgraded Marp renderer', async () => {
   expect(doc.querySelector('section')?.innerHTML).toContain('class="MathJax"');
 });
 
-it('labels MathJax images with the source expression as a text alternative', async () => {
+it('labels each MathJax container with one source expression and hides its SVG fragments', async () => {
   const html = await renderMarp('# Math\n\nEuler: $e^{i\\pi}+1=0$\n\n$$a^2+b^2=c^2$$');
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const images = Array.from(doc.querySelectorAll('.MathJax svg[role="img"]'));
-  expect(images).toHaveLength(2);
-  expect(images[0].getAttribute('aria-label')).toBe('Math: e^{i\\pi}+1=0');
-  expect(images[1].getAttribute('aria-label')).toBe('Math: a^2+b^2=c^2');
+  const containers = Array.from(doc.querySelectorAll('.MathJax'));
+  expect(containers).toHaveLength(2);
+  expect(containers.map(container => container.getAttribute('role'))).toEqual(['img', 'img']);
+  expect(containers.map(container => container.getAttribute('aria-label'))).toEqual([
+    'Math: e^{i\\pi}+1=0',
+    'Math: a^2+b^2=c^2',
+  ]);
+  const fragments = Array.from(doc.querySelectorAll('.MathJax svg[role="img"]'));
+  expect(fragments.length).toBeGreaterThanOrEqual(2);
+  expect(fragments.every(fragment => fragment.getAttribute('aria-hidden') === 'true')).toBe(true);
+});
+
+it('highlights language-labeled code with Shiki CSS variables while keeping Mermaid fences extractable', async () => {
+  const html = await renderMarp([
+    '# Code and diagram',
+    '',
+    '```typescript',
+    'const answer = 42;',
+    '```',
+    '',
+    '```mermaid',
+    'flowchart LR',
+    '  A --> B',
+    '```',
+  ].join('\n'));
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const code = doc.querySelector('pre.shiki.marp-shiki > code.language-typescript');
+  expect(code).not.toBeNull();
+  expect(code?.querySelectorAll('.line').length).toBeGreaterThanOrEqual(1);
+  expect(code?.textContent).toContain('const answer = 42;');
+  const shikiSource = Array.from(doc.querySelectorAll('pre.shiki')).map(pre => pre.outerHTML).join('\n');
+  expect(shikiSource).toContain('--marp-shiki-');
+  expect(shikiSource).not.toContain('hljs-');
+
+  const mermaid = doc.querySelector('pre > code.language-mermaid');
+  expect(mermaid).not.toBeNull();
+  expect(mermaid?.textContent).toContain('flowchart LR');
+  expect(mermaid?.textContent).toContain('A --> B');
+});
+
+it('does not load Shiki cost for Mermaid-only, unlabeled or indented code', async () => {
+  const cases = [
+    '```mermaid\nflowchart LR\n  A --> B\n```',
+    '```\nconst plainFence = 1;\n```',
+    '    const indented = 1;\n    const secondLine = 2;',
+  ];
+  for (const markdown of cases) {
+    const doc = new DOMParser().parseFromString(await renderMarp(`# Plain code\n\n${markdown}`), 'text/html');
+    expect(doc.querySelector('pre.shiki')).toBeNull();
+    expect(doc.querySelector('section')?.innerHTML).not.toContain('--marp-shiki-');
+    expect(doc.querySelector('section pre code')?.textContent).toMatch(/flowchart LR|plainFence|indented/);
+  }
+});
+
+it('highlights a language-labeled fence nested in a list', async () => {
+  const doc = new DOMParser().parseFromString(
+    await renderMarp('# Nested\n\n- Example:\n\n  ```js\n  const nested = true;\n  ```'),
+    'text/html',
+  );
+  const code = doc.querySelector('pre.shiki.marp-shiki > code.language-js');
+  expect(code).not.toBeNull();
+  expect(code?.textContent).toContain('const nested = true;');
 });
 
 it('keeps emoji as text instead of requesting Twemoji from a CDN', async () => {

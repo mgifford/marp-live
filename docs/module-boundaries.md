@@ -5,6 +5,12 @@ Status: the behavior-preserving implementation slices of #51 (1–7) are merged;
 [module dependency map](module-dependency-map.md) for the consolidated
 dependency graph, final before/after timings and contract/evidence index.
 
+> **Historical scope:** the load figures on this page record the #51 slices.
+> The later Marp Core v5 migration changes the current routes: all cold routes
+> are at **8 requests**, with editor **966,528**, audience **914,365** and
+> presenter **917,702** encoded body bytes. See [the current load budget](load-budget.md)
+> and [the v5 migration guide](marp-v5-migration.md) for current values.
+
 ## Starting evidence
 
 At the beginning of this slice `src/main.ts` statically imported `App.svelte`, `AudienceApp.svelte` and `PresenterApp.svelte`; all three HTML entry pages (`index.html`, `audience/index.html`, `presenter/index.html`) loaded that one module and picked the Svelte component from the mount-target id. As a result the audience and presenter routes downloaded almost the whole editor startup graph (about 1.29 MB each cold).

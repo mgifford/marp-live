@@ -61,6 +61,53 @@ npx @marp-team/marp-cli@4.5.1 --pptx --allow-local-files -- deck.md
 
 If you pass `--no-config-file`, add `--theme-set ./themes` explicitly (only needed when local themes were included). `--allow-local-files` is an upstream security opt-in, not a default; use it only with source and assets you trust. `--pptx` is a picture-based conversion and `--pptx-editable` remains upstream experimental; neither is claimed as an accessible editable output here. See [print and PDF](print-and-pdf.md) and the official Marp CLI documentation for your installed version.
 
+### Marp Core v5 and the CLI
+
+Marp Live now renders with Marp Core **5.1.0**. Marp CLI 4.5.1, the version pinned by the compatibility contract and generated README, normally bundles Core 4.4.0. In this repository the CLI detects the locally installed Core 5.1.0 and resolves `@marp-team/marp-core/full` when available. That entrypoint registers a different plugin set from Marp Live's curated MathJax + Shiki setup and can attempt Pele-based Mermaid rendering; an extracted project archive has no `node_modules`, so running the generated commands outside this repository normally uses the CLI's bundled v4 engine instead.
+
+The generated README includes this version caveat. To build with v5 and the same curated plugins as Marp Live, work in the extracted project:
+
+1. Install the matching local Core and plugin peers. This was verified in an otherwise empty project folder and leaves no `package.json` behind:
+
+   ```sh
+   npm install --no-save --no-package-lock \
+     @marp-team/marp-core@5.1.0 shiki@4.8.3 @mathjax/src@4.1.3 \
+     @mathjax/mathjax-bbm-font-extension@4.1.3 \
+     @mathjax/mathjax-bboldx-font-extension@4.1.3 \
+     @mathjax/mathjax-dsfont-font-extension@4.1.3 \
+     @mathjax/mathjax-mhchem-font-extension@4.1.3
+   ```
+
+2. Add `marp-live-engine.mjs` beside `deck.md`:
+
+   ```js
+   import { Marp } from '@marp-team/marp-core';
+   import mathjax from '@marp-team/marp-core/plugins/mathjax';
+   import shiki from '@marp-team/marp-core/plugins/shiki';
+
+   export default (options = {}) => {
+     const marp = new Marp({
+       ...options,
+       html: false,
+       script: false,
+       emoji: { shortcode: true, unicode: true },
+     });
+     marp.use(mathjax());
+     marp.use(shiki());
+     return marp;
+   };
+   ```
+
+3. Run the CLI with that engine. The included `.marprc.yml` still auto-loads the local theme:
+
+   ```sh
+   npx --yes @marp-team/marp-cli@4.5.1 --engine ./marp-live-engine.mjs -- deck.md
+   ```
+
+4. Confirm the version banner reports `@marp-team/marp-core v5.1.0`. The v5 engine leaves Mermaid fences as source for the app's browser adapter, rather than enabling Pele. Without the engine, the CLI resolves Core's `full` entrypoint and may log a missing-Pele error when the deck contains Mermaid.
+
+The same local-install requirement applies to PDF/PPTX commands: add `--engine ./marp-live-engine.mjs` before the conversion flags when v5 parity matters. Marp for VS Code has its own bundled engine; its v5 availability and output remain a manual check, not inferred from the CLI.
+
 For VS Code, open the extracted folder as the workspace and use **Marp for VS Code**. The included `.vscode/settings.json` registers relative theme paths through `markdown.marp.themes`; the archive does not install the extension, change user/global settings or enable untrusted HTML.
 
 For an optional GitHub Pages handoff, the README says to build HTML and publish only the generated public output with its referenced assets. Do not publish `deck.md` or this exact authoring archive when they contain speaker notes or private comments; a public repository can still expose committed source even if Pages publishes a subdirectory. The README does not create a workflow, repository, credentials or remote writes.
@@ -71,7 +118,7 @@ For an optional GitHub Pages handoff, the README says to build HTML and publish 
 - Browser coverage: [`tests/browser/project-archive.spec.ts`](../tests/browser/project-archive.spec.ts) downloads a real project ZIP, checks exact source/theme/asset/settings/README/manifest contents, verifies the explicit consent gate, missing-reference warning, unsupported-asset recovery, focus restoration and axe WCAG checks.
 - Import unit coverage: [`src/lib/__tests__/project-archive-import.test.ts`](../src/lib/__tests__/project-archive-import.test.ts) covers stored and deflate entries, exact UTF-8/BOM source, root-Markdown selection, binary asset retention, warnings, traversal, duplicates, symlinks, encryption, CRC failures, expansion limits, unsupported compression, theme validation and folder filtering/relative paths. [`project-assets.test.ts`](../src/lib/__tests__/project-assets.test.ts) covers reference normalization and data-URL maps; `marp.test.ts` covers renderer-only asset resolution; `audience.test.ts` covers the optional asset-set id.
 - Browser coverage in [`tests/browser/project-import.spec.ts`](../tests/browser/project-import.spec.ts) covers a real export → preview → apply cycle, theme re-registration, relative-image resolution in editor/audience/presenter, reload, Undo/Redo, exact asset-free import, unreadable archive errors, focus restoration, axe, folder import and Clear all local data removing asset sets.
-- Real CLI checks at these slices: an archive generated from the shared #59 project fixture (with `compat-fixture` theme and its SVG) was extracted and converted with **Marp CLI 4.5.1**. The current check ran `pnpm dlx @marp-team/marp-cli@4.5.1 -- deck.md` with no `--theme-set` or `--no-config-file`; the generated `.marprc.yml` auto-loaded `themeSet: ./themes`, the output used the included theme and referenced `assets/accessibility-mark.svg`, and no remote request was needed. This is a fixture check, not a universal export or manual VS Code result.
+- Real CLI checks at these slices: an archive generated from the shared #59 project fixture (with `compat-fixture` theme and its SVG) was extracted and converted with **Marp CLI 4.5.1**. The default check ran with no `--theme-set` or `--no-config-file`; the generated `.marprc.yml` auto-loaded `themeSet: ./themes`, the output used the included theme and referenced `assets/accessibility-mark.svg`. After the v5 migration, a fresh project folder with the same theme/config, local Core 5.1.0 + Shiki/MathJax peers and `marp-live-engine.mjs` converted cleanly with `npx --yes @marp-team/marp-cli@4.5.1 --engine ./marp-live-engine.mjs -- deck.md`: the version banner reported the user-installed Core 5.1.0, the theme auto-loaded, output contained Shiki markup and labelled MathJax, and the Mermaid fence stayed source. This is a fixture check, not a universal export or manual VS Code result.
 - **Not yet implemented:** associated local theme assets/fonts; optional per-set asset management UI; and the optional Pages workflow/template. The VS Code preview and broader CLI/PDF/PPTX fidelity still need a real manual check. #54 remains open.
 - **Current limitations:** Undo/Redo and the recovery banner restore Markdown history, but they do not rewind the current project asset-set association; starting a new/reset/imported deck clears the association. Unreferenced sets are pruned automatically, while sets referenced by saved audience/presenter snapshots are retained until those sessions are evicted or **Clear all local data** is used.
 - No new dependency, network fetch, service, credentials requirement, CSP weakening or arbitrary runtime plugin was introduced. Load-budget and manual-test evidence are tracked alongside the slice.

@@ -10,6 +10,7 @@ const root = process.cwd();
 const compatibilityRoot = path.join(root, 'tests', 'fixtures', 'compatibility');
 const manifest = JSON.parse(readFileSync(path.join(compatibilityRoot, 'manifest.json'), 'utf8'));
 const cliSpec = `@marp-team/marp-cli@${manifest.versions.marpCli}`;
+const cliEngine = path.join(root, 'tests', 'compat', 'marp-live-engine.mjs');
 const tempRoot = mkdtempSync(path.join(tmpdir(), 'marp-live-compat-'));
 const dlxCacheRoot = process.env.XDG_CACHE_HOME ?? path.join(tempRoot, 'pnpm-cache');
 mkdirSync(dlxCacheRoot, { recursive: true });
@@ -35,7 +36,7 @@ function versionOutput(): string {
 
 function runCli(fixture: { id: string; path: string; themeSet?: string }): string {
   const output = path.join(tempRoot, `${fixture.id}.html`);
-  const args = ['--no-config-file'];
+  const args = ['--no-config-file', '--engine', cliEngine];
   if (fixture.themeSet) args.push('--theme-set', path.join(compatibilityRoot, fixture.themeSet));
   args.push('-o', output, '--', path.join(compatibilityRoot, fixture.path));
   const result = runDlx(args);
@@ -116,8 +117,8 @@ describe('Marp compatibility contract', () => {
         cliVersionOutput: cliVersion,
         node: process.version,
         marpLiveCommit: process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
-        execution: 'Vitest/jsdom for Marp Live; official Marp CLI HTML conversion in Node (no browser for HTML)',
-        cliInvocation: `pnpm dlx ${cliSpec} (isolated, dev-only, not in the app dependency graph)`,
+        execution: 'Vitest/jsdom for Marp Live; official Marp CLI HTML conversion in Node (no browser for HTML), using the installed Marp Core v5',
+        cliInvocation: `pnpm dlx ${cliSpec} with --engine tests/compat/marp-live-engine.mjs (isolated, dev-only, not in the app dependency graph)`,
       },
       fixtures: [] as unknown[],
       reusedFixtures: manifest.existingFixtures.map((relativePath: string) => {
@@ -125,14 +126,14 @@ describe('Marp compatibility contract', () => {
         return { path: relativePath, bytes: bytes.length, sha256: hash(bytes) };
       }),
       intentionalDifferences: [
-        'Marp Live does not import external --theme-set CSS yet (#54); the theme-css fixture verifies that the official CLI applies compat-fixture while Marp Live falls back and preserves the source.',
+        'The compatibility harness does not auto-load external --theme-set CSS; the theme-css fixture verifies that the official CLI applies compat-fixture while Marp Live falls back and preserves the source. Explicit local-theme registration is covered separately (#54).',
         'Mermaid is an optional Marp Live browser enhancement; this jsdom comparison verifies the shared mermaid fence remains in source and does not require rendered geometry equality.',
         'Generated HTML structure and CSS are intentionally not compared byte-for-byte; only normalized semantic fields are compared.',
       ],
       notClaimed: [
         'No pixel, font-stack or screenshot equivalence across tools.',
         'No Marp for VS Code manual comparison; it remains untested.',
-        'No PR/pre-release plugin matrix in this stable contract.',
+        'The opt-in v5/plugin matrix lives outside this stable contract (#55).',
         'No ATAG/WCAG conformance claim from automated fixtures.',
       ],
     };

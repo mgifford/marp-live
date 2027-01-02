@@ -47,6 +47,17 @@ npx @marp-team/marp-cli@latest deck.md --pptx --pptx-editable
 - Upstream conversion reads the Markdown and its theme/assets; it is not our audience projection. Do not pass an original deck expecting speaker notes to be silently excluded. A local files option (`--allow-local-files`) exists but upstream warns it can be a security risk; prefer self-contained/public assets and explicitly trust only local input.
 - **Browser handout/print is the better default** for a quick accessible text handout, opt-in speaker cards, private audience data boundaries and no install. Keep CLI as a documented upstream handoff for genuine PDF/PPTX needs. If integrated later it should be opt-in and report its browser/LibreOffice/font/theme requirements; no new browser dependency was added in this slice.
 
+### Marp Core v5 note
+
+Marp Live now renders with Marp Core **5.1.0**. The `@latest` CLI commands above
+normally resolve the CLI's bundled Core 4.x. If the project also has a local
+Core 5.1.0 install, the CLI selects Core's `full` entrypoint, whose plugin set
+differs from Marp Live's curated MathJax + Shiki setup. Check the CLI version
+banner and output; see [the v5 migration guide](marp-v5-migration.md#cli-and-vs-code-handoff)
+and [project handoff](project-interchange.md#marp-core-v5-and-the-cli) for the
+verified local-engine v5 setup. These CLI commands remain upstream feasibility
+guidance, not an in-app PDF/PPTX export route.
+
 ## Remaining
 
-ODP and integrated PPTX/PDF remain future/feasibility work. ZIP bundling and the full asset manifest are next (slice F). No Marp CLI conversion was executed here, so its claims are upstream documentation, not our test evidence.
+ODP and integrated PPTX/PDF remain future/feasibility work. ZIP bundling and the full asset manifest are covered separately in [export inventory](export-inventory.md). CLI conversions executed in this repository are limited to the fixture checks recorded in the compatibility and project-handoff evidence; broader deck/PDF/PPTX fidelity remains unverified.

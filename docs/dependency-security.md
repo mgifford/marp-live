@@ -6,6 +6,31 @@ Snapshot: 2026-12-28, pnpm 10.28.0, Node.js 22.23.5, lockfile on main
 below after changing dependencies; this is a point-in-time record, not a claim
 that future advisories do not exist.
 
+## Marp Core v5 migration snapshot (1 January 2027)
+
+Snapshot: Marp Core v5 migration branch, pnpm 10.28.0, Node.js 22.23.5. This
+supersedes the 28 December 2026 totals below for the current lockfile.
+
+- `pnpm audit --json` reports **0 critical, 0 high, 0 moderate, 0 low** across
+  **421 dependency entries**.
+- `pnpm audit --audit-level high` (production and development) and `pnpm audit
+  --prod --audit-level high` both exit 0.
+- `pnpm sbom` writes **420 components**: **196 production** and **224
+  development-only**.
+- The migration adds exact direct dependencies: `@marp-team/marp-core@5.1.0`,
+  `shiki@4.8.3`, `@mathjax/src@4.1.3` and the four MathJax font extensions at
+  4.1.3. `mermaid` remains `^10.9.8`; `yaml` is unchanged. The old Core 4
+  highlight.js path is no longer in the graph.
+- The existing `katex` 0.18.2 override is still active for Core 5.1.0 and
+  Mermaid 10.9.8; the `@xmldom/xmldom` 0.9.12 override is still used by
+  `@mathjax/src` 4.1.3 → `speech-rule-engine`. Neither override was removed or
+  widened, and no audit ignore or exception was added.
+
+The full gate and SBOM are re-run after the migration; see [the migration
+guide](marp-v5-migration.md) for the behavioural and load evidence. This
+snapshot is point-in-time advisory data, not a guarantee about future
+advisories.
+
 ## Baseline (main at 9fbd5f8)
 
 `pnpm audit --json` reported **50 high-or-critical and 39 moderate-or-low
@@ -74,18 +99,19 @@ maintainers own that follow-up; Dependabot will surface new ranges.
 pnpm install --frozen-lockfile
 pnpm audit --json
 pnpm audit --audit-level high
+pnpm audit --prod --audit-level high
 pnpm sbom      # writes artifacts/marp-live.cdx.json (CycloneDX 1.5)
 ```
 
-The last generated SBOM contained 368 components: 142 production and 226
-development-only. CI uploads the SBOM and load measurements as the
-`dependency-and-load-evidence` artifact.
+At the 28 December snapshot the generated SBOM contained 368 components: 142
+production and 226 development-only. CI uploads the SBOM and load measurements
+as the `dependency-and-load-evidence` artifact.
 
 ## Snapshot interpretation after #28
 
-`pnpm audit --json` metadata reports 369 dependency entries and zero
-vulnerabilities. A fresh `pnpm sbom` artifact contains 368 components: 142
-production and 226 development-only. The audit count is the package-manager
+At that snapshot `pnpm audit --json` metadata reported 369 dependency entries
+and zero vulnerabilities, and a fresh `pnpm sbom` artifact contained 368
+components: 142 production and 226 development-only. The audit count is the package-manager
 dependency total; the CycloneDX component list is deduplicated by
 `name@version`. Neither field is an advisory total, so this is not an
 inconsistency. No advisories remain, including the earlier high/critical

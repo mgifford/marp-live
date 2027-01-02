@@ -35,6 +35,41 @@ function createMarp(Marp: MarpCore): MarpInstance {
   });
 }
 
+type MarkdownToken = { type?: string; info?: string; children?: MarkdownToken[] };
+
+/**
+ * Marp Core v5 highlights only fenced code with a language, so inspect the
+ * real Markdown tokens instead of guessing from lines. This also finds fences
+ * nested in lists or block quotes, and avoids loading Shiki for unlabeled,
+ * indented or Mermaid-only code.
+ */
+function shouldLoadShiki(marp: MarpInstance, markdown: string): boolean {
+  const tokens = marp.markdown.parse(markdown, {}) as MarkdownToken[];
+  const stack = [...tokens];
+  while (stack.length) {
+    const token = stack.pop();
+    if (!token) continue;
+    if (token.type === 'fence') {
+      const language = (token.info ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+      if (language && language !== 'mermaid') return true;
+    }
+    if (token.children?.length) stack.push(...token.children);
+  }
+  return false;
+}
+
+async function createRenderMarp(Marp: MarpCore, markdown: string): Promise<MarpInstance> {
+  const marp = createMarp(Marp);
+  const mathjax = await import('@marp-team/marp-core/plugins/mathjax');
+  marp.use(mathjax.default());
+  if (shouldLoadShiki(marp, markdown)) {
+    const shiki = await import('@marp-team/marp-core/plugins/shiki');
+    marp.use(shiki.default());
+  }
+  applyLocalThemes(marp);
+  return marp;
+}
+
 function parsePixels(value: string | undefined): number {
   const parsed = Number.parseInt(value ?? '', 10);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -157,8 +192,7 @@ function metadataText(value: unknown): string | null {
 /** Single typed boundary around official Marp Core. No DOM or review policy belongs here. */
 export async function renderNativeMarp(markdown: string): Promise<NativeMarpRender> {
   const Marp = await getMarpClass();
-  const marp = createMarp(Marp);
-  applyLocalThemes(marp);
+  const marp = await createRenderMarp(Marp, markdown);
   const result = marp.render(markdown);
   const slideTokens = (marp as unknown as { lastSlideTokens?: DeckToken[][] }).lastSlideTokens ?? [];
   return { html: result.html, css: result.css, comments: result.comments, slideTokens };
