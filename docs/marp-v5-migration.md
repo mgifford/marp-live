@@ -136,7 +136,7 @@ three-run medians:
 | 60-slide update | 0 → 0 | 0 → 0 | 546 → 545 |
 
 Timings are recorded for context and are noisy; bytes and requests are
-deterministic and gated. The current full gate passes **213 Vitest tests and
+deterministic and gated. The current full gate passes **216 Vitest tests and
 118 Playwright Chromium tests**, lint, type-check, production build, load
 budget, audit and SBOM.
 
