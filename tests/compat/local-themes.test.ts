@@ -5,13 +5,19 @@ import {
   clearLocalThemes,
   getMarpThemeCatalog,
   registerLocalTheme,
+  renderDeck,
+  renderAudienceMarp,
   renderMarp,
 } from '../../src/lib/marp';
+import { buildProjectAssetDataUrls } from '../../src/lib/project-assets';
 
 const root = process.cwd();
 const compatibilityRoot = path.join(root, 'tests', 'fixtures', 'compatibility');
 const themeCss = readFileSync(path.join(compatibilityRoot, 'project', 'theme.css'), 'utf8');
 const themeDeck = readFileSync(path.join(compatibilityRoot, 'project', 'theme-css.md'), 'utf8');
+const assetThemeCss = readFileSync(path.join(compatibilityRoot, 'theme-assets', 'themes', 'asset-fixture.css'), 'utf8');
+const assetThemeDeck = readFileSync(path.join(compatibilityRoot, 'theme-assets', 'deck.md'), 'utf8');
+const assetSvg = readFileSync(path.join(compatibilityRoot, 'theme-assets', 'assets', 'accessibility-mark.svg'));
 
 describe('shared compatibility theme registration', () => {
   beforeEach(() => clearLocalThemes());
@@ -40,5 +46,34 @@ describe('shared compatibility theme registration', () => {
     expect(html).toContain('#0b4fa8');
     expect(html).toContain('Theme CSS fixture');
     expect(html).not.toContain('THEME_CSS_PRIVATE_NOTE');
+  });
+
+  it('resolves relative theme assets only for a project-imported theme and keeps its CSS source exact', async () => {
+    await expect(registerLocalTheme(assetThemeCss, { sourceName: 'asset-fixture.css' }))
+      .rejects.toMatchObject({ code: 'local-asset-reference' });
+
+    const record = await registerLocalTheme(assetThemeCss, {
+      sourceName: 'themes/asset-fixture.css',
+      sourcePath: 'themes/asset-fixture.css',
+    });
+    expect(record.sourcePath).toBe('themes/asset-fixture.css');
+    expect(record.css).toBe(assetThemeCss);
+
+    const { dataUrls } = buildProjectAssetDataUrls([{
+      path: 'assets/accessibility-mark.svg',
+      mimeType: 'image/svg+xml',
+      bytes: new Uint8Array(assetSvg),
+    }]);
+    const rendered = await renderDeck(assetThemeDeck, 'light', undefined, false, { projectAssets: dataUrls });
+    expect(rendered.html).toContain('data:image/svg+xml;base64,');
+    expect(rendered.html).not.toContain("url('../assets/accessibility-mark.svg')");
+    const audienceHtml = await renderAudienceMarp(assetThemeDeck, 'light', dataUrls);
+    expect(audienceHtml).toContain('data:image/svg+xml;base64,');
+    expect(audienceHtml).not.toContain("url('../assets/accessibility-mark.svg')");
+    expect(record.css).toBe(assetThemeCss);
+
+    const withoutAssets = await renderDeck(assetThemeDeck, 'light', undefined, false, { projectAssets: new Map() });
+    expect(withoutAssets.html).not.toContain("url('../assets/accessibility-mark.svg')");
+    expect(withoutAssets.html).toContain('data:,');
   });
 });

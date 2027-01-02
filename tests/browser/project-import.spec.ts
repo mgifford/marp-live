@@ -119,6 +119,33 @@ async function projectAssetSetCount(page: Page): Promise<number> {
   }));
 }
 
+function readZip(bytes: Uint8Array): Record<string, Uint8Array> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= 0; i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('No ZIP end-of-central-directory record');
+  const count = view.getUint16(eocd + 10, true);
+  let position = view.getUint32(eocd + 16, true);
+  const files: Record<string, Uint8Array> = {};
+  for (let index = 0; index < count; index += 1) {
+    const size = view.getUint32(position + 24, true);
+    const nameLength = view.getUint16(position + 28, true);
+    const extraLength = view.getUint16(position + 30, true);
+    const commentLength = view.getUint16(position + 32, true);
+    const offset = view.getUint32(position + 42, true);
+    const name = new TextDecoder().decode(bytes.slice(position + 46, position + 46 + nameLength));
+    const dataStart = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+    files[name] = bytes.slice(dataStart, dataStart + size);
+    position += 46 + nameLength + extraLength + commentLength;
+  }
+  return files;
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
   await page.goto('./');
@@ -313,4 +340,58 @@ test('Authoring project folder import reads supported local files and resolves r
   await dialog.getByRole('button', { name: 'Apply imported project', exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(await projectAssetSetCount(page)).toBe(2);
+});
+
+test('Authoring project import resolves theme-relative assets and exports stored assets without rewriting theme CSS', async ({ page }) => {
+  const folder = path.resolve('tests/fixtures/compatibility/theme-assets');
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  const dialog = page.getByRole('dialog', { name: 'Review authoring project import' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('themes/asset-fixture.css');
+  await expect(dialog).toContainText('assets/accessibility-mark.svg');
+  await expect(dialog.getByRole('button', { name: 'Apply imported project', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Apply imported project', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const source = await readFile(path.join(folder, 'deck.md'), 'utf8');
+  const editor = page.getByRole('textbox', { name: 'Markdown source' });
+  await expect(editor).toHaveValue(source);
+  await expect(page.getByRole('alert')).toContainText('1 local asset stored in this browser');
+  await waitForDeck(page);
+  const frame = page.frameLocator('iframe[title="Slide preview"]');
+  await expect(frame.locator('section h1')).toHaveText('Theme asset fixture', { timeout: 30000 });
+  await expect(frame.locator('section').first()).toHaveAttribute('data-theme', 'asset-fixture');
+  expect(await frame.locator('section').first().evaluate(element => getComputedStyle(element).backgroundImage))
+    .toContain('data:image/svg+xml;base64,');
+
+  await page.locator('details.file-menu summary').click();
+  const htmlDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export audience HTML (.html)', exact: true }).click();
+  const htmlDownload = await htmlDownloadPromise;
+  const exportedHtml = await readFile(await htmlDownload.path() as string, 'utf8');
+  expect(exportedHtml).toContain('data:image/svg+xml;base64,');
+  expect(exportedHtml).not.toContain("url('../assets/accessibility-mark.svg')");
+
+  await page.locator('details.file-menu summary').click();
+  await page.getByRole('button', { name: 'Save authoring project…', exact: true }).click();
+  const exportDialog = page.getByRole('dialog', { name: 'Authoring project archive' });
+  await expect(exportDialog).toBeVisible();
+  await expect(exportDialog).toContainText('1 stored project asset from the current browser project will be included automatically');
+  await exportDialog.getByLabel(/I understand this authoring project/).check();
+  const downloadPromise = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: 'Save authoring project (.zip)' }).click();
+  const download = await downloadPromise;
+  const zip = readZip(new Uint8Array(await readFile(await download.path() as string)));
+  const themeCss = await readFile(path.join(folder, 'themes', 'asset-fixture.css'), 'utf8');
+  const asset = await readFile(path.join(folder, 'assets', 'accessibility-mark.svg'));
+  expect(new TextDecoder().decode(zip['themes/asset-fixture.css'])).toBe(themeCss);
+  expect(new TextDecoder().decode(zip['assets/accessibility-mark.svg'])).toBe(asset.toString('utf8'));
+  expect(new TextDecoder().decode(zip['deck.md'])).toBe(source);
+  expect(new TextDecoder().decode(zip['.marprc.yml'])).toBe('themeSet: ./themes\nhtml: false\n');
+  const manifest = JSON.parse(new TextDecoder().decode(zip['manifest.json'])) as {
+    assets: { path: string }[];
+    unbundledReferences: string[];
+  };
+  expect(manifest.assets).toEqual([expect.objectContaining({ path: 'assets/accessibility-mark.svg' })]);
+  expect(manifest.unbundledReferences).toEqual([]);
 });

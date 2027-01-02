@@ -180,6 +180,7 @@ export async function buildExportBundle(
   markdown: string,
   rawOptions: unknown,
   assets: readonly BundleAssetInput[] = [],
+  projectAssets?: ReadonlyMap<string, string>,
 ): Promise<ExportBundleResult> {
   const options = normalizeHandoutOptions(rawOptions);
   const hasSpeakerMaterial = options.notes || options.resources || options.script;
@@ -198,7 +199,7 @@ export async function buildExportBundle(
   const publicSource = rewriteMarkdownImages(rendered.audienceMarkdown, assetByBase);
   const publicSourceBytes = encoder.encode(publicSource);
   // Reuse the public projection already derived above; a second projection pass would be redundant.
-  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false);
+  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, { projectAssets });
   const publicHtml = await stableNonce(rewriteHtmlAssets(publicRender.html, assetByBase));
   const renderedHandout = { deck: rendered.deck, publicHtml: publicRender.html };
   const publicHandout = await stableNonce(rewriteHtmlAssets(buildHandoutDocumentFromRendered(renderedHandout, {

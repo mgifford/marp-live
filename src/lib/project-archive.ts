@@ -1,4 +1,5 @@
 import { exportFileName, safeExportStem } from './export-names';
+import { collectThemeAssetReferences, normalizeThemeSourcePath } from './theme-css';
 import { createStoredZip } from './zip';
 
 export const PROJECT_ARCHIVE_FORMAT = 'marp-live-project';
@@ -19,7 +20,8 @@ export type ProjectArchiveErrorCode =
   | 'invalid-path'
   | 'duplicate-path'
   | 'ambiguous-asset'
-  | 'empty-theme';
+  | 'empty-theme'
+  | 'invalid-theme-reference';
 
 export class ProjectArchiveError extends Error {
   readonly code: ProjectArchiveErrorCode;
@@ -33,6 +35,7 @@ export class ProjectArchiveError extends Error {
 export interface ProjectThemeInput {
   name: string;
   css: string;
+  sourcePath?: string | null;
   author?: string | null;
   license?: string | null;
   imports?: readonly string[];
@@ -210,14 +213,20 @@ function themeClosure(themeName: string, themes: readonly ProjectThemeInput[]): 
 function themeFilePaths(themes: readonly ProjectThemeInput[]): Map<string, string> {
   const used = new Set<string>();
   const paths = new Map<string, string>();
-  for (const theme of themes) {
-    const base = safeExportStem(theme.name, '');
-    let candidate = `themes/${base}.css`;
+  const unique = (preferred: string): string => {
+    const directory = preferred.slice(0, preferred.lastIndexOf('/') + 1);
+    const base = preferred.slice(directory.length).replace(/\.css$/i, '');
+    let candidate = preferred;
     for (let suffix = 2; used.has(candidate.toLowerCase()); suffix += 1) {
-      candidate = `themes/${base}-${suffix}.css`;
+      candidate = `${directory}${base}-${suffix}.css`;
     }
     used.add(candidate.toLowerCase());
-    paths.set(theme.name, candidate);
+    return candidate;
+  };
+  for (const theme of themes) {
+    const preserved = theme.sourcePath ? normalizeThemeSourcePath(theme.sourcePath) : null;
+    const preferred = preserved ?? `themes/${safeExportStem(theme.name, '')}.css`;
+    paths.set(theme.name, unique(preferred));
   }
   return paths;
 }
@@ -225,11 +234,12 @@ function themeFilePaths(themes: readonly ProjectThemeInput[]): Map<string, strin
 async function prepareAssets(
   markdown: string,
   assets: readonly ProjectAssetInput[],
+  themeReferences: readonly string[] = [],
 ): Promise<{ prepared: ProjectAssetArtifact[]; contents: Map<string, Uint8Array>; references: string[] }> {
   if (assets.length > PROJECT_LIMITS.maxFiles) {
     throw new ProjectArchiveError('too-many-assets', `Select at most ${PROJECT_LIMITS.maxFiles} local assets for one project archive.`);
   }
-  const references = collectRelativeReferences(markdown);
+  const references = [...new Set([...collectRelativeReferences(markdown), ...themeReferences])].sort();
   const referencesByBase = new Map<string, Set<string>>();
   for (const reference of references) {
     const base = reference.split('/').pop() ?? '';
@@ -276,7 +286,7 @@ async function prepareAssets(
       if (matches && matches.size > 1) {
         throw new ProjectArchiveError(
           'ambiguous-asset',
-          `“${asset.name}” matches more than one relative image path (${[...matches].join(', ')}). The archive does not guess; use one referenced path for that basename or add the asset manually after export.`,
+          `“${asset.name}” matches more than one relative asset path (${[...matches].join(', ')}). The archive does not guess; use one referenced path for that basename or add the asset manually after export.`,
         );
       }
       target = matches ? [...matches][0] : `assets/${safeRequested}`;
@@ -304,16 +314,29 @@ async function prepareAssets(
   return { prepared, contents, references };
 }
 
-function buildReadme(themePaths: ProjectThemeArtifact[], assetPaths: string[]): string {
+function buildReadme(
+  themePaths: ProjectThemeArtifact[],
+  assetPaths: string[],
+  themesUnderThemesDirectory = true,
+): string {
   const html = 'npx @marp-team/marp-cli@4.5.1 -- deck.md';
   const pdf = 'npx @marp-team/marp-cli@4.5.1 --pdf --allow-local-files -- deck.md';
   const pptx = 'npx @marp-team/marp-cli@4.5.1 --pptx --allow-local-files -- deck.md';
+  const themeListLabel = themesUnderThemesDirectory
+    ? 'The active local theme and its local dependencies are in `themes/`:'
+    : 'The active local theme and its local dependencies are included at these project-relative paths:';
+  const themeSetDescription = themesUnderThemesDirectory
+    ? '`themeSet: ./themes`'
+    : '`themeSet` listing the included theme file paths';
+  const themeSetFallback = themesUnderThemesDirectory
+    ? 'add `--theme-set ./themes` explicitly'
+    : 'pass the included theme file paths to `--theme-set` explicitly';
   const themeSection = themePaths.length > 0
-    ? `\n## Local themes\n\nThe active local theme and its local dependencies are in \`themes/\`:\n\n${themePaths.map(theme => `- \`${theme.path}\` (${theme.name})`).join('\n')}\n\nThe included \`.marprc.yml\` sets \`themeSet: ./themes\` and \`html: false\` for Marp CLI, which loads it automatically from this folder. The included \`.vscode/settings.json\` registers these paths for Marp for VS Code. Built-in Marp themes are not copied. If you pass \`--no-config-file\`, add \`--theme-set ./themes\` explicitly.\n`
+    ? `\n## Local themes\n\n${themeListLabel}\n\n${themePaths.map(theme => `- \`${theme.path}\` (${theme.name})`).join('\n')}\n\nTheme CSS is copied byte-for-byte. Relative \`url()\` image and font references in theme CSS are resolved against the included project assets; missing theme assets are listed in \`manifest.json\` and are never fetched. The included \`.marprc.yml\` sets ${themeSetDescription} and \`html: false\` for Marp CLI, which loads it automatically from this folder. The included \`.vscode/settings.json\` registers these paths for Marp for VS Code. Built-in Marp themes are not copied. If you pass \`--no-config-file\`, ${themeSetFallback}.\n`
     : '\n## Themes\n\nThe active theme is a built-in Marp theme (or no local theme was registered), so no theme CSS was copied. The included `.marprc.yml` still sets `html: false` for Marp CLI.\n';
   const assetSection = assetPaths.length > 0
-    ? `\n## Local assets\n\nThe following explicitly selected assets are included at their project-relative paths:\n\n${assetPaths.map(path => `- \`${path}\``).join('\n')}\n`
-    : '\n## Local assets\n\nNo local assets were selected. Relative image references remain unresolved until you add those files.\n';
+    ? `\n## Local assets\n\nThe following project assets are included at their project-relative paths:\n\n${assetPaths.map(path => `- \`${path}\``).join('\n')}\n`
+    : '\n## Local assets\n\nNo local assets were included. Relative image or theme asset references remain unresolved until you add those files.\n';
   return `# Marp authoring project
 
 This archive was generated by Marp Live as an **editable authoring project**. \`deck.md\` is the exact Markdown source; it was not projected or rewritten.
@@ -326,7 +349,7 @@ The exact source can contain speaker notes, resources, presentation scripts, pri
 
 Open this folder in VS Code with Marp for VS Code, or use the official Marp CLI. The commands below pin Marp CLI 4.5.1 and rely on the included \`.marprc.yml\` being loaded automatically from this folder; use a reviewed version if you choose to update it.
 
-Marp Live renders with **Marp Core 5.1.0**. Marp CLI 4.5.1 normally bundles Marp Core 4.4.0, so the commands below use that v4 engine unless this project also has a local Core v5 install. Installing \`@marp-team/marp-core@5.1.0\` locally makes the CLI resolve Core's \`full\` entrypoint when available; that entrypoint has a different plugin set from Marp Live's curated MathJax + Shiki setup (for example, it can register a different Mermaid renderer) and needs its matching optional plugin peers. Check the banner from \`npx @marp-team/marp-cli@4.5.1 --version\` and verify output when parser or plugin parity matters. Marp Live's audience HTML and handout exports already use the v5 renderer. See the [Marp Live v5 migration guide](https://github.com/mgifford/marp-live/blob/main/docs/marp-v5-migration.md) for the exact CLI v5 setup and limits.
+Marp Live renders with **Marp Core 5.1.0**. Marp CLI 4.5.1 normally bundles a Marp Core 4.x engine, so the commands below use that v4 engine unless this project also has a local Core v5 install. Installing \`@marp-team/marp-core@5.1.0\` locally makes the CLI resolve Core's \`full\` entrypoint when available; that entrypoint has a different plugin set from Marp Live's curated MathJax + Shiki setup (for example, it can register a different Mermaid renderer) and needs its matching optional plugin peers. Check the banner from \`npx @marp-team/marp-cli@4.5.1 --version\` and verify output when parser or plugin parity matters. Marp Live's audience HTML and handout exports already use the v5 renderer. See the [Marp Live v5 migration guide](https://github.com/mgifford/marp-live/blob/main/docs/marp-v5-migration.md) for the exact CLI v5 setup and limits.
 
 Convert to HTML (the CLI's default output, with no arbitrary HTML enabled):
 
@@ -352,7 +375,7 @@ ${themeSection}${assetSection}
 ## Archive contents
 
 - \`deck.md\` — exact Markdown source
-- ${themePaths.length > 0 ? '`themes/` — active local theme CSS closure' : 'No external theme CSS'}
+- ${themePaths.length > 0 ? (themesUnderThemesDirectory ? '`themes/` — active local theme CSS closure' : 'Included theme CSS paths — active local theme CSS closure') : 'No external theme CSS'}
 - \`.marprc.yml\` — safe Marp CLI config (${themePaths.length > 0 ? 'themeSet + ' : ''}html: false)
 - \`README.md\` — this handoff note
 - \`manifest.json\` — source, theme and asset checksums
@@ -394,7 +417,28 @@ export async function buildAuthoringProject(input: AuthoringProjectInput): Promi
     });
   }
 
-  const { prepared: assets, contents: assetContents, references } = await prepareAssets(input.markdown, input.assets ?? []);
+  const themeReferences = new Set<string>();
+  for (const theme of themes) {
+    const path = pathsByTheme.get(theme.name);
+    if (!path) continue;
+    const references = collectThemeAssetReferences(theme.css, path);
+    if (references.invalid.length > 0) {
+      throw new ProjectArchiveError(
+        'invalid-theme-reference',
+        `The theme “${theme.name}” has an invalid local asset reference: ${references.invalid.join(', ')}.`,
+      );
+    }
+    for (const reference of references.paths) themeReferences.add(reference);
+  }
+
+  themeArtifacts.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const allThemesUnderThemesDirectory = themeArtifacts.length > 0
+    && themeArtifacts.every(theme => theme.path.toLowerCase().startsWith('themes/'));
+  const { prepared: assets, contents: assetContents, references } = await prepareAssets(
+    input.markdown,
+    input.assets ?? [],
+    [...themeReferences],
+  );
   const assetPathSet = new Set(assets.map(asset => asset.path.toLowerCase()));
   const unbundledReferences = references.filter(reference => !assetPathSet.has(reference.toLowerCase()));
   const activeThemeIsLocal = themes.some(theme => theme.name === themeName);
@@ -402,7 +446,7 @@ export async function buildAuthoringProject(input: AuthoringProjectInput): Promi
     ? null
     : `The active theme “${themeName}” is not registered locally in this browser; no local theme CSS was included.`;
 
-  const readme = buildReadme(themeArtifacts, assets.map(asset => asset.path));
+  const readme = buildReadme(themeArtifacts, assets.map(asset => asset.path), allThemesUnderThemesDirectory);
   const files = new Map<string, Uint8Array>();
   files.set('deck.md', markdownBytes);
   for (const [path, bytes] of themeContents) files.set(path, bytes);
@@ -410,20 +454,22 @@ export async function buildAuthoringProject(input: AuthoringProjectInput): Promi
   files.set('README.md', encoder.encode(readme));
 
   const generatedFiles = ['README.md'];
-  const marpConfig = `${themeArtifacts.length > 0 ? 'themeSet: ./themes\n' : ''}html: false\n`;
+  const themeSetConfig = themeArtifacts.length === 0
+    ? ''
+    : allThemesUnderThemesDirectory
+      ? 'themeSet: ./themes\n'
+      : `themeSet:\n${themeArtifacts.map(theme => `  - ${JSON.stringify(`./${theme.path}`)}`).join('\n')}\n`;
+  const marpConfig = `${themeSetConfig}html: false\n`;
   files.set('.marprc.yml', encoder.encode(marpConfig));
   generatedFiles.push('.marprc.yml');
   if (themeArtifacts.length > 0) {
     const settings = `${JSON.stringify({
-      'markdown.marp.themes': [...themeArtifacts]
-        .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-        .map(theme => `./${theme.path}`),
+      'markdown.marp.themes': themeArtifacts.map(theme => `./${theme.path}`),
     }, null, 2)}\n`;
     files.set('.vscode/settings.json', encoder.encode(settings));
     generatedFiles.push('.vscode/settings.json');
   }
 
-  themeArtifacts.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const manifest: ProjectManifest = {
     format: PROJECT_ARCHIVE_FORMAT,
     version: PROJECT_ARCHIVE_VERSION,

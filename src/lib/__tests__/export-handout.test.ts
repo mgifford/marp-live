@@ -105,6 +105,17 @@ describe('handout content fidelity for print', () => {
     expect(imageHtml).toContain('src="https://example.com/missing.png"');
   });
 
+  it('resolves imported project images to data URLs in the handout', async () => {
+    const dataUrl = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+    const html = await buildHandoutDocument(
+      '# Imported image\n\n![Imported mark](assets/mark.svg)',
+      { layout: 'one-up' },
+      new Map([['assets/mark.svg', dataUrl]]),
+    );
+    expect(html).toContain(`src="${dataUrl}"`);
+    expect(html).not.toContain('src="assets/mark.svg"');
+  });
+
   it('retains all visible text for both 16:9 and 4:3 decks without relying on fixed slide geometry', async () => {
     for (const size of ['16:9', '4:3']) {
       const source = `---\nmarp: true\nsize: ${size}\n---\n# Geometry ${size}\n\nA long explanation stays as text in the print-oriented handout.`;

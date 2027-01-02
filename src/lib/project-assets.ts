@@ -27,6 +27,7 @@ interface StoredProjectAssetSet {
 
 export interface LoadedProjectAssetSet {
   id: string | null;
+  assets: ProjectAssetInput[];
   dataUrls: ReadonlyMap<string, string>;
   totalBytes: number;
   warning: string | null;
@@ -305,7 +306,7 @@ export async function loadProjectAssetSet(id: string): Promise<LoadedProjectAsse
       assets.push(asset);
     }
     const { dataUrls, totalBytes } = buildProjectAssetDataUrls(assets);
-    return { id, dataUrls, totalBytes, warning: null };
+    return { id, assets, dataUrls, totalBytes, warning: null };
   } catch (error) {
     console.warn('Could not load project assets:', error);
     return null;
@@ -317,11 +318,12 @@ export async function loadProjectAssetSet(id: string): Promise<LoadedProjectAsse
 /** Load the asset set associated with the current editor draft. */
 export async function loadCurrentProjectAssets(): Promise<LoadedProjectAssetSet> {
   const id = readPointer();
-  if (!id) return { id: null, dataUrls: new Map(), totalBytes: 0, warning: null };
+  if (!id) return { id: null, assets: [], dataUrls: new Map(), totalBytes: 0, warning: null };
   const loaded = await loadProjectAssetSet(id);
   if (!loaded) {
     return {
       id: null,
+      assets: [],
       dataUrls: new Map(),
       totalBytes: 0,
       warning: 'The saved project assets could not be loaded. Relative images may not display until the project is imported again.',

@@ -1,5 +1,11 @@
 import type { DeckToken } from './deck';
-import { MAX_LOCAL_THEME_BYTES, scanThemeCss } from './theme-css';
+import {
+  MAX_LOCAL_THEME_BYTES,
+  collectThemeAssetReferences,
+  normalizeThemeSourcePath,
+  rewriteThemeAssetUrls,
+  scanThemeCss,
+} from './theme-css';
 
 type MarpCore = typeof import('@marp-team/marp-core').default;
 type MarpInstance = InstanceType<MarpCore>;
@@ -58,7 +64,11 @@ function shouldLoadShiki(marp: MarpInstance, markdown: string): boolean {
   return false;
 }
 
-async function createRenderMarp(Marp: MarpCore, markdown: string): Promise<MarpInstance> {
+async function createRenderMarp(
+  Marp: MarpCore,
+  markdown: string,
+  projectAssets?: ReadonlyMap<string, string>,
+): Promise<MarpInstance> {
   const marp = createMarp(Marp);
   const mathjax = await import('@marp-team/marp-core/plugins/mathjax');
   marp.use(mathjax.default());
@@ -66,7 +76,7 @@ async function createRenderMarp(Marp: MarpCore, markdown: string): Promise<MarpI
     const shiki = await import('@marp-team/marp-core/plugins/shiki');
     marp.use(shiki.default());
   }
-  applyLocalThemes(marp);
+  applyLocalThemes(marp, projectAssets);
   return marp;
 }
 
@@ -107,6 +117,7 @@ export type LocalThemeErrorCode =
   | 'forbidden-css'
   | 'remote-reference'
   | 'local-asset-reference'
+  | 'invalid-source-path'
   | 'invalid-theme'
   | 'duplicate-name'
   | 'unknown-import'
@@ -129,6 +140,7 @@ export interface LocalThemeRecord {
   css: string;
   bytes: number;
   sourceName: string | null;
+  sourcePath: string | null;
   author: string | null;
   license: string | null;
   imports: string[];
@@ -140,9 +152,18 @@ export interface LocalThemeRecord {
 
 const localThemes = new Map<string, LocalThemeRecord>();
 let themeCatalog: MarpThemeSummary[] | null = null;
+const EMPTY_PROJECT_ASSETS: ReadonlyMap<string, string> = new Map();
 
-function applyLocalThemes(marp: MarpInstance): void {
-  for (const theme of localThemes.values()) marp.themeSet.add(theme.css);
+function applyLocalThemes(
+  marp: MarpInstance,
+  projectAssets: ReadonlyMap<string, string> = EMPTY_PROJECT_ASSETS,
+): void {
+  for (const theme of localThemes.values()) {
+    const css = theme.sourcePath
+      ? rewriteThemeAssetUrls(theme.css, theme.sourcePath, projectAssets)
+      : theme.css;
+    marp.themeSet.add(css);
+  }
 }
 
 function summarizeThemes(marp: MarpInstance): MarpThemeSummary[] {
@@ -190,9 +211,12 @@ function metadataText(value: unknown): string | null {
 }
 
 /** Single typed boundary around official Marp Core. No DOM or review policy belongs here. */
-export async function renderNativeMarp(markdown: string): Promise<NativeMarpRender> {
+export async function renderNativeMarp(
+  markdown: string,
+  options: { projectAssets?: ReadonlyMap<string, string> } = {},
+): Promise<NativeMarpRender> {
   const Marp = await getMarpClass();
-  const marp = await createRenderMarp(Marp, markdown);
+  const marp = await createRenderMarp(Marp, markdown, options.projectAssets);
   const result = marp.render(markdown);
   const slideTokens = (marp as unknown as { lastSlideTokens?: DeckToken[][] }).lastSlideTokens ?? [];
   return { html: result.html, css: result.css, comments: result.comments, slideTokens };
@@ -209,12 +233,14 @@ export async function getMarpThemeCatalog(): Promise<MarpThemeSummary[]> {
 }
 
 /**
- * Validate and register one self-contained local theme for this browser
- * session. Marp Core's ThemeSet remains the authoritative parser/registry.
+ * Validate and register one local theme for this browser session. Standalone
+ * themes must be self-contained; project themes may carry a source path and
+ * resolve their relative assets against the current project asset set.
+ * Marp Core's ThemeSet remains the authoritative parser/registry.
  */
 export async function registerLocalTheme(
   css: string,
-  options: { sourceName?: string } = {},
+  options: { sourceName?: string; sourcePath?: string } = {},
 ): Promise<LocalThemeRecord> {
   if (!css.trim()) {
     throw new LocalThemeError('empty', 'The theme CSS file is empty.');
@@ -242,12 +268,30 @@ export async function registerLocalTheme(
       scan.remoteReferences,
     );
   }
-  if (scan.localAssetReferences.length) {
+  const sourcePath = options.sourcePath ? normalizeThemeSourcePath(options.sourcePath) : null;
+  if (options.sourcePath?.trim() && !sourcePath) {
     throw new LocalThemeError(
-      'local-asset-reference',
-      `The theme references local assets, which are not supported by this registration slice: ${scan.localAssetReferences.join(', ')}.`,
-      scan.localAssetReferences,
+      'invalid-source-path',
+      `The theme source path must be a safe project-relative CSS path: ${options.sourcePath}.`,
+      [options.sourcePath],
     );
+  }
+  if (scan.localAssetReferences.length) {
+    if (!sourcePath) {
+      throw new LocalThemeError(
+        'local-asset-reference',
+        `The theme references local assets, which require an authoring-project import with matching asset files (or self-contained data: URLs): ${scan.localAssetReferences.join(', ')}.`,
+        scan.localAssetReferences,
+      );
+    }
+    const invalid = collectThemeAssetReferences(css, sourcePath).invalid;
+    if (invalid.length) {
+      throw new LocalThemeError(
+        'local-asset-reference',
+        `The theme references local assets outside the project or with unsafe paths: ${invalid.join(', ')}.`,
+        invalid,
+      );
+    }
   }
 
   const Marp = await getMarpClass();
@@ -319,6 +363,7 @@ export async function registerLocalTheme(
     css,
     bytes,
     sourceName: options.sourceName?.trim() || null,
+    sourcePath,
     author,
     license,
     imports,

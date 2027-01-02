@@ -84,7 +84,9 @@ section {
 }
 ```
 
-Local theme validation and persistence are unchanged. An existing page-wide
+The v5 migration itself does not change local theme validation or persistence;
+project-imported theme assets are covered separately in
+[project interchange](project-interchange.md). An existing page-wide
 `.hljs` rule is harmless but no longer styles highlighted code; review the
 rendered result in light, dark, forced-colors and projector modes. The editor's
 presentation-appearance rules can still override descendant colours for contrast
@@ -125,23 +127,23 @@ three-run medians:
 
 | Scenario | Requests before → after | Encoded body before → after | Median ms before → after |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 7 → 8 | 1,298,348 → 966,528 | 1,080 → 1,121 |
-| Audience, cold | 7 → 8 | 1,246,664 → 914,365 | 687 → 660 |
-| Presenter, cold | 7 → 8 | 1,250,012 → 917,702 | 695 → 653 |
-| First Mermaid diagram, after load | 15 → 15 | 140,642 → 140,671 | 903 → 889 |
-| First highlighted code block, after load | 0 → 1 | 0 → 1,437,935 | — → 866 |
-| Inline math, after load | 0 → 0 | 0 → 0 | 392 → 410 |
-| 60-slide update | 0 → 0 | 0 → 0 | 546 → 552 |
+| Editor, cold | 7 → 8 | 1,298,348 → 967,727 | 1,080 → 1,041 |
+| Audience, cold | 7 → 8 | 1,246,664 → 915,209 | 687 → 644 |
+| Presenter, cold | 7 → 8 | 1,250,012 → 918,491 | 695 → 648 |
+| First Mermaid diagram, after load | 15 → 15 | 140,642 → 140,687 | 903 → 882 |
+| First highlighted code block, after load | 0 → 1 | 0 → 1,437,935 | — → 869 |
+| Inline math, after load | 0 → 0 | 0 → 0 | 392 → 404 |
+| 60-slide update | 0 → 0 | 0 → 0 | 546 → 545 |
 
 Timings are recorded for context and are noisy; bytes and requests are
-deterministic and gated. The full branch gate passes **202 Vitest tests and 117
-Playwright Chromium tests**, lint, type-check, production build, load budget,
-audit and SBOM.
+deterministic and gated. The current full gate passes **213 Vitest tests and
+118 Playwright Chromium tests**, lint, type-check, production build, load
+budget, audit and SBOM.
 
-The cold editor route is about **332 KB smaller** and leaves **333,472 bytes**
-under the unchanged 1.30 MB cap. Audience and presenter leave 385,635 and 382,298
-bytes respectively. The trade-off is the code road: a cold code deck pays the
-966,528-byte editor route plus the 1,437,935-byte Shiki chunk (about 2.40 MB and
+The cold editor route is about **331,000 bytes smaller** and leaves **332,273
+bytes** under the unchanged 1.30 MB cap. Audience and presenter leave 384,791
+and 381,509 bytes respectively. The trade-off is the code road: a cold code deck pays the
+967,727-byte editor route plus the 1,437,935-byte Shiki chunk (about 2.41 MB and
 9 requests in total). That incremental code budget is now enforced at **1 request
 and 1,500,000 encoded body bytes**. MathJax is in the always-loaded `marp-core`
 chunk, so math after load adds no request; a math-only or Mermaid-only deck does
@@ -152,7 +154,7 @@ the new `code` scenario.
 
 Marp Live's exported HTML, handout and other in-app exports use the v5 renderer.
 Marp CLI is a separate tool and is still pinned to **4.5.1** in the compatibility
-contract and generated project README. That CLI normally bundles Marp Core 4.4.0;
+contract and generated project README. That CLI normally bundles a Marp Core 4.x engine;
 when Core 5.1.0 is installed locally it resolves the `full` entrypoint, which is
 not the curated MathJax + Shiki set used by the app.
 

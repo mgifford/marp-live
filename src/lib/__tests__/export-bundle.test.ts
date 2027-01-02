@@ -85,4 +85,19 @@ describe('deterministic offline export bundle', () => {
     const reverse = await buildExportBundle(bundleFixture, { notes: false, resources: false, script: false }, [{ name: 'local.png', mimeType: 'image/png', bytes: png }]);
     expect(reverse.bytes).toEqual(result.bytes);
   });
+
+  it('embeds the current project assets in public HTML and handout when supplied', async () => {
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+    const source = '# Project asset\n\n![Local image](images/local.png)';
+    const result = await buildExportBundle(
+      source,
+      { notes: false, resources: false, script: false },
+      [],
+      new Map([['images/local.png', dataUrl]]),
+    );
+    const files = readZip(result.bytes);
+    expect(decode(files['audience.html'])).toContain(`src="${dataUrl}"`);
+    expect(decode(files['handout.html'])).toContain(`src="${dataUrl}"`);
+    expect(decode(files['deck.md'])).toContain('![Local image](images/local.png)');
+  });
 });

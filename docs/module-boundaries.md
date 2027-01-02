@@ -6,9 +6,8 @@ Status: the behavior-preserving implementation slices of #51 (1–7) are merged;
 dependency graph, final before/after timings and contract/evidence index.
 
 > **Historical scope:** the load figures on this page record the #51 slices.
-> The later Marp Core v5 migration changes the current routes: all cold routes
-> are at **8 requests**, with editor **966,528**, audience **914,365** and
-> presenter **917,702** encoded body bytes. See [the current load budget](load-budget.md)
+> Later v5 and project-theme-assets work changed the current routes. All cold
+> routes remain at **8 requests**; see [the current load budget](load-budget.md)
 > and [the v5 migration guide](marp-v5-migration.md) for current values.
 
 ## Starting evidence
