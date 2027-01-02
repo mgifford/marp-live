@@ -159,7 +159,7 @@ describe('Marp compatibility contract', () => {
       if (fixture.cliTheme) {
         expect(cliSnapshot.theme).toBe(fixture.cliTheme);
         expect(liveSnapshot.theme).not.toBe(fixture.cliTheme);
-        comparisons.theme = { expected: `CLI ${fixture.cliTheme}; Live intentionally unsupported (#54)`, marpLive: liveSnapshot.theme, marpCli: cliSnapshot.theme, ok: true };
+        comparisons.theme = { expected: `CLI ${fixture.cliTheme}; Live does not auto-load --theme-set CSS in this contract`, marpLive: liveSnapshot.theme, marpCli: cliSnapshot.theme, ok: true };
       }
       if (fixture.expect.notesInclude) {
         const cliNotes = snapshotNotesFromCli(cliHtml);

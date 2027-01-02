@@ -168,6 +168,8 @@
     onContrastReport: (report: ContrastReport) => void;
   }
 
+  type ProjectStoredAsset = { path: string; mimeType: string; bytes: Uint8Array };
+
   interface ResizeSession {
     pointerId: number;
     startX: number;
@@ -325,6 +327,8 @@ Replace this starter text with your first slide.
   let projectAssets = $state.raw<ReadonlyMap<string, string>>(new Map());
   let projectAssetsRevision = $state(0);
   let projectAssetSetId: string | null = null;
+  let projectStoredAssets = $state.raw<ProjectStoredAsset[]>([]);
+  let projectAssetsLoadPromise: Promise<void> = Promise.resolve();
   let localThemeStorageWarning = $state('');
   let localThemeLoadPromise: Promise<void> = Promise.resolve();
   let themeImportInput: HTMLInputElement | undefined = $state();
@@ -518,9 +522,14 @@ Replace this starter text with your first slide.
       // Storage may be unavailable; there is no stored asset pointer to load.
     }
     if (hasStoredProjectAssets) {
-      void import('$lib/project-assets').then(module => module.loadCurrentProjectAssets()).then(result => {
+      projectAssetsLoadPromise = import('$lib/project-assets').then(module => module.loadCurrentProjectAssets()).then(result => {
         projectAssets = result.dataUrls;
         projectAssetSetId = result.id;
+        projectStoredAssets = result.assets.map(asset => ({
+          path: asset.path,
+          mimeType: asset.mimeType,
+          bytes: asset.bytes,
+        }));
         projectAssetsRevision += 1;
         if (result.warning && !deckMessage) deckMessage = result.warning;
       }).catch(error => {
@@ -587,7 +596,7 @@ Replace this starter text with your first slide.
     exportError = '';
     try {
       const { renderAudienceMarp } = await import('$lib/marp');
-      const html = await renderAudienceMarp(markdownContent, theme);
+      const html = await renderAudienceMarp(markdownContent, theme, projectAssets);
       downloadText(html, exportFileName(deckTitle, deck?.metadata.date ?? '', 'html'), 'text/html;charset=utf-8');
     } catch (error) {
       console.error('Export failed:', error);
@@ -1871,6 +1880,7 @@ Replace this starter text with your first slide.
         console.warn('Could not clear the current project asset association:', error);
       }
       projectAssetSetId = null;
+      projectStoredAssets = [];
       if (projectAssets.size > 0) {
         projectAssets = new Map();
         projectAssetsRevision += 1;
@@ -2088,7 +2098,7 @@ Replace this starter text with your first slide.
     void (async () => {
       try {
         const { buildHandoutDocument } = await import('$lib/export-handout');
-        const html = await buildHandoutDocument(get(markdown), handoutSelection());
+        const html = await buildHandoutDocument(get(markdown), handoutSelection(), projectAssets);
         preview.document.open();
         preview.document.write(html);
         preview.document.close();
@@ -2108,7 +2118,7 @@ Replace this starter text with your first slide.
     handoutError = '';
     try {
       const { buildHandoutDocument } = await import('$lib/export-handout');
-      const html = await buildHandoutDocument(get(markdown), handoutSelection());
+      const html = await buildHandoutDocument(get(markdown), handoutSelection(), projectAssets);
       downloadText(html, exportFileName(deckTitle, deck?.metadata.date ?? '', 'html', 'handout'), 'text/html;charset=utf-8');
     } catch (error) {
       reportHandoutError(error, 'The handout could not be saved. Check the deck preview, then try again.');
@@ -2146,7 +2156,7 @@ Replace this starter text with your first slide.
     projectAssetFiles = [];
     if (projectAssetsInput) projectAssetsInput.value = '';
     if (fileDetails) fileDetails.open = false;
-    await localThemeLoadPromise;
+    await Promise.all([localThemeLoadPromise, projectAssetsLoadPromise]);
     try {
       const marp = await import('$lib/marp');
       localThemes = marp.listLocalThemes();
@@ -2198,10 +2208,15 @@ Replace this starter text with your first slide.
           throw new Error(`The selected assets exceed the ${PROJECT_LIMITS.maxTotalBytes}-byte total asset limit.`);
         }
       }
-      const assets = await Promise.all(projectAssetFiles.map(async file => ({
+      const selectedAssets = await Promise.all(projectAssetFiles.map(async file => ({
         name: file.name,
         bytes: new Uint8Array(await file.arrayBuffer()),
       })));
+      const selectedNames = new Set(projectAssetFiles.map(file => file.name.toLowerCase()));
+      const storedAssets = projectStoredAssets
+        .filter(asset => !selectedNames.has((asset.path.split('/').pop() ?? asset.path).toLowerCase()))
+        .map(asset => ({ name: asset.path, path: asset.path, bytes: asset.bytes }));
+      const assets = [...storedAssets, ...selectedAssets];
       let themeName = 'default';
       try {
         themeName = readDeckDesign(get(markdown)).theme;
@@ -2266,10 +2281,10 @@ Replace this starter text with your first slide.
         continue;
       }
       const existing = existingThemes.find(item => item.name === theme.name);
-      if (existing?.css === theme.css) {
+      if (existing?.css === theme.css && (existing.sourcePath ?? null) === theme.path) {
         warnings.push(`Theme “${theme.name}” is already registered with identical CSS and will be reused.`);
       } else if (existing) {
-        warnings.push(`Theme “${theme.name}” is already registered with different CSS; remove the existing theme before applying.`);
+        warnings.push(`Theme “${theme.name}” is already registered ${existing.css === theme.css ? 'from a different project path' : 'with different CSS'}; remove the existing theme before applying.`);
       }
     }
     projectImportCandidate = candidate;
@@ -2364,14 +2379,14 @@ Replace this starter text with your first slide.
         for (let index = 0; index < pending.length;) {
           const theme = pending[index];
           try {
-            const record = await marp.registerLocalTheme(theme.css, { sourceName: theme.path });
+            const record = await marp.registerLocalTheme(theme.css, { sourceName: theme.path, sourcePath: theme.path });
             addedThemes.push(record.name);
             pending.splice(index, 1);
             progressed = true;
           } catch (error) {
             if (error instanceof marp.LocalThemeError && error.code === 'duplicate-name') {
               const existing = marp.listLocalThemes().find(item => item.name === theme.name);
-              if (existing?.css === theme.css) {
+              if (existing?.css === theme.css && (existing.sourcePath ?? null) === theme.path) {
                 pending.splice(index, 1);
                 progressed = true;
                 continue;
@@ -2385,7 +2400,7 @@ Replace this starter text with your first slide.
           }
         }
         if (!progressed) {
-          await marp.registerLocalTheme(pending[0].css, { sourceName: pending[0].path });
+          await marp.registerLocalTheme(pending[0].css, { sourceName: pending[0].path, sourcePath: pending[0].path });
           break;
         }
       }
@@ -2394,6 +2409,13 @@ Replace this starter text with your first slide.
       const themeCount = candidate.themes.length;
       const assetCount = candidate.assets.length;
       const hasWarnings = candidate.warnings.length > 0;
+      if (assetCount > 0) {
+        projectStoredAssets = candidate.assets.map(asset => ({
+          path: asset.path,
+          mimeType: asset.mimeType,
+          bytes: asset.bytes,
+        }));
+      }
 
       await replaceDeck(candidate.markdown, 'import', { preserveProjectAssets: assetCount > 0 });
       let storageWarning = '';
@@ -2462,7 +2484,7 @@ Replace this starter text with your first slide.
         mimeType: file.type || undefined,
         bytes: new Uint8Array(await file.arrayBuffer()),
       })));
-      const result = await buildExportBundle(get(markdown), handoutSelection(), assets);
+      const result = await buildExportBundle(get(markdown), handoutSelection(), assets, projectAssets);
       downloadBytes(result.bytes, exportFileName(deckTitle, deck?.metadata.date ?? '', 'zip', 'bundle'), 'application/zip');
     } catch (error) {
       reportHandoutError(error, 'The offline bundle could not be saved. Check the deck preview and selected assets, then try again.');
@@ -3685,6 +3707,12 @@ Replace this starter text with your first slide.
             Select image, font, audio or video assets used by the deck. A selected basename is placed at its referenced relative path when that path is
             unambiguous; unreferenced files go under <code>assets/</code>. Markdown is never rewritten. Limits: 100 files, 5 MB per file, 20 MB total.
           </p>
+          {#if projectStoredAssets.length > 0}
+            <p class="settings-hint" id="project-stored-assets">
+              {projectStoredAssets.length} stored project {projectStoredAssets.length === 1 ? 'asset' : 'assets'} from the current browser project
+              will be included automatically.
+            </p>
+          {/if}
           <div class="settings-field">
             <label for="project-assets">Local assets to include (optional)</label>
             <input
@@ -3692,7 +3720,7 @@ Replace this starter text with your first slide.
               type="file"
               multiple
               accept="image/*,video/*,audio/*,font/*"
-              aria-describedby="project-assets-hint"
+              aria-describedby={projectStoredAssets.length > 0 ? 'project-assets-hint project-stored-assets' : 'project-assets-hint'}
               onchange={handleProjectAssetsChange}
               bind:this={projectAssetsInput}
             />

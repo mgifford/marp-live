@@ -124,7 +124,7 @@ export function renderDeck(
       try {
         // Keep emoji as text: Marp's default Twemoji mode fetches SVGs from a CDN.
         // The editor must not require third-party requests to render a deck.
-        const result = await renderNativeMarp(markdown);
+        const result = await renderNativeMarp(markdown, { projectAssets: options.projectAssets });
         const slideTokens = result.slideTokens;
         const metadata = parseDeckMetadataFromSource(markdown);
         const deck = buildDeckOutline(
@@ -176,8 +176,9 @@ export async function renderMarp(
  */
 export async function renderAudienceMarp(
   markdown: string,
-  theme: 'light' | 'dark' = 'light'
+  theme: 'light' | 'dark' = 'light',
+  projectAssets?: ReadonlyMap<string, string>,
 ): Promise<string> {
   const projected = (await renderDeck(markdown, theme, undefined, false, { enhanceMermaid: false })).audienceMarkdown;
-  return (await renderDeck(projected, theme, undefined, false)).html;
+  return (await renderDeck(projected, theme, undefined, false, { projectAssets })).html;
 }

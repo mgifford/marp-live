@@ -1,0 +1,16 @@
+/* @theme asset-fixture */
+/* Original MIT-licensed theme fixture with a relative local asset reference. */
+@import 'default';
+
+section {
+  background-color: #ffffff;
+  background-image: url('../assets/accessibility-mark.svg');
+  background-repeat: no-repeat;
+  background-position: right 32px bottom 32px;
+  background-size: 64px 64px;
+  color: #17212b;
+}
+
+h1 {
+  color: #0b3b6f;
+}

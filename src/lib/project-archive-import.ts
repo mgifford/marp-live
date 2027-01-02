@@ -1,6 +1,6 @@
 import { MAX_DECK_BYTES } from './draft';
 import { normalizeProjectArchivePath, PROJECT_LIMITS, projectAssetMimeType } from './project-archive';
-import { MAX_LOCAL_THEME_BYTES, scanThemeCss } from './theme-css';
+import { MAX_LOCAL_THEME_BYTES, collectThemeAssetReferences, scanThemeCss } from './theme-css';
 import { crc32, createStoredZip } from './zip';
 
 export const PROJECT_IMPORT_LIMITS = {
@@ -355,8 +355,9 @@ export async function inspectAuthoringProjectFolder(files: readonly ProjectFolde
 
 /**
  * Read and validate an editable project ZIP without mutating the app, theme
- * registry or source. This first import slice applies exact Markdown and local
- * theme CSS. Asset files are validated and listed, but are not applied yet.
+ * registry or source. Returns exact Markdown, validated local theme CSS and
+ * assets. Theme CSS may reference relative project assets; every such
+ * reference must resolve to an asset included in the archive.
  */
 export async function inspectAuthoringProject(bytes: Uint8Array, fileName: string): Promise<PreparedProjectImport> {
   if (bytes.length > PROJECT_IMPORT_LIMITS.maxArchiveBytes) {
@@ -387,6 +388,10 @@ export async function inspectAuthoringProject(bytes: Uint8Array, fileName: strin
   }
   const markdown = decodeText(deckBytes, deckEntry.path);
 
+  const assetEntries = entries.filter(entry => projectAssetMimeType(entry.path));
+  const assetPaths = new Set(assetEntries.map(entry => entry.path.toLowerCase()));
+  const assetBases = new Set(assetEntries.map(entry => (entry.path.split('/').pop() ?? entry.path).toLowerCase()));
+
   const themeEntries = entries.filter(entry => /(?:^|\/)themes?\/[^/]+\.css$/i.test(entry.path) || (!entry.path.includes('/') && /\.css$/i.test(entry.path)));
   const themes: ImportedTheme[] = [];
   for (const entry of themeEntries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
@@ -396,10 +401,15 @@ export async function inspectAuthoringProject(bytes: Uint8Array, fileName: strin
     }
     const css = decodeText(themeBytes, entry.path);
     const scan = scanThemeCss(css);
+    const assetReferences = scan.localAssetReferences.length
+      ? collectThemeAssetReferences(css, entry.path)
+      : { paths: [], invalid: [] };
+    const missingAssets = assetReferences.paths.filter(reference => !assetPaths.has(reference.toLowerCase()));
     const problems = [
       ...scan.forbiddenConstructs,
       ...scan.remoteReferences.map(reference => `remote reference ${reference}`),
-      ...scan.localAssetReferences.map(reference => `local asset reference ${reference}`),
+      ...assetReferences.invalid.map(reference => `invalid local asset reference ${reference}`),
+      ...missingAssets.map(reference => `missing local asset ${reference}`),
     ];
     if (problems.length > 0) {
       throw new ProjectImportError('theme-invalid', `“${entry.path}” cannot be registered: ${problems.join('; ')}.`);
@@ -409,7 +419,7 @@ export async function inspectAuthoringProject(bytes: Uint8Array, fileName: strin
 
   const assets: ImportedAsset[] = [];
   let totalAssetBytes = 0;
-  for (const entry of entries) {
+  for (const entry of assetEntries) {
     const mimeType = projectAssetMimeType(entry.path);
     if (!mimeType) continue;
     if (entry.uncompressedSize > PROJECT_LIMITS.maxFileBytes) {
@@ -426,8 +436,6 @@ export async function inspectAuthoringProject(bytes: Uint8Array, fileName: strin
 
   const warnings: string[] = [];
   const references = collectRelativeImageReferences(markdown);
-  const assetPaths = new Set(assets.map(asset => asset.path.toLowerCase()));
-  const assetBases = new Set(assets.map(asset => (asset.path.split('/').pop() ?? asset.path).toLowerCase()));
   const unresolved = references.filter(reference => {
     const normalized = reference.toLowerCase();
     return !assetPaths.has(normalized) && !assetBases.has((normalized.split('/').pop() ?? normalized));

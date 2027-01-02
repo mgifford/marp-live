@@ -27,11 +27,11 @@ describe('persisted local themes', () => {
   });
 
   it('saves and re-registers validated themes with their source names', async () => {
-    await registerLocalTheme(THEME, { sourceName: 'theme.css' });
+    await registerLocalTheme(THEME, { sourceName: 'theme.css', sourcePath: 'themes/theme.css' });
     expect(savePersistedLocalThemes()).toMatchObject({ saved: true, code: 'saved' });
     expect(JSON.parse(localStorage.getItem(LOCAL_THEME_STORAGE_KEY) ?? '{}')).toMatchObject({
       version: 1,
-      themes: [expect.objectContaining({ sourceName: 'theme.css' })],
+      themes: [expect.objectContaining({ sourceName: 'theme.css', sourcePath: 'themes/theme.css' })],
     });
 
     clearLocalThemes();
@@ -44,6 +44,7 @@ describe('persisted local themes', () => {
       expect.objectContaining({
         name: 'persisted-local',
         sourceName: 'theme.css',
+        sourcePath: 'themes/theme.css',
         author: 'Test Author',
         license: 'MIT',
         imports: ['default'],

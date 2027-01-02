@@ -7,6 +7,7 @@ export const MAX_PERSISTED_LOCAL_THEME_BYTES = 512 * 1024;
 interface StoredLocalTheme {
   css: string;
   sourceName: string | null;
+  sourcePath?: string | null;
 }
 
 export interface LocalThemeLoadResult {
@@ -39,7 +40,8 @@ function isStoredLocalTheme(value: unknown): value is StoredLocalTheme {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<StoredLocalTheme>;
   return typeof candidate.css === 'string'
-    && (candidate.sourceName === undefined || candidate.sourceName === null || typeof candidate.sourceName === 'string');
+    && (candidate.sourceName === undefined || candidate.sourceName === null || typeof candidate.sourceName === 'string')
+    && (candidate.sourcePath === undefined || candidate.sourcePath === null || typeof candidate.sourcePath === 'string');
 }
 
 function tryRemove(storage: Storage): void {
@@ -93,9 +95,12 @@ export async function loadPersistedLocalThemes(): Promise<LocalThemeLoadResult> 
       continue;
     }
     try {
-      const record = await registerLocalTheme(entry.css, { sourceName: entry.sourceName ?? undefined });
+      const record = await registerLocalTheme(entry.css, {
+        sourceName: entry.sourceName ?? undefined,
+        sourcePath: entry.sourcePath ?? undefined,
+      });
       loaded += 1;
-      validStored.push({ css: record.css, sourceName: record.sourceName });
+      validStored.push({ css: record.css, sourceName: record.sourceName, sourcePath: record.sourcePath });
     } catch (error) {
       skipped += 1;
       console.warn('Skipped an invalid saved local theme:', error);
@@ -125,6 +130,7 @@ export function savePersistedLocalThemes(): LocalThemeSaveResult {
   const themes: StoredLocalTheme[] = listLocalThemes().map(theme => ({
     css: theme.css,
     sourceName: theme.sourceName,
+    sourcePath: theme.sourcePath,
   }));
   const raw = JSON.stringify({ version: LOCAL_THEME_STORAGE_VERSION, themes });
   if (byteLength(raw) > MAX_PERSISTED_LOCAL_THEME_BYTES) {

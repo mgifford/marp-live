@@ -216,6 +216,43 @@ describe('editable authoring project archive', () => {
     })).rejects.toMatchObject({ code: 'total-too-large' });
   });
 
+  it('preserves a project theme path and bundles its relative asset with an explicit CLI themeSet', async () => {
+    const css = '/* @theme asset-theme */\n@import "default";\nsection { background-image: url("./assets/logo.svg"); }\n';
+    const result = await buildAuthoringProject({
+      markdown: '---\nmarp: true\ntheme: asset-theme\n---\n\n# Theme assets\n',
+      themeName: 'asset-theme',
+      themes: [{ name: 'asset-theme', css, sourcePath: 'asset-theme.css' }],
+      assets: [{ name: 'logo.svg', path: 'assets/logo.svg', bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><title>Logo</title></svg>') }],
+    });
+    const files = readZip(result.bytes);
+    expect(decode(files['asset-theme.css'])).toBe(css);
+    expect(files['assets/logo.svg']).toBeDefined();
+    expect(decode(files['.marprc.yml'])).toBe('themeSet:\n  - "./asset-theme.css"\nhtml: false\n');
+    expect(JSON.parse(decode(files['.vscode/settings.json']))).toEqual({
+      'markdown.marp.themes': ['./asset-theme.css'],
+    });
+    expect(result.manifest.themePaths).toEqual([
+      expect.objectContaining({ name: 'asset-theme', path: 'asset-theme.css' }),
+    ]);
+    expect(result.manifest.assets.map(asset => asset.path)).toEqual(['assets/logo.svg']);
+    expect(result.manifest.unbundledReferences).toEqual([]);
+    const readme = decode(files['README.md']);
+    expect(readme).toContain('`themeSet` listing the included theme file paths');
+    expect(readme).toContain('pass the included theme file paths to `--theme-set` explicitly');
+  });
+
+  it('reports a theme asset that was not included in the project archive', async () => {
+    const css = '/* @theme asset-theme */\n@import "default";\nsection { background-image: url("../assets/missing.svg"); }\n';
+    const result = await buildAuthoringProject({
+      markdown: '---\nmarp: true\ntheme: asset-theme\n---\n\n# Missing theme asset\n',
+      themeName: 'asset-theme',
+      themes: [{ name: 'asset-theme', css, sourcePath: 'themes/asset-theme.css' }],
+      assets: [],
+    });
+    expect(result.manifest.unbundledReferences).toEqual(['assets/missing.svg']);
+    expect(decode(readZip(result.bytes)['.marprc.yml'])).toBe('themeSet: ./themes\nhtml: false\n');
+  });
+
   it('uses the expected error type and readable message for invalid project input', async () => {
     try {
       await buildAuthoringProject({ markdown: '# Deck\n', themes: [{ name: 'empty', css: '   ' }], themeName: 'empty' });

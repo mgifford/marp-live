@@ -236,6 +236,40 @@ describe('authoring project import inspection', () => {
     ]), 'big-asset.zip')).rejects.toMatchObject({ code: 'asset-too-large' });
   });
 
+  it('accepts a local theme asset when the referenced archive asset is present', async () => {
+    const css = '/* @theme asset-theme */\n@import "default";\nsection { background-image: url("../assets/mark.png"); }\n';
+    const built = await buildAuthoringProject({
+      markdown: '---\nmarp: true\ntheme: asset-theme\n---\n\n# Theme asset import\n',
+      themeName: 'asset-theme',
+      themes: [{ name: 'asset-theme', css, sourcePath: 'themes/asset-theme.css' }],
+      assets: [{ name: 'mark.png', path: 'assets/mark.png', bytes: PNG }],
+    });
+    const preview = await inspectAuthoringProject(built.bytes, built.filename);
+    expect(preview.themes).toEqual([
+      expect.objectContaining({ path: 'themes/asset-theme.css', name: 'asset-theme', css }),
+    ]);
+    expect(preview.assets).toEqual([
+      expect.objectContaining({ path: 'assets/mark.png', mimeType: 'image/png' }),
+    ]);
+  });
+
+  it('rejects a theme asset reference when the archive does not include that asset', async () => {
+    const css = '/* @theme missing-asset */\n@import "default";\nsection { background-image: url("../assets/missing.png"); }\n';
+    const archive = await makeZip([
+      { path: 'deck.md', bytes: text('---\nmarp: true\ntheme: missing-asset\n---\n\n# Missing theme asset\n') },
+      { path: 'themes/missing-asset.css', bytes: text(css) },
+    ]);
+    await expect(inspectAuthoringProject(archive, 'missing-theme-asset.zip'))
+      .rejects.toMatchObject({ code: 'theme-invalid' });
+    try {
+      await inspectAuthoringProject(archive, 'missing-theme-asset.zip');
+      throw new Error('Expected a missing theme asset to be rejected');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ProjectImportError);
+      expect((error as Error).message).toContain('missing local asset assets/missing.png');
+    }
+  });
+
   it('rejects an archive larger than the import bound and reports errors as ProjectImportError', async () => {
     const archive = await makeZip([{ path: 'deck.md', bytes: text('# Deck') }]);
     await expect(inspectAuthoringProject(new Uint8Array(26 * 1024 * 1024 + 1), 'huge.zip'))

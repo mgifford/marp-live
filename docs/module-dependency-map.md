@@ -4,10 +4,9 @@ Snapshot: `main` after #68 (`09bab10`, 30 December 2026). Implementation slices
 1–7 are merged. #51 remains open for maintainer acceptance; this page records
 the interface map and evidence for that review.
 
-> **Historical scope:** this page records the #51 snapshot after #68. The later
-> Marp Core v5 migration changes the current dependency and load totals. Current
-> routes are all **8 requests** with editor **966,528**, audience **914,365** and
-> presenter **917,702** encoded body bytes; see [the load budget](load-budget.md)
+> **Historical scope:** this page records the #51 snapshot after #68. Later v5
+> and project-theme-assets work changed the current dependency and load totals.
+> Current routes remain at **8 requests**; see [the load budget](load-budget.md)
 > and [the v5 migration guide](marp-v5-migration.md). Numbers below are kept as
 > the #51 evidence and are not current route counts.
 
@@ -147,8 +146,8 @@ exact-revision check after its merge.
 
 - The cold cap is unchanged at **1.30 MB**; at the #51 snapshot the editor was
   10,864 bytes below it and all routes were at 7 requests. After the subsequent
-  Marp Core v5 migration the current routes are at 8 requests and the editor is
-  966,528 bytes (333,472 bytes of headroom); see [the load budget](load-budget.md).
+  Marp Core v5 migration and project-theme-assets work the current routes are at
+  8 requests; see [the load budget](load-budget.md) for current values.
 - No new npm packages or multi-repo split were introduced by the #51 slices.
   The later v5 migration adds Shiki and MathJax dependencies; the lockfile,
   SBOM and audit gates remain green, and no caption/AI provider is loaded.

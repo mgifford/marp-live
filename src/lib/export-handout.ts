@@ -240,9 +240,13 @@ export function buildHandoutDocumentFromRendered({ deck, publicHtml }: RenderedH
 }
 
 /** Build a standalone text-oriented handout from the current snapshot and its public slides. */
-export async function buildHandoutDocument(markdown: string, rawOptions: unknown): Promise<string> {
+export async function buildHandoutDocument(
+  markdown: string,
+  rawOptions: unknown,
+  projectAssets?: ReadonlyMap<string, string>,
+): Promise<string> {
   const rendered = await renderDeck(markdown, 'light', undefined, false, { enhanceMermaid: false });
-  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, {});
+  const publicRender = await renderDeck(rendered.audienceMarkdown, 'light', undefined, false, { projectAssets });
   return buildHandoutDocumentFromRendered({ deck: rendered.deck, publicHtml: publicRender.html }, rawOptions);
 }
 

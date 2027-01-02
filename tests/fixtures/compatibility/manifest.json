@@ -118,9 +118,38 @@
         "imageSrcs": []
       },
       "intentionalDifferences": [
-        "Marp Live does not load external --theme-set CSS yet (#54); it preserves the theme name but renders with fallback. The CLI does apply compat-fixture."
+        "The default Live render in this contract does not auto-load external --theme-set CSS; it preserves the theme name but renders with fallback. Explicit local-theme registration is covered separately (#54). The CLI does apply compat-fixture."
       ],
       "cliTheme": "compat-fixture"
+    },
+    {
+      "id": "theme-assets",
+      "path": "theme-assets/deck.md",
+      "themeSet": "theme-assets/themes/asset-fixture.css",
+      "kind": "theme-assets",
+      "sourceSha256": "14d3a63da8bb4954e70e077a544b4fc2c40bd118c6e7ea304d3c3bbadfa97d8a",
+      "expect": {
+        "slides": 1,
+        "viewBoxes": [
+          "0 0 1280 720"
+        ],
+        "headingLevels": [
+          1
+        ],
+        "linkTexts": [],
+        "imageAlts": [],
+        "language": "en",
+        "tableCount": 0,
+        "codeFenceLanguages": [],
+        "hasMath": false,
+        "theme": null,
+        "linkHrefs": [],
+        "imageSrcs": []
+      },
+      "intentionalDifferences": [
+        "The default Live render in this contract does not auto-load external --theme-set CSS; the CLI applies asset-fixture. Explicit project import/registration with its relative asset is covered by the theme-assets tests and M-PROJECT-02."
+      ],
+      "cliTheme": "asset-fixture"
     },
     {
       "id": "negative-raw-html",

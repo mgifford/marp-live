@@ -47,14 +47,14 @@ configuration described above:
 
 | Scenario | Requests | Encoded body bytes | Median ms |
 | --- | ---: | ---: | ---: |
-| Editor, cold | 8 | 966,528 | 1,121 |
-| Warm reload (same context) | 1 | 0 (127 network bytes) | 934 |
-| Audience, cold | 8 | 914,365 | 660 |
-| Presenter, cold | 8 | 917,702 | 653 |
-| First Mermaid diagram, after load | 15 | 140,671 | 889 |
-| First highlighted code block, after load | 1 | 1,437,935 | 866 |
-| Inline math, after load | 0 | 0 | 410 |
-| 60-slide update | 0 | 0 | 552 |
+| Editor, cold | 8 | 967,727 | 1,041 |
+| Warm reload (same context) | 1 | 0 (127 network bytes) | 928 |
+| Audience, cold | 8 | 915,209 | 644 |
+| Presenter, cold | 8 | 918,491 | 648 |
+| First Mermaid diagram, after load | 15 | 140,687 | 882 |
+| First highlighted code block, after load | 1 | 1,437,935 | 869 |
+| Inline math, after load | 0 | 0 | 404 |
+| 60-slide update | 0 | 0 | 545 |
 
 These are the current enforced values. The historical tables below record the
 measurements at each earlier slice and are not current route counts.
@@ -131,8 +131,8 @@ bytes** (8,999,227 decoded bytes; the chunk is 8,999,227 raw bytes, or about
 1.44 MB encoded). The same chunk is not requested for Mermaid-only, math-only,
 unlabelled or indented code.
 
-A cold code deck pays the base editor route plus this increment: 966,528 +
-1,437,935 = about 2.40 MB and 9 requests at this build. The enforced code
+A cold code deck pays the base editor route plus this increment: 967,727 +
+1,437,935 = about 2.41 MB and 9 requests at this build. The enforced code
 budget is **1 request and 1,500,000 encoded body bytes**; it was added with the
 migration so future grammar growth is visible. The browser suite also verifies
 the lazy split: a `js` fence requests the Shiki chunk, while a Mermaid-only deck
@@ -167,14 +167,17 @@ audience route adds 3,648 while consolidating startup chunks from 8 requests to
 7,261; the deck-wide heading-order review adds 213; the workspace discoverability, starter and example refinement adds 3,856;
 the presentation appearance canvas and route-title refinement adds 126; the export filename/public-projection foundation adds 689; the handout and speaker-notes exports add 1,237; the 1-up/four-up print layout adds 463; the offline ZIP bundle adds 717; the independent contrast-level and default AA-warning follow-up adds 901; the subtle audience chrome adds 350. Those historical additions all stayed within the then-current cap.
 
-The Marp Core v5 migration then moves the current routes to editor
-**966,528**, audience **914,365** and presenter **917,702** encoded body bytes,
-at **8 requests each**. The unchanged 1.30 MB cap leaves **333,472 bytes** of
-editor headroom (385,635 audience, 382,298 presenter). The editor is 331,820
-bytes below its previous 1,298,348 route; audience and presenter are 332,299
-and 332,310 bytes below their previous routes. All are well below the original
-1,351,186 baseline. No route budget increase was needed; the only
-new enforced budget is the incremental code scenario above. Request counts are
+The Marp Core v5 migration moved those routes to editor **966,528**, audience
+**914,365** and presenter **917,702** encoded body bytes at **8 requests each**.
+The subsequent project-theme-assets slice adds 1,199 editor bytes, 844 audience
+bytes and 789 presenter bytes, moving the current routes to editor **967,727**,
+audience **915,209** and presenter **918,491** at **8 requests each**. The
+unchanged 1.30 MB cap leaves **332,273 bytes** of editor headroom (384,791
+audience, 381,509 presenter). The editor is 330,621 bytes below its previous
+1,298,348 route; audience and presenter are 331,455 and 331,521 bytes below
+their previous routes. All are well below the original 1,351,186 baseline. No
+route budget increase was needed; the only new enforced budget is the
+incremental code scenario above. Request counts are
 deterministic for a fixed build. Timings are printed for inspection but not
 gated. When a deliberate feature changes these numbers, update both this table
 and the budget in `scripts/measure-load.mjs` in the same PR with the reason.
